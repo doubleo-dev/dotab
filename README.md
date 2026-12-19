@@ -44,7 +44,7 @@ dotab is installed from its Git repository; it is not published to a registry. I
 or later to build, and React 18 or 19 in the program that uses it.
 
 ```sh
-npm install git+ssh://git@<host>/<owner>/dotab.git#<tag or commit>
+npm install git+ssh://git@github.com/doubleo-dev/dotab.git#<tag or commit>
 ```
 
 The package builds itself on installation (`prepare`), so the program imports compiled modules
