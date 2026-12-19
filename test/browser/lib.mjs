@@ -1,0 +1,318 @@
+// The harness of the browser checks: a server for the built demo, one headless Chrome driven
+// over the DevTools protocol (Node's own WebSocket), the page helpers and the record of what
+// held. It needs Chrome or Chromium on the machine and nothing else.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const HERE = dirname(fileURLToPath(import.meta.url));
+export const ROOT = resolve(HERE, '..', '..');
+export const DIST = join(ROOT, 'demo', 'dist');
+export const OUT = join(HERE, 'out');
+
+export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/* ── The demo's server ───────────────────────────────────────────────────────────────────── */
+
+const CONTENT_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.map': 'application/json',
+  '.svg': 'image/svg+xml',
+};
+
+/**
+ * Serves the built demo on a free port of the loopback address. A path that names no file
+ * answers the page itself, as a single-page program's server does, so an open-intent URL loads.
+ */
+export async function serveDemo() {
+  if (!existsSync(join(DIST, 'index.html'))) {
+    throw new Error('the demo is not built: run `npm run demo:build` first');
+  }
+  const server = createServer((request, response) => {
+    const path = normalize(decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname));
+    let file = join(DIST, path);
+    if (!file.startsWith(DIST) || path.endsWith('/') || !existsSync(file)) file = join(DIST, 'index.html');
+    response.writeHead(200, { 'content-type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+    response.end(readFileSync(file));
+  });
+  await new Promise((listening) => server.listen(0, '127.0.0.1', listening));
+  return {
+    base: `http://127.0.0.1:${server.address().port}`,
+    stop: () => new Promise((closed) => server.close(closed)),
+  };
+}
+
+/* ── Chrome ──────────────────────────────────────────────────────────────────────────────── */
+
+function findChrome() {
+  const named = process.env.CHROME;
+  if (named) return named;
+  const candidates = [
+    '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ];
+  const found = candidates.find((candidate) => existsSync(candidate));
+  if (!found) throw new Error('no Chrome or Chromium found: name one in the CHROME environment variable');
+  return found;
+}
+
+/**
+ * One headless Chrome for the run, on a debugging port of its own choosing. Each `newPage` is a
+ * tab in a browser context of its own (storage apart from every other), so a check starts as a
+ * first visit does.
+ */
+export async function startChrome() {
+  const scratch = mkdtempSync(join(process.env.DOTAB_SCRATCH ?? tmpdir(), 'dotab-chrome-'));
+  const chrome = spawn(findChrome(), [
+    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${scratch}`,
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars=false', '--window-size=1440,900', 'about:blank',
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = '';
+  chrome.stderr.on('data', (chunk) => { stderr += chunk; });
+
+  let endpoint = null;
+  for (let attempt = 0; attempt < 150 && endpoint === null; attempt += 1) {
+    endpoint = /DevTools listening on (ws:\/\/\S+)/.exec(stderr)?.[1] ?? null;
+    if (endpoint === null) {
+      if (chrome.exitCode !== null) throw new Error(`Chrome exited: ${stderr.slice(0, 400)}`);
+      await sleep(100);
+    }
+  }
+  if (endpoint === null) {
+    chrome.kill('SIGKILL');
+    throw new Error('Chrome gave no DevTools endpoint');
+  }
+
+  const socket = new WebSocket(endpoint);
+  await new Promise((opened, failed) => { socket.onopen = opened; socket.onerror = failed; });
+  let nextId = 1;
+  const pending = new Map();
+  const sessions = new Map();
+  socket.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id !== undefined && pending.has(message.id)) {
+      const { done, fail } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) fail(new Error(message.error.message)); else done(message.result);
+      return;
+    }
+    if (message.sessionId !== undefined) sessions.get(message.sessionId)?.(message);
+  };
+  const send = (method, params = {}, sessionId = undefined) => new Promise((done, fail) => {
+    const id = nextId++;
+    pending.set(id, { done, fail });
+    socket.send(JSON.stringify({ id, method, params, ...(sessionId === undefined ? {} : { sessionId }) }));
+  });
+
+  const version = (await send('Browser.getVersion')).product;
+  return {
+    version,
+    async newPage({ width = 1440, height = 900 } = {}) {
+      const { browserContextId } = await send('Target.createBrowserContext', { disposeOnDetach: true });
+      const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
+      const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+      return makePage({ send: (method, params) => send(method, params, sessionId), sessions, sessionId, browserSend: send, browserContextId, width, height });
+    },
+    async stop() {
+      try { socket.close(); } catch { /* gone */ }
+      if (chrome.exitCode === null) chrome.kill('SIGTERM');
+      for (let waited = 0; waited < 50 && chrome.exitCode === null; waited += 1) await sleep(100);
+      if (chrome.exitCode === null) chrome.kill('SIGKILL');
+      rmSync(scratch, { recursive: true, force: true });
+    },
+  };
+}
+
+async function makePage({ send, sessions, sessionId, browserSend, browserContextId, width, height }) {
+  const problems = [];
+  sessions.set(sessionId, (message) => {
+    const params = message.params;
+    if (message.method === 'Runtime.exceptionThrown') {
+      problems.push(`exception: ${params.exceptionDetails.exception?.description ?? params.exceptionDetails.text}`);
+    }
+    if (message.method === 'Runtime.consoleAPICalled' && (params.type === 'error' || params.type === 'warning')) {
+      problems.push(`console.${params.type}: ${params.args.map((arg) => arg.value ?? arg.description ?? '').join(' ').slice(0, 400)}`);
+    }
+    if (message.method === 'Log.entryAdded' && params.entry.level === 'error') {
+      problems.push(`log: ${params.entry.text} ${params.entry.url ?? ''}`.slice(0, 400));
+    }
+  });
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Log.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+
+  const page = {
+    /** Every exception, console error or warning, and failed load since the page was made (or since `forget`). */
+    problems,
+    forget() { problems.length = 0; },
+    async evaluate(expression) {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+      return result.result.value;
+    },
+    async waitFor(what, predicate, timeoutMs = 8000) {
+      const deadline = Date.now() + timeoutMs;
+      for (;;) {
+        let value = null;
+        try { value = await page.evaluate(predicate); } catch (error) {
+          if (Date.now() > deadline) throw new Error(`timed out: ${what} (${String(error.message).split('\n')[0]})`);
+        }
+        if (value) return value;
+        if (Date.now() > deadline) throw new Error(`timed out: ${what}`);
+        await sleep(50);
+      }
+    },
+    /** True when the predicate held within the time, false otherwise; never throws. */
+    async settles(predicate, timeoutMs = 3000) {
+      try { await page.waitFor('', predicate, timeoutMs); return true; } catch { return false; }
+    },
+    /** Two animation frames: what a change of state needs to be drawn and measured. */
+    async frames() {
+      await page.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+    },
+    async viewport(w, h) {
+      await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+      await sleep(120);
+      await page.frames();
+    },
+    async navigate(url) {
+      await send('Page.navigate', { url });
+      await page.waitFor('the desk', `document.readyState === 'complete' && !!document.querySelector('.dotab-desk .dotab-window')`, 20000);
+      await page.evaluate(TOOLKIT);
+      await page.frames();
+    },
+    async reload() {
+      await send('Page.reload');
+      await sleep(150);
+      await page.waitFor('the desk again', `document.readyState === 'complete' && !!document.querySelector('.dotab-desk .dotab-window')`, 20000);
+      await page.evaluate(TOOLKIT);
+      await page.frames();
+    },
+    /** A press of the real mouse at a point of the viewport. */
+    async mouse(type, x, y, buttons = 1) {
+      await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
+    },
+    async press(key) {
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : key === 'Enter' ? 13 : 0 });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : key === 'Enter' ? 13 : 0 });
+    },
+    async type(text) {
+      await send('Input.insertText', { text });
+    },
+    async shot(name) {
+      mkdirSync(OUT, { recursive: true });
+      await send('Page.bringToFront');
+      const { data } = await send('Page.captureScreenshot', { format: 'png' });
+      const file = join(OUT, `${name}.png`);
+      writeFileSync(file, Buffer.from(data, 'base64'));
+      return file;
+    },
+    async close() {
+      sessions.delete(sessionId);
+      await browserSend('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
+    },
+  };
+  return page;
+}
+
+/**
+ * What every check reads the page through, installed in the page as `dt`. A check never reads a
+ * selector of its own where one of these says it.
+ */
+export const TOOLKIT = `(() => {
+  const all = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const box = (element) => { const r = element.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; };
+  const dt = {
+    all,
+    box,
+    /** Every window on screen, in document order: its id, its rectangle, its tabs and which is in front. */
+    windows: () => all('.dotab-window').map((w) => ({
+      id: w.dataset.windowId,
+      ...box(w),
+      focused: w.classList.contains('dotab-window--focused'),
+      tabs: all('.dotab-tab-strip__tab', w).map((t) => t.dataset.tabId),
+      titles: all('.dotab-tab-strip__title', w).map((t) => t.textContent),
+      active: w.querySelector('.dotab-tab-strip__tab--active')?.dataset.tabId ?? null,
+      controls: all('.dotab-window__control', w).length,
+      empty: !!w.querySelector('.dotab-window__empty'),
+    })),
+    /** The tab element of a strip, by id or by its title's text. */
+    tab: (idOrTitle) => document.querySelector('.dotab-tab-strip__tab[data-tab-id="' + idOrTitle + '"]')
+      ?? all('.dotab-tab-strip__tab').find((t) => t.querySelector('.dotab-tab-strip__title').textContent === idOrTitle) ?? null,
+    tabId: (title) => dt.tab(title)?.dataset.tabId ?? null,
+    /** The body of a tab, mounted whether shown or not. */
+    body: (tabId) => document.querySelector('.dotab-tab-body[data-tab-id="' + tabId + '"]'),
+    shownBodies: () => all('.dotab-tab-body').filter((b) => !b.hidden).map((b) => b.dataset.tabId),
+    windowOf: (tabId) => dt.tab(tabId)?.closest('.dotab-window') ?? null,
+    select: (tabId) => { dt.tab(tabId).querySelector('.dotab-tab-strip__select').click(); return true; },
+    close: (tabId) => { dt.tab(tabId).querySelector('.dotab-tab-strip__close').click(); return true; },
+    /** The link badge of a tab: its palette slot and its group's name, or null. */
+    badge: (tabId) => { const b = dt.tab(tabId)?.querySelector('.dotab-link-badge'); return b ? { slot: Number(/--(\\d)/.exec(b.className)[1]), name: b.title } : null; },
+    /** Opens the launcher of a window and answers its menu's groups. */
+    openLauncher: (windowId) => { document.querySelector('.dotab-window[data-window-id="' + windowId + '"] .dotab-launcher__toggle').click(); return true; },
+    menu: () => { const m = document.querySelector('body > .dotab-launcher__menu'); return m ? { ...box(m), groups: all('.dotab-launcher__category', m).map((c) => ({ title: c.querySelector('.dotab-launcher__category-title')?.textContent ?? null, entries: all('.dotab-launcher__entry', c).map((e) => e.dataset.tabType) })) } : null; },
+    choose: (typeId) => { document.querySelector('.dotab-launcher__menu .dotab-launcher__entry[data-tab-type="' + typeId + '"]').click(); return true; },
+    /**
+     * A tab or a window handle dragged and dropped, as the browser tells the page: the events
+     * carry one DataTransfer. Answers the words of the zone lit under the pointer, if any.
+     */
+    drag: async (source, target, at = 'centre') => {
+      if (!source || !target) return 'missing ' + (!source ? 'source' : 'target');
+      const data = new DataTransfer();
+      const rect = target.getBoundingClientRect();
+      const where = { centre: [0.5, 0.5], left: [0.08, 0.5], right: [0.92, 0.5], top: [0.5, 0.08], bottom: [0.5, 0.92] }[at];
+      const x = rect.left + rect.width * where[0], y = rect.top + rect.height * where[1];
+      const fire = (element, type) => element.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data, clientX: x, clientY: y }));
+      fire(source, 'dragstart');
+      const types = [...data.types];
+      fire(target, 'dragenter'); fire(target, 'dragover');
+      await new Promise((done) => setTimeout(done, 80));
+      fire(target, 'dragover');
+      const zone = document.querySelector('.dotab-window__drop-zone-label')?.textContent ?? null;
+      const dragging = !!document.querySelector('.dotab-plane--dragging');
+      fire(target, 'drop'); fire(source.isConnected ? source : document.body, 'dragend');
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return { zone, types, dragging };
+    },
+    /** What the browser keeps for the page under a key, parsed. */
+    stored: (key) => { const raw = localStorage.getItem(key); return raw === null ? null : JSON.parse(raw); },
+    /** Sets a form control's value as typing would, so React hears of it. */
+    setValue: (element, value) => {
+      const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(element, value);
+      element.dispatchEvent(new Event(element instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+      return true;
+    },
+  };
+  window.dt = dt;
+  return true;
+})()`;
+
+/* ── The record ──────────────────────────────────────────────────────────────────────────── */
+
+export function makeRecord() {
+  const checks = [];
+  return {
+    checks,
+    /** One thing that must hold. `detail` is what was seen, kept with the result either way. */
+    check(id, what, held, detail = undefined) {
+      checks.push({ id, what, held: held === true, ...(detail === undefined ? {} : { detail }) });
+      console.log(`${held === true ? 'ok  ' : 'FAIL'} ${id}: ${what}${held === true ? '' : `\n       saw: ${JSON.stringify(detail)}`}`);
+      return held === true;
+    },
+    failed() {
+      return checks.filter((check) => !check.held);
+    },
+    write(extra = {}) {
+      mkdirSync(OUT, { recursive: true });
+      writeFileSync(join(OUT, 'results.json'), `${JSON.stringify({ ...extra, checks }, null, 2)}\n`);
+    },
+  };
+}

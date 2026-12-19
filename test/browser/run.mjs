@@ -1,0 +1,715 @@
+// The browser checks: the built demo driven in headless Chrome, for everything that only a
+// browser can show (pointer drags, drop zones, the launcher's place, tabs kept mounted, the
+// collapse as the viewport narrows, what a reload brings back). Run `npm run demo:build` first,
+// then `npm run test:browser`, or name suites to run only those:
+// `node test/browser/run.mjs links topics`. Results and pictures go to test/browser/out/.
+import { makeRecord, serveDemo, sleep, startChrome } from './lib.mjs';
+
+const DESK_KEY = 'dotab.demo.desk.v1';
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const near = (a, b, by = 1) => Math.abs(a - b) <= by;
+
+const rec = makeRecord();
+const demo = await serveDemo();
+const chrome = await startChrome();
+
+async function open(path = '/', size = undefined) {
+  const page = await chrome.newPage(size);
+  await page.navigate(demo.base + path);
+  return page;
+}
+const windows = (page) => page.evaluate('dt.windows()');
+const stored = (page) => page.evaluate(`dt.stored(${JSON.stringify(DESK_KEY)})`);
+const control = (windowId, title) => `document.querySelector('.dotab-window[data-window-id="${windowId}"] .dotab-window__control[title="${title}"]')`;
+const inTab = (tabId, selector) => `dt.body(${JSON.stringify(tabId)}).querySelector(${JSON.stringify(selector)})`;
+
+/** Ends a suite: nothing may have thrown, warned or failed to load while it ran. */
+function quiet(page, id) {
+  rec.check(`${id}.quiet`, 'nothing threw, warned or failed to load', page.problems.length === 0, page.problems);
+}
+
+const suites = {
+  /* ── A first visit ─────────────────────────────────────────────────────────────────────── */
+  async first() {
+    const page = await open();
+    const seen = await windows(page);
+    rec.check('first.arrangement', 'a first visit shows the viewer with the notes behind it, the outline, and the tasks below it',
+      same(seen.map((w) => w.titles), [['Warehouse handbook', 'Notes'], ['Outline'], ['Tasks']]), seen.map((w) => w.titles));
+
+    const frame = await page.evaluate(`({ bar: dt.box(document.querySelector('.dotab-topbar')), frame: dt.box(document.querySelector('.dotab-frame')), plane: dt.box(document.querySelector('.dotab-plane')), inner: [innerWidth, innerHeight], scroll: [document.documentElement.scrollWidth, document.documentElement.scrollHeight] })`);
+    rec.check('first.frame', 'the top bar is 48 pixels high, the frame fills the viewport and the page does not scroll',
+      frame.bar.h === 48 && frame.frame.h === frame.inner[1] && frame.scroll[0] <= frame.inner[0] && frame.scroll[1] <= frame.inner[1], frame);
+
+    const [left, top, bottom] = seen;
+    rec.check('first.tiling', 'the windows tile the plane with a divider of 6 pixels between them and nothing over another',
+      left.x === frame.plane.x && left.y === frame.plane.y && left.h === frame.plane.h
+        && top.x - (left.x + left.w) === 6 && bottom.y - (top.y + top.h) === 6
+        && top.x + top.w === frame.plane.x + frame.plane.w && bottom.y + bottom.h === frame.plane.y + frame.plane.h
+        && top.w === bottom.w && near(left.w, top.w), { left, top, bottom, plane: frame.plane });
+
+    rec.check('first.focus', 'the viewer is in front of its window and its window is the focused one',
+      left.focused && !top.focused && !bottom.focused && left.active === left.tabs[0], seen.map((w) => [w.focused, w.active]));
+
+    const badges = await page.evaluate(`[...document.querySelectorAll('.dotab-tab-strip__tab')].map((t) => dt.badge(t.dataset.tabId))`);
+    rec.check('first.badges', 'the viewer and the outline carry the badge of one link group, named Amber, and the other tabs none',
+      same(badges, [{ slot: 0, name: 'Amber' }, null, { slot: 0, name: 'Amber' }, null]), badges);
+
+    const bodies = await page.evaluate(`dt.all('.dotab-tab-body').map((b) => ({ id: b.dataset.tabId, hidden: b.hidden, ...dt.box(b), header: dt.box(dt.windowOf(b.dataset.tabId).querySelector('.dotab-window__header')), window: dt.box(dt.windowOf(b.dataset.tabId)) }))`);
+    rec.check('first.bodies-mounted', 'every open tab has a body, and only the tab in front of each window is shown',
+      bodies.length === 4 && same(bodies.filter((b) => !b.hidden).map((b) => b.id), [left.active, top.active, bottom.active]), bodies.map((b) => [b.id, b.hidden]));
+    rec.check('first.bodies-placed', 'a shown body lies exactly over its window, below the header',
+      bodies.filter((b) => !b.hidden).every((b) => b.x === b.window.x && b.w === b.window.w && b.y === b.window.y + b.header.h && b.h === b.window.h - b.header.h), bodies.filter((b) => !b.hidden));
+
+    const skip = await page.evaluate(`(() => { const a = document.querySelector('.dotab-frame__skip-link'); return { text: a.textContent, href: a.getAttribute('href'), first: document.querySelector('.dotab-frame').firstElementChild === a, target: !!document.querySelector('main' + a.getAttribute('href')) }; })()`);
+    rec.check('first.skip-link', 'the first thing in the frame is a link that skips to the content', skip.text === 'Skip to content' && skip.first && skip.target, skip);
+
+    await page.shot('first-visit-dark');
+    quiet(page, 'first');
+    await page.close();
+  },
+
+  /* ── The launcher ──────────────────────────────────────────────────────────────────────── */
+  async launcher() {
+    const page = await open();
+    const [left, top, bottom] = await windows(page);
+
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(top.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    const placed = await page.evaluate(`({ menu: dt.menu(), toggle: document.querySelector('.dotab-window[data-window-id="${top.id}"] .dotab-launcher__toggle').getBoundingClientRect().toJSON() })`);
+    rec.check('launcher.anchored', 'the menu opens under the "+" it was opened from',
+      near(placed.menu.x, placed.toggle.left) && near(placed.menu.y, placed.toggle.bottom), { menu: [placed.menu.x, placed.menu.y], toggle: [placed.toggle.left, placed.toggle.bottom] });
+    rec.check('launcher.groups', 'the menu lists the types under their headings in the given order, without the two kept off it',
+      same(placed.menu.groups, [
+        { title: 'Work', entries: ['notes', 'tasks', 'controls'] },
+        { title: 'Linked', entries: ['viewer', 'outline'] },
+        { title: 'Checks', entries: ['pulse', 'fault', 'late'] },
+      ]), placed.menu.groups);
+    await page.shot('launcher-open');
+
+    await page.evaluate(`dt.choose('pulse')`);
+    await page.frames();
+    let seen = await windows(page);
+    rec.check('launcher.opens-here', 'a type chosen opens in the window whose "+" was pressed, in front and focused, and the menu closes',
+      same(seen[1].titles, ['Outline', 'Pulse']) && seen[1].active === seen[1].tabs[1] && seen[1].focused && await page.evaluate('dt.menu() === null'), seen[1]);
+
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(top.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.press('Escape');
+    rec.check('launcher.escape', 'Escape closes the menu', await page.settles('dt.menu() === null'));
+
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(top.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.mouse('mousePressed', left.x + 200, left.y + 400);
+    await page.mouse('mouseReleased', left.x + 200, left.y + 400);
+    rec.check('launcher.outside', 'a press outside the menu closes it', await page.settles('dt.menu() === null'));
+
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(bottom.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('notes')`);
+    await page.frames();
+    seen = await windows(page);
+    const notes = seen.flatMap((w) => w.titles).filter((title) => title === 'Notes').length;
+    rec.check('launcher.single-instance', 'a type that has one tab only is brought forward where it is, not opened again',
+      notes === 1 && seen[0].titles[1] === 'Notes' && seen[0].active === seen[0].tabs[1] && seen[0].focused && !seen[2].titles.includes('Notes'), seen.map((w) => [w.titles, w.active, w.focused]));
+
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(bottom.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('viewer')`);
+    await page.frames();
+    seen = await windows(page);
+    rec.check('launcher.multi-instance', 'a type that may have several tabs opens another each time',
+      same(seen[2].titles, ['Tasks', 'Viewer']) && seen[2].focused, seen[2]);
+
+    await page.evaluate(`dt.setValue(document.querySelector('.dotab-topbar__item select'), 'visitor')`);
+    await page.frames();
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(top.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    const visitor = await page.evaluate('dt.menu().groups.map((g) => g.title)');
+    rec.check('launcher.offers', 'a visitor is offered no check: what the launcher offers follows the program', same(visitor, ['Work', 'Linked']), visitor);
+    await page.press('Escape');
+    await page.evaluate(`dt.setValue(document.querySelector('.dotab-topbar__item select'), 'engineer')`);
+
+    await page.evaluate(`${control(top.id, 'Split right')}.click()`);
+    await page.frames();
+    seen = await windows(page);
+    const fresh = seen.find((w) => w.tabs.length === 0);
+    const inline = fresh ? await page.evaluate(`(() => { const w = document.querySelector('.dotab-window[data-window-id="${fresh.id}"]'); return { inline: !!w.querySelector('.dotab-window__empty .dotab-launcher--inline .dotab-launcher__menu'), entries: dt.all('.dotab-window__empty .dotab-launcher__entry', w).length }; })()`) : null;
+    rec.check('launcher.inline', 'a window just split open shows the launcher in its body', fresh !== undefined && inline.inline && inline.entries === 8, { fresh, inline });
+    await page.evaluate(`document.querySelector('.dotab-window[data-window-id="${fresh.id}"] .dotab-window__empty .dotab-launcher__entry[data-tab-type="controls"]').click()`);
+    await page.frames();
+    seen = await windows(page);
+    rec.check('launcher.inline-opens', 'a type chosen there opens in that window',
+      same(seen.find((w) => w.id === fresh.id)?.titles, ['Controls']), seen.map((w) => w.titles));
+    await page.shot('controls-dark');
+
+    quiet(page, 'launcher');
+    await page.close();
+  },
+
+  /* ── Windows ───────────────────────────────────────────────────────────────────────────── */
+  async windows() {
+    const page = await open();
+    let seen = await windows(page);
+    const [left, top] = seen;
+    const notesId = left.tabs[1];
+    const rendersBefore = await page.evaluate(`${inTab(notesId, '[data-testid="notes"]')}.dataset.renders`);
+
+    await page.evaluate(`${control(left.id, 'Split right')}.click()`);
+    await page.frames();
+    seen = await windows(page);
+    const halves = seen.filter((w) => w.y === left.y && w.x < top.x);
+    rec.check('windows.split-right', 'Split right halves the window and puts an empty one to its right',
+      // The boundary is in the middle; the half at the plane's edge keeps the half divider the other gives up.
+      seen.length === 4 && halves.length === 2 && halves[0].id === left.id && halves[1].empty && halves[1].x === halves[0].x + halves[0].w + 6
+        && near(halves[0].w + 6 + halves[1].w, left.w) && near(halves[0].w - halves[1].w, 3), halves);
+
+    await page.evaluate(`${control(top.id, 'Split down')}.click()`);
+    await page.frames();
+    seen = await windows(page);
+    const column = seen.filter((w) => w.x === top.x && w.y < top.y + top.h);
+    rec.check('windows.split-down', 'Split down halves the window and puts an empty one below it',
+      seen.length === 5 && column.length === 2 && column[1].empty && column[1].y === column[0].y + column[0].h + 6
+        && near(column[0].h + 6 + column[1].h, top.h) && near(column[0].h - column[1].h, 3), column);
+
+    // The first divider in the document is the root's: between the left half and the right.
+    const divider = await page.evaluate(`dt.box(document.querySelector('.dotab-divider--row'))`);
+    const plane = await page.evaluate(`dt.box(document.querySelector('.dotab-plane'))`);
+    const rightBefore = (await windows(page)).find((w) => w.id === top.id);
+    await page.mouse('mousePressed', divider.x + 3, divider.y + 200);
+    await page.mouse('mouseMoved', divider.x + 83, divider.y + 200);
+    await page.mouse('mouseMoved', divider.x + 153, divider.y + 200);
+    await page.mouse('mouseReleased', divider.x + 153, divider.y + 200);
+    await page.frames();
+    let rightAfter = (await windows(page)).find((w) => w.id === top.id);
+    rec.check('windows.resize', 'a divider dragged 150 pixels to the right moves the boundary by as much',
+      near(rightAfter.x - rightBefore.x, 150, 2) && near(rightBefore.w - rightAfter.w, 150, 2), { before: rightBefore, after: rightAfter });
+
+    const moved = await page.evaluate(`dt.box(document.querySelector('.dotab-divider--row'))`);
+    await page.mouse('mousePressed', moved.x + 3, moved.y + 200);
+    await page.mouse('mouseMoved', plane.x + plane.w + 500, moved.y + 200);
+    await page.mouse('mouseReleased', plane.x + plane.w + 500, moved.y + 200);
+    await page.frames();
+    rightAfter = (await windows(page)).find((w) => w.id === top.id);
+    rec.check('windows.resize-clamped', 'a divider dragged past the edge stops with a tenth of the split left to the other side',
+      near(rightAfter.w, plane.w * 0.1 - 3, 2), { right: rightAfter, plane });
+
+    const rendersAfter = await page.evaluate(`${inTab(notesId, '[data-testid="notes"]')}.dataset.renders`);
+    rec.check('windows.no-render', 'splitting and resizing windows renders no surface again', rendersAfter === rendersBefore, { rendersBefore, rendersAfter });
+
+    seen = await windows(page);
+    const a = seen.find((w) => w.id === left.id);
+    const b = seen.find((w) => w.id === top.id);
+    await page.evaluate(`dt.drag(document.querySelector('.dotab-window[data-window-id="${a.id}"] .dotab-window__drag-handle'), document.querySelector('.dotab-window[data-window-id="${b.id}"]'))`);
+    seen = await windows(page);
+    const a2 = seen.find((w) => w.id === left.id);
+    const b2 = seen.find((w) => w.id === top.id);
+    rec.check('windows.swap', 'a window dragged by its handle onto another trades tabs with it, and the two keep their places',
+      same(a2.titles, b.titles) && same(b2.titles, a.titles) && same([a2.x, a2.y, a2.w, a2.h], [a.x, a.y, a.w, a.h]) && same([b2.x, b2.y, b2.w, b2.h], [b.x, b.y, b.w, b.h]), { a, b, a2, b2 });
+
+    const emptyOne = seen.find((w) => w.empty);
+    await page.evaluate(`${control(emptyOne.id, 'Close window')}.click()`);
+    await page.frames();
+    const fewer = await windows(page);
+    rec.check('windows.close', 'a window closed gives its room to its neighbour', fewer.length === seen.length - 1 && !fewer.some((w) => w.id === emptyOne.id), fewer.map((w) => w.id));
+
+    const withTabs = fewer.find((w) => w.titles.includes('Tasks'));
+    await page.evaluate(`${control(withTabs.id, 'Close window')}.click()`);
+    await page.frames();
+    const session = await stored(page);
+    rec.check('windows.close-takes-tabs', 'the tabs of a closed window are closed with it',
+      !session.tabs.some((tab) => tab.typeId === 'tasks') && !(await windows(page)).some((w) => w.titles.includes('Tasks')), session.tabs.map((tab) => tab.typeId));
+
+    for (let rounds = 0; rounds < 8; rounds += 1) {
+      const open_ = await windows(page);
+      if (open_.length === 1 && open_[0].empty) break;
+      await page.evaluate(`${control(open_[0].id, 'Close window')}.click()`);
+      await page.frames();
+    }
+    const last = await windows(page);
+    rec.check('windows.never-blank', 'closing every window leaves one empty window that offers the launcher',
+      last.length === 1 && last[0].empty && await page.evaluate(`!!document.querySelector('.dotab-window__empty .dotab-launcher__menu')`), last);
+
+    quiet(page, 'windows');
+    await page.close();
+  },
+
+  /* ── Tabs ──────────────────────────────────────────────────────────────────────────────── */
+  async tabs() {
+    const page = await open();
+    let seen = await windows(page);
+    const [left, top, bottom] = seen;
+    const [viewerId, notesId] = left.tabs;
+
+    // What a person has set up in two tabs, to be found again after every move.
+    await page.evaluate(`dt.select(${JSON.stringify(notesId)})`);
+    await page.evaluate(`dt.setValue(${inTab(notesId, 'textarea')}, 'kept through every move')`);
+    await page.evaluate(`${inTab(notesId, 'textarea')}.__mark = 'the same element'`);
+    await page.evaluate(`dt.select(${JSON.stringify(viewerId)})`);
+    await page.evaluate(`${inTab(viewerId, '[data-testid="viewer-lines"]')}.scrollTop = 420`);
+    await page.frames();
+
+    const dragged = await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(notesId)}), dt.tab(${JSON.stringify(viewerId)}))`);
+    seen = await windows(page);
+    rec.check('tabs.reorder', 'a tab dragged onto another of its strip takes that place', same(seen[0].tabs, [notesId, viewerId]), seen[0].tabs);
+    rec.check('tabs.drag-payload', "a dragged tab's payload is of this desk's own type, and the plane lets the pointer through while it is dragged",
+      dragged.types.length === 1 && /^application\/x-dotab-tab-[a-z0-9]+$/.test(dragged.types[0]) && dragged.dragging && await page.evaluate(`!document.querySelector('.dotab-plane--dragging')`), dragged);
+
+    await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(notesId)}), document.querySelector('.dotab-window[data-window-id="${top.id}"] .dotab-tab-strip'))`);
+    seen = await windows(page);
+    rec.check('tabs.move', 'a tab dragged onto another window\'s strip moves there and comes to the front, and focus stays where it was',
+      same(seen[1].tabs, [top.tabs[0], notesId]) && seen[1].active === notesId && same(seen[0].tabs, [viewerId]) && seen[0].focused, seen.map((w) => [w.tabs, w.active, w.focused]));
+
+    let zone = await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(notesId)}), document.querySelector('.dotab-window[data-window-id="${bottom.id}"] .dotab-window__body'), 'right')`);
+    seen = await windows(page);
+    const split = seen.find((w) => w.tabs.includes(notesId));
+    const beside = seen.find((w) => w.id === bottom.id);
+    rec.check('tabs.drop-edge', 'a tab dropped on the right edge of a window splits it and takes the new half, focused',
+      zone.zone === 'Split right' && seen.length === 4 && same(split.tabs, [notesId]) && split.focused && split.x === beside.x + beside.w + 6 && split.y === beside.y, { zone, split, beside });
+
+    zone = await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(notesId)}), document.querySelector('.dotab-window[data-window-id="${left.id}"] .dotab-window__body'), 'centre')`);
+    seen = await windows(page);
+    rec.check('tabs.drop-centre', 'dropped on the middle it joins that window\'s strip, and the window it left empty goes',
+      zone.zone === 'Move here' && seen.length === 3 && same(seen[0].tabs, [viewerId, notesId]) && seen[0].active === notesId, { zone, seen: seen.map((w) => w.tabs) });
+
+    zone = await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(viewerId)}), document.querySelector('.dotab-window[data-window-id="${left.id}"] .dotab-window__body'), 'top')`);
+    seen = await windows(page);
+    const above = seen.find((w) => w.tabs.includes(viewerId));
+    const below = seen.find((w) => w.id === left.id);
+    rec.check('tabs.drop-own-window', 'a tab dropped on the top edge of its own window splits it upward',
+      zone.zone === 'Split up' && seen.length === 4 && same(above.tabs, [viewerId]) && above.y + above.h + 6 === below.y && same(below.tabs, [notesId]), { zone, above, below });
+
+    const kept = await page.evaluate(`({ mark: ${inTab(notesId, 'textarea')}.__mark, text: ${inTab(notesId, 'textarea')}.value, scroll: ${inTab(viewerId, '[data-testid="viewer-lines"]')}.scrollTop })`);
+    rec.check('tabs.nothing-reset', 'through every move the notes are the same element with their text, and the viewer kept its place',
+      kept.mark === 'the same element' && kept.text === 'kept through every move' && kept.scroll === 420, kept);
+
+    const foreign = await page.evaluate(`(async () => {
+      const data = new DataTransfer();
+      data.setData('application/x-dotab-tab-another', 'window-1:tab-1');
+      const body = document.querySelector('.dotab-window[data-window-id="${bottom.id}"] .dotab-window__body');
+      const rect = body.getBoundingClientRect();
+      const event = new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data, clientX: rect.left + 20, clientY: rect.top + 60 });
+      body.dispatchEvent(event);
+      await new Promise((done) => setTimeout(done, 80));
+      return { lit: !!document.querySelector('.dotab-window__drop-zone'), taken: event.defaultPrevented };
+    })()`);
+    rec.check('tabs.foreign-drag', 'a tab dragged from another desk lights no zone here and is not taken', !foreign.lit && !foreign.taken, foreign);
+
+    await page.evaluate(`dt.close(${JSON.stringify(viewerId)})`);
+    await page.frames();
+    seen = await windows(page);
+    rec.check('tabs.close-last', 'closing the only tab of a window beside others closes the window, and focus goes to the tab its neighbour shows',
+      seen.length === 3 && seen[0].id === left.id && seen[0].focused && !seen.some((w) => w.tabs.includes(viewerId)), seen.map((w) => [w.id, w.tabs, w.focused]));
+
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('controls')`);
+    await page.frames();
+    seen = await windows(page);
+    const controlsId = seen[0].tabs[1];
+    // A tab's body is its own scroll container: a place scrolled to is kept while another tab
+    // is in front of it, and when the tab moves to another window.
+    await page.viewport(1440, 500);
+    await page.evaluate(`dt.body(${JSON.stringify(controlsId)}).scrollTop = 180`);
+    await page.frames();
+    const scrolledTo = await page.evaluate(`dt.body(${JSON.stringify(controlsId)}).scrollTop`);
+    await page.evaluate(`dt.select(${JSON.stringify(notesId)})`);
+    await page.frames();
+    const whileHidden = await page.evaluate(`dt.body(${JSON.stringify(controlsId)}).hidden`);
+    await page.evaluate(`dt.select(${JSON.stringify(controlsId)})`);
+    await page.frames();
+    const shownAgain = await page.evaluate(`dt.body(${JSON.stringify(controlsId)}).scrollTop`);
+    await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(controlsId)}), document.querySelector('.dotab-window[data-window-id="${top.id}"] .dotab-tab-strip'))`);
+    const movedTo = await page.evaluate(`dt.body(${JSON.stringify(controlsId)}).scrollTop`);
+    await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(controlsId)}), document.querySelector('.dotab-window[data-window-id="${left.id}"] .dotab-tab-strip'))`);
+    rec.check('tabs.scroll-kept', 'a tab keeps the place it was scrolled to behind another tab and in another window',
+      scrolledTo === 180 && whileHidden && shownAgain === 180 && movedTo === 180, { scrolledTo, whileHidden, shownAgain, movedTo });
+    await page.viewport(1440, 900);
+
+    await page.evaluate(`dt.close(${JSON.stringify(controlsId)})`);
+    await page.frames();
+    seen = await windows(page);
+    rec.check('tabs.close-neighbour', 'closing the tab in front brings its neighbour forward', same(seen[0].tabs, [notesId]) && seen[0].active === notesId, seen[0]);
+
+    quiet(page, 'tabs');
+    await page.close();
+  },
+
+  /* ── Tabs that move together ───────────────────────────────────────────────────────────── */
+  async links() {
+    const page = await open();
+    let seen = await windows(page);
+    const [left, top, bottom] = seen;
+    const viewerId = left.tabs[0];
+    const outlineId = top.tabs[0];
+    const lineOf = (tabId) => page.evaluate(`${inTab(tabId, '[data-testid="viewer-line"]')}.textContent`);
+    const currentHeading = () => page.evaluate(`${inTab(outlineId, '.demo-outline__heading--current')}?.textContent ?? null`);
+
+    await page.evaluate(`${inTab(viewerId, '[data-line="30"]')}.click()`);
+    await page.frames();
+    rec.check('links.viewer-drives', 'a line chosen in the viewer moves the outline to the section it is in',
+      await lineOf(viewerId) === 'line 31' && await currentHeading() === '2. Inspection', [await lineOf(viewerId), await currentHeading()]);
+
+    await page.evaluate(`${inTab(outlineId, '[data-line="100"]')}.click()`);
+    await page.frames();
+    await page.frames();
+    const followed = await page.evaluate(`(() => { const lines = ${inTab(viewerId, '[data-testid="viewer-lines"]')}; const line = lines.querySelector('[data-line="100"]'); const a = lines.getBoundingClientRect(), b = line.getBoundingClientRect(); return { cursor: line.classList.contains('demo-document__line--cursor'), inView: b.top >= a.top - 1 && b.bottom <= a.bottom + 1 }; })()`);
+    rec.check('links.outline-drives', 'a heading chosen in the outline moves the viewer\'s cursor there and brings it into view',
+      await lineOf(viewerId) === 'line 101' && followed.cursor && followed.inView && await currentHeading() === '5. Packing', { line: await lineOf(viewerId), followed });
+    let session = await stored(page);
+    rec.check('links.shared-kept', 'what the group shares is kept with the desk', session.linkGroups.length === 1 && session.linkGroups[0].shared.line === 100 && session.linkGroups[0].scope === 'doc:handbook', session.linkGroups);
+
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(bottom.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('viewer')`);
+    await page.frames();
+    seen = await windows(page);
+    const secondId = seen[2].tabs[1];
+    await page.evaluate(`dt.setValue(${inTab(secondId, '[data-testid="viewer-document"]')}, 'handbook')`);
+    await page.frames();
+    const offered = await page.evaluate(`[...${inTab(secondId, '.dotab-link-control select')}.options].map((o) => o.textContent)`);
+    rec.check('links.control-offers', 'the link control offers no group, the groups over the same document, and a new group', same(offered, ['No link group', 'Amber', 'New group']), offered);
+
+    const groupId = session.linkGroups[0].id;
+    await page.evaluate(`dt.setValue(${inTab(secondId, '.dotab-link-control select')}, ${JSON.stringify(groupId)})`);
+    await page.frames();
+    await page.frames();
+    rec.check('links.join', 'a viewer that joins the group takes up its cursor and its badge',
+      await lineOf(secondId) === 'line 101' && same(await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`), { slot: 0, name: 'Amber' }), [await lineOf(secondId), await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`)]);
+
+    await page.evaluate(`${inTab(viewerId, '[data-testid="viewer-lines"]')}.scrollTop = 900`);
+    const scrolled = await page.settles(`Math.abs(${inTab(secondId, '[data-testid="viewer-lines"]')}.scrollTop - 900) <= 1`, 2000);
+    rec.check('links.scroll-together', 'scrolling one linked viewer scrolls the other at once', scrolled, await page.evaluate(`[${inTab(viewerId, '[data-testid="viewer-lines"]')}.scrollTop, ${inTab(secondId, '[data-testid="viewer-lines"]')}.scrollTop]`));
+    session = await stored(page);
+    rec.check('links.scroll-not-kept', 'the shared scroll is not written to the stored desk', !JSON.stringify(session).includes('scrollTop'), null);
+    await page.shot('linked-viewers');
+
+    await page.evaluate(`dt.setValue(${inTab(secondId, '.dotab-link-control select')}, '')`);
+    await page.frames();
+    await page.frames();
+    const leftAlone = await lineOf(secondId);
+    await page.evaluate(`${inTab(viewerId, '[data-line="104"]')}.click()`);
+    await page.frames();
+    rec.check('links.leave', 'a viewer that leaves the group keeps its place and follows no more',
+      leftAlone === 'line 101' && await lineOf(secondId) === 'line 101' && await lineOf(viewerId) === 'line 105' && await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`) === null, [leftAlone, await lineOf(secondId), await lineOf(viewerId)]);
+
+    await page.evaluate(`dt.setValue(${inTab(secondId, '.dotab-link-control select')}, '+new')`);
+    await page.frames();
+    rec.check('links.new-group', 'a new group takes the next colour and name of the palette',
+      same(await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`), { slot: 1, name: 'Cyan' }), await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`));
+
+    await page.evaluate(`(() => { const input = ${inTab(secondId, '.dotab-link-control__rename')}; input.focus(); dt.setValue(input, 'Second look'); input.blur(); return true; })()`);
+    await page.frames();
+    session = await stored(page);
+    rec.check('links.rename', 'a group renamed in the control is renamed on the strip and in the stored desk',
+      (await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`)).name === 'Second look' && session.linkGroups.some((group) => group.name === 'Second look'), session.linkGroups.map((group) => group.name));
+
+    await page.evaluate(`dt.setValue(${inTab(secondId, '[data-testid="viewer-document"]')}, 'audit')`);
+    await page.frames();
+    const elsewhere = await page.evaluate(`[...${inTab(secondId, '.dotab-link-control select')}.options].map((o) => o.textContent)`);
+    rec.check('links.scoped', 'a viewer on another document is not offered the group over the first', !elsewhere.includes('Amber'), elsewhere);
+
+    await page.evaluate(`dt.setValue(${inTab(viewerId, '[data-testid="viewer-document"]')}, 'safety')`);
+    await page.frames();
+    await page.frames();
+    session = await stored(page);
+    const turned = await page.evaluate(`[${inTab(viewerId, '[data-testid="viewer-document"]')}.value, ${inTab(outlineId, '[data-testid="outline-document"]')}.value]`);
+    rec.check('links.rescope', 'another document chosen in a linked viewer turns the whole group to it',
+      same(turned, ['safety', 'safety']) && session.linkGroups.find((group) => group.name === 'Amber')?.scope === 'doc:safety' && await lineOf(viewerId) === 'line 1'
+        && await page.evaluate(`dt.tab(${JSON.stringify(viewerId)}).querySelector('.dotab-tab-strip__title').textContent`) === 'Safety notes', { turned, groups: session.linkGroups });
+
+    await page.evaluate(`dt.close(${JSON.stringify(viewerId)})`);
+    await page.frames();
+    await page.evaluate(`dt.close(${JSON.stringify(outlineId)})`);
+    await page.frames();
+    session = await stored(page);
+    rec.check('links.pruned', 'a group whose last member closes is gone', !session.linkGroups.some((group) => group.name === 'Amber') && session.linkGroups.length === 1, session.linkGroups.map((group) => group.name));
+
+    await page.evaluate(`document.querySelector('[data-testid="demo-linked-pair"]').click()`);
+    await page.frames();
+    session = await stored(page);
+    const pair = session.linkGroups.find((group) => group.scope === 'doc:audit' && group.members.length === 2);
+    seen = await windows(page);
+    const holders = pair ? pair.members.map((member) => seen.find((w) => w.tabs.includes(member))) : [];
+    rec.check('links.pair-gesture', 'one press opens a viewer and an outline side by side, already linked',
+      pair !== undefined && holders[0] && holders[1] && holders[0].id !== holders[1].id && holders[0].y === holders[1].y && holders[1].x === holders[0].x + holders[0].w + 6, { pair, holders });
+
+    quiet(page, 'links');
+    await page.close();
+  },
+
+  /* ── Tabs that read again ──────────────────────────────────────────────────────────────── */
+  async topics() {
+    const page = await open();
+    let seen = await windows(page);
+    const tasksId = seen[2].tabs[0];
+    const rows = () => page.evaluate(`dt.all('tr[data-task]', dt.body(${JSON.stringify(tasksId)})).map((row) => [row.dataset.task, row.cells[0].textContent, row.cells[1].textContent])`);
+    await page.waitFor('the tasks', `dt.all('tr[data-task]', dt.body(${JSON.stringify(tasksId)})).length === 3`);
+
+    await page.evaluate(`dt.body(${JSON.stringify(tasksId)}).querySelector('tr[data-task="t1"] button').click()`);
+    await page.frames();
+    seen = await windows(page);
+    const taskWindow = seen.find((w) => w.titles.includes('Count aisle 4'));
+    const firstTask = taskWindow?.tabs[0];
+    rec.check('topics.open-beside', 'a task opened from the list opens beside it, named by the task',
+      taskWindow !== undefined && taskWindow.x > seen.find((w) => w.tabs.includes(tasksId)).x && taskWindow.focused, seen.map((w) => w.titles));
+    await page.waitFor('the task', `!!${inTab(firstTask, '[data-testid="task-title"]')}`);
+
+    await page.evaluate(`dt.body(${JSON.stringify(tasksId)}).querySelector('tr[data-task="t1"] button').click()`);
+    await page.frames();
+    seen = await windows(page);
+    const secondTask = seen.flatMap((w) => w.tabs).find((id) => id !== firstTask && seen.some((w) => w.tabs.includes(id) && w.titles[w.tabs.indexOf(id)] === 'Count aisle 4'));
+    rec.check('topics.two-tabs', 'the same task opens in a second tab', secondTask !== undefined, seen.map((w) => w.titles));
+    await page.waitFor('the second task', `!!${inTab(secondTask, '[data-testid="task-title"]')}`);
+
+    await page.evaluate(`dt.setValue(${inTab(firstTask, '[data-testid="task-title"]')}, 'Count aisle 5')`);
+    await page.evaluate(`${inTab(firstTask, '[data-testid="task-save"]')}.click()`);
+    const listFollowed = await page.settles(`dt.body(${JSON.stringify(tasksId)}).querySelector('tr[data-task="t1"]').cells[0].textContent === 'Count aisle 5'`);
+    rec.check('topics.list-follows', 'a task saved in its tab shows in the list without anything being pressed', listFollowed, await rows());
+    const otherFollowed = await page.settles(`${inTab(secondTask, '[data-testid="task-title"]')}.value === 'Count aisle 5'`);
+    rec.check('topics.other-tab-follows', 'and in the other tab open on the same task', otherFollowed, null);
+    const titled = await page.settles(`dt.tab(${JSON.stringify(firstTask)}).querySelector('.dotab-tab-strip__title').textContent === 'Count aisle 5' && dt.tab(${JSON.stringify(secondTask)}).querySelector('.dotab-tab-strip__title').textContent === 'Count aisle 5'`);
+    rec.check('topics.strip-named', 'and both strips name their tab by the task\'s new title', titled, (await windows(page)).map((w) => w.titles));
+
+    await page.evaluate(`${inTab(secondTask, '[data-testid="task-toggle"]')}.click()`);
+    const done = await page.settles(`${inTab(firstTask, '[data-testid="task-state"]')}.textContent === 'done' && dt.body(${JSON.stringify(tasksId)}).querySelector('tr[data-task="t1"]').cells[1].textContent === 'done'`);
+    rec.check('topics.mutual', 'a change made in the second tab reaches the first and the list as well', done, await rows());
+
+    const readsBefore = await page.evaluate(`${inTab(tasksId, '[data-testid="tasks-reads"]')}.textContent`);
+    await page.evaluate(`document.querySelector('[data-testid="dotab-refresh"]').click()`);
+    const rested = await page.evaluate(`document.querySelector('[data-testid="dotab-refresh"]').disabled`);
+    const readAgain = await page.settles(`${inTab(tasksId, '[data-testid="tasks-reads"]')}.textContent !== ${JSON.stringify(readsBefore)}`);
+    const back = await page.settles(`!document.querySelector('[data-testid="dotab-refresh"]').disabled`, 2000);
+    rec.check('topics.refresh', 'the top bar\'s refresh makes the list read again, and the button rests for a moment and comes back', readAgain && rested && back, { readsBefore, rested, back });
+
+    quiet(page, 'topics');
+    await page.close();
+  },
+
+  /* ── Tabs that rest, fail alone and load late ──────────────────────────────────────────── */
+  async resilience() {
+    const page = await open();
+    let seen = await windows(page);
+    const [left, top] = seen;
+    const viewerId = left.tabs[0];
+    const openIn = async (windowId, typeId) => {
+      await page.evaluate(`dt.openLauncher(${JSON.stringify(windowId)})`);
+      await page.waitFor('the menu', 'dt.menu() !== null');
+      await page.evaluate(`dt.choose(${JSON.stringify(typeId)})`);
+      await page.frames();
+      const now = await windows(page);
+      return now.find((w) => w.id === windowId).active;
+    };
+
+    const lateId = await openIn(top.id, 'late');
+    const loading = await page.evaluate(`${inTab(lateId, '.dotab-tab-loading')}?.textContent ?? null`);
+    const arrived = await page.settles(`!!${inTab(lateId, '[data-testid="late-arrived"]')}`);
+    rec.check('resilience.late', 'a surface loaded on demand says so while it comes, then shows', loading === 'Loading…' && arrived, { loading, arrived });
+
+    const faultId = await openIn(top.id, 'fault');
+    page.forget();
+    await page.evaluate(`${inTab(faultId, '[data-testid="fault-break"]')}.click()`);
+    await page.frames();
+    const failed = await page.evaluate(`(() => { const panel = ${inTab(faultId, '.dotab-tab-failed')}; return panel ? { title: panel.querySelector('.dotab-tab-failed__title').textContent, detail: panel.querySelector('.dotab-tab-failed__detail').textContent, role: panel.getAttribute('role') } : null; })()`);
+    rec.check('resilience.fails-alone', 'a surface that throws shows a panel saying so, in its own tab',
+      failed !== null && failed.title === 'This tab failed to render.' && failed.detail === 'The demo broke this tab on purpose.' && failed.role === 'alert', failed);
+    // The failure is reported on the console by design; it is the only thing there.
+    rec.check('resilience.reported', 'the failure is reported once on the console and nothing else is', page.problems.length > 0 && page.problems.every((problem) => problem.includes('broke this tab on purpose') || problem.includes('a tab surface failed') || problem.includes('error boundary')), page.problems);
+    page.forget();
+    await page.evaluate(`${inTab(viewerId, '[data-line="7"]')}.click()`);
+    await page.frames();
+    rec.check('resilience.others-work', 'every other tab goes on working', await page.evaluate(`${inTab(viewerId, '[data-testid="viewer-line"]')}.textContent`) === 'line 8', null);
+    await page.evaluate(`${inTab(faultId, '.dotab-tab-failed__retry')}.click()`);
+    await page.frames();
+    rec.check('resilience.retry', 'Retry mounts the surface afresh', await page.evaluate(`!!${inTab(faultId, '[data-testid="fault-break"]')} && !${inTab(faultId, '.dotab-tab-failed')}`), null);
+
+    const pulseId = await openIn(left.id, 'pulse');
+    const seconds = () => page.evaluate(`Number(${inTab(pulseId, '[data-testid="pulse-seconds"]')}.textContent)`);
+    await page.waitFor('a second counted', `Number(${inTab(pulseId, '[data-testid="pulse-seconds"]')}.textContent) >= 1`, 4000);
+    await page.evaluate(`dt.select(${JSON.stringify(viewerId)})`);
+    await page.frames();
+    const hiddenAt = await seconds();
+    const hidden = await page.evaluate(`dt.body(${JSON.stringify(pulseId)}).hidden`);
+    await sleep(2300);
+    const stillAt = await seconds();
+    await page.evaluate(`dt.select(${JSON.stringify(pulseId)})`);
+    const resumed = await page.settles(`Number(${inTab(pulseId, '[data-testid="pulse-seconds"]')}.textContent) > ${stillAt}`, 3000);
+    rec.check('resilience.rests-hidden', 'a tab behind another stays mounted, rests while hidden and goes on from where it was',
+      hidden && stillAt === hiddenAt && resumed, { hiddenAt, stillAt, resumed });
+
+    const session = await stored(page);
+    session.tabs.push({ id: 'tab-900', typeId: 'retired', title: null, state: null });
+    const firstLeaf = (node) => (node.type === 'leaf' ? node : firstLeaf(node.first));
+    firstLeaf(session.tree).tabIds.push('tab-900');
+    await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
+    page.forget();
+    await page.reload();
+    await page.evaluate(`dt.select('tab-900')`);
+    await page.frames();
+    const unknown = await page.evaluate(`({ title: dt.tab('tab-900').querySelector('.dotab-tab-strip__title').textContent, glyph: dt.tab('tab-900').querySelector('.dotab-tab-strip__glyph').textContent, body: dt.body('tab-900').querySelector('.dotab-tab-unknown')?.textContent ?? null })`);
+    rec.check('resilience.unknown-type', 'a stored tab of a type this build does not know stays on the desk and shows its type\'s id', same(unknown, { title: 'retired', glyph: '??', body: 'retired' }), unknown);
+
+    quiet(page, 'resilience');
+    await page.close();
+  },
+
+  /* ── What a reload brings back ─────────────────────────────────────────────────────────── */
+  async persistence() {
+    const page = await open();
+    let seen = await windows(page);
+    const [left, top, bottom] = seen;
+    const [viewerId, notesId] = left.tabs;
+
+    await page.evaluate(`${inTab(viewerId, '[data-line="57"]')}.click()`);
+    await page.evaluate(`dt.select(${JSON.stringify(notesId)})`);
+    await page.evaluate(`dt.setValue(${inTab(notesId, 'textarea')}, 'still here after a reload')`);
+    await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(notesId)}), document.querySelector('.dotab-window[data-window-id="${bottom.id}"] .dotab-window__body'), 'left')`);
+    const divider = await page.evaluate(`dt.box(document.querySelector('.dotab-divider--row'))`);
+    await page.mouse('mousePressed', divider.x + 3, divider.y + 300);
+    await page.mouse('mouseMoved', divider.x - 117, divider.y + 300);
+    await page.mouse('mouseReleased', divider.x - 117, divider.y + 300);
+    await page.evaluate(`dt.select(${JSON.stringify(top.tabs[0])})`);
+    await page.frames();
+    const before = { windows: await windows(page), shown: await page.evaluate('dt.shownBodies()'), groups: (await stored(page)).linkGroups };
+
+    await page.reload();
+    const after = { windows: await windows(page), shown: await page.evaluate('dt.shownBodies()'), groups: (await stored(page)).linkGroups };
+    rec.check('persistence.arrangement', 'a reload brings back every window where it was, with its tabs, the one in front and the focus', same(after.windows, before.windows), { before: before.windows, after: after.windows });
+    rec.check('persistence.groups', 'and the link groups with what they share', same(after.groups, before.groups) && after.groups[0].shared.line === 57, after.groups);
+    rec.check('persistence.state', 'and what each tab held: the notes\' text, the viewer\'s line',
+      await page.evaluate(`${inTab(notesId, 'textarea')}.value`) === 'still here after a reload' && await page.evaluate(`${inTab(viewerId, '[data-testid="viewer-line"]')}.textContent`) === 'line 58', null);
+
+    await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, '{"version":1,"tree":')`);
+    await page.reload();
+    seen = await windows(page);
+    rec.check('persistence.unreadable', 'a stored desk that cannot be read gives way to a first visit\'s, without an error',
+      same(seen.map((w) => w.titles), [['Warehouse handbook', 'Notes'], ['Outline'], ['Tasks']]), seen.map((w) => w.titles));
+
+    const session = await stored(page);
+    session.tabs[0].state = { kind: 'document', docId: 'handbook', line: 'seven' };
+    await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
+    await page.reload();
+    const fresh = await stored(page);
+    rec.check('persistence.guarded', 'so does one holding a state its tab type cannot read', fresh.tabs.every((tab) => tab.state === null || typeof tab.state.line !== 'string'), fresh.tabs.map((tab) => tab.state));
+
+    quiet(page, 'persistence');
+    await page.close();
+  },
+
+  /* ── A narrow viewport ─────────────────────────────────────────────────────────────────── */
+  async collapse() {
+    const page = await open();
+    const wide = await windows(page);
+    const order = wide.flatMap((w) => w.tabs);
+    const focusedTab = wide.find((w) => w.focused).active;
+
+    await page.viewport(700, 900);
+    let seen = await windows(page);
+    rec.check('collapse.one-strip', 'under the breakpoint one strip holds every tab, in the windows\' order, with the focused tab in front',
+      seen.length === 1 && same(seen[0].tabs, order) && seen[0].active === focusedTab, seen);
+    rec.check('collapse.no-window-controls', 'the strip offers the drag handle and nothing that acts on a window', seen[0].controls === 1, seen[0].controls);
+    const narrow = await page.evaluate(`({ scroll: document.documentElement.scrollWidth, inner: innerWidth, bar: dt.box(document.querySelector('.dotab-topbar')), identity: getComputedStyle(document.querySelector('.dotab-topbar__identity')).display })`);
+    rec.check('collapse.bar-fits', 'the top bar wraps rather than run past the window, and drops who is signed in', narrow.scroll <= narrow.inner && narrow.bar.w <= narrow.inner && narrow.identity === 'none', narrow);
+    await page.shot('collapsed');
+
+    const zone = await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(order[1])}), document.querySelector('.dotab-window__body'), 'left')`);
+    rec.check('collapse.no-edge', 'an edge of the strip\'s body splits nothing: a tab dropped there merely moves', zone.zone === 'Move here' && (await windows(page)).length === 1, zone);
+
+    await page.evaluate(`document.querySelector('.dotab-launcher__toggle').click()`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('controls')`);
+    await page.frames();
+    seen = await windows(page);
+    const controlsId = seen[0].active;
+    rec.check('collapse.launcher', 'the launcher still opens a tab, in front', seen[0].titles.includes('Controls') && seen[0].tabs.length === order.length + 1, seen[0].titles);
+
+    await page.viewport(1440, 900);
+    seen = await windows(page);
+    const home = seen.find((w) => w.tabs.includes(controlsId));
+    rec.check('collapse.restored', 'widened, every window is back where it was, and the tab opened meanwhile sits in the window of the tab that was in front',
+      seen.length === wide.length && seen.every((w, index) => same([w.x, w.y, w.w, w.h], [wide[index].x, wide[index].y, wide[index].w, wide[index].h])) && home !== undefined && home.tabs.includes(focusedTab),
+      { wide: wide.map((w) => [w.x, w.y, w.w, w.h, w.tabs]), now: seen.map((w) => [w.x, w.y, w.w, w.h, w.tabs]) });
+
+    quiet(page, 'collapse');
+    await page.close();
+  },
+
+  /* ── The top bar: theme, language, and a URL that opens a tab ───────────────────────────── */
+  async chrome() {
+    const page = await open();
+    const barColour = () => page.evaluate(`getComputedStyle(document.querySelector('.dotab-topbar')).backgroundColor`);
+    const dark = { theme: await page.evaluate('document.documentElement.dataset.theme'), bar: await barColour() };
+    await page.evaluate(`document.querySelector('[data-testid="dotab-theme-toggle"]').click()`);
+    await page.frames();
+    const light = { theme: await page.evaluate('document.documentElement.dataset.theme'), bar: await barColour() };
+    rec.check('chrome.theme', 'the theme toggle turns the whole page from dark to light',
+      dark.theme === 'dark' && dark.bar === 'rgb(16, 20, 26)' && light.theme === 'light' && light.bar === 'rgb(255, 255, 255)', { dark, light });
+    await page.shot('first-visit-light');
+    await page.reload();
+    rec.check('chrome.theme-kept', 'and the choice is kept', await page.evaluate('document.documentElement.dataset.theme') === 'light' && await barColour() === 'rgb(255, 255, 255)', null);
+    await page.evaluate(`document.querySelector('[data-testid="dotab-theme-toggle"]').click()`);
+
+    await page.evaluate(`dt.setValue(document.querySelector('.dotab-locale-switch select'), 'ko')`);
+    await page.frames();
+    const korean = await page.evaluate(`({ add: document.querySelector('.dotab-launcher__toggle').title, split: document.querySelectorAll('.dotab-window__control')[1].title, close: document.querySelector('.dotab-tab-strip__close').title, refresh: document.querySelector('[data-testid="dotab-refresh"]').title, group: document.querySelector('.dotab-link-control .dotab-field__label').textContent, lang: document.documentElement.lang })`);
+    rec.check('chrome.language', 'the desk\'s words follow the language chosen',
+      same(korean, { add: '새 탭', split: '오른쪽 분할', close: '탭 닫기', refresh: '모두 새로 고침', group: '링크 그룹', lang: 'ko' }), korean);
+    await page.shot('first-visit-korean');
+
+    const widths = {};
+    for (const locale of ['en', 'ko', 'vi', 'uz', 'kk']) {
+      await page.evaluate(`dt.setValue(document.querySelector('.dotab-locale-switch select'), ${JSON.stringify(locale)})`);
+      await page.viewport(600, 800);
+      widths[locale] = await page.evaluate(`[document.documentElement.scrollWidth, innerWidth, Math.round(document.querySelector('.dotab-topbar').getBoundingClientRect().right)]`);
+    }
+    rec.check('chrome.narrow-bar', 'at 600 pixels the page does not scroll sideways in any of the five languages',
+      Object.values(widths).every(([scroll, inner, right]) => scroll <= inner && right <= inner), widths);
+    await page.viewport(1440, 900);
+    quiet(page, 'chrome');
+    await page.close();
+
+    const intent = await open('/open/viewer?doc=audit&line=12');
+    const landed = await intent.evaluate(`({ path: location.pathname + location.search, focused: dt.windows().find((w) => w.focused)?.titles ?? null, tab: dt.tabId('Audit checklist') })`);
+    const line = landed.tab ? await intent.evaluate(`${inTab(landed.tab, '[data-testid="viewer-line"]')}.textContent`) : null;
+    rec.check('chrome.intent', 'a URL that names a tab opens it on what it names, focused, and gives way to the desk\'s own address',
+      landed.path === '/' && landed.tab !== null && line === 'line 12' && landed.focused.includes('Audit checklist'), { landed, line });
+    quiet(intent, 'chrome.intent');
+    await intent.close();
+
+    const fixed = await open('/tasks/');
+    const tasks = await fixed.evaluate(`({ path: location.pathname, focused: dt.windows().find((w) => w.focused)?.titles ?? null, count: dt.windows().flatMap((w) => w.titles).filter((t) => t === 'Tasks').length })`);
+    rec.check('chrome.intent-path', 'a fixed path brings its tab forward', tasks.path === '/' && same(tasks.focused, ['Tasks']) && tasks.count === 1, tasks);
+    await fixed.close();
+
+    const unknown = await open('/open/nothing-of-the-kind');
+    const untouched = await unknown.evaluate(`dt.windows().map((w) => w.titles)`);
+    rec.check('chrome.intent-unknown', 'a URL that names no registered type opens nothing', same(untouched, [['Warehouse handbook', 'Notes'], ['Outline'], ['Tasks']]), untouched);
+    quiet(unknown, 'chrome.intent-unknown');
+    await unknown.close();
+  },
+};
+
+const asked = process.argv.slice(2);
+const unknownSuites = asked.filter((name) => !(name in suites));
+if (unknownSuites.length > 0) {
+  console.error(`no such suite: ${unknownSuites.join(', ')} (there are: ${Object.keys(suites).join(', ')})`);
+  process.exitCode = 2;
+} else {
+  const started = Date.now();
+  try {
+    for (const name of asked.length > 0 ? asked : Object.keys(suites)) {
+      console.log(`\n── ${name}`);
+      try {
+        await suites[name]();
+      } catch (error) {
+        rec.check(`${name}.ran`, 'the suite ran to its end', false, String(error?.stack ?? error).split('\n').slice(0, 4));
+      }
+    }
+  } finally {
+    await chrome.stop();
+    await demo.stop();
+  }
+  const failed = rec.failed();
+  rec.write({ browser: chrome.version, seconds: Math.round((Date.now() - started) / 1000), suites: asked.length > 0 ? asked : Object.keys(suites) });
+  console.log(`\n${rec.checks.length - failed.length} of ${rec.checks.length} checks hold (${chrome.version})`);
+  if (failed.length > 0) process.exitCode = 1;
+}
