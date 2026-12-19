@@ -16,6 +16,7 @@
     "dist",
     "src",
     "docs",
+    "examples",
     "README.md"
   ],
   "main": "./dist/index.js",
@@ -50,7 +51,8 @@
     "typecheck": "tsc --noEmit --project tsconfig.json",
     "test": "node --test \"test/*.test.ts\"",
     "test:browser": "node test/browser/run.mjs",
-    "check": "npm run typecheck && npm test && npm run build",
+    "docs": "node scripts/gen-api.mjs",
+    "check": "npm run typecheck && npm test && npm run build && node scripts/gen-api.mjs --check",
     "demo": "vite --config demo/vite.config.ts",
     "demo:build": "vite build --config demo/vite.config.ts",
     "prepare": "node scripts/build.mjs"
