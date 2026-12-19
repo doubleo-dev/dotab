@@ -81,6 +81,13 @@
   justify-content: space-between;
   margin-bottom: 10px;
 }
+/* A title with something at its right (a count, a button), without the row's bottom margin. */
+.dotab-panel__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .dotab-panel__header-row .dotab-panel__title {
   margin-bottom: 0;
 }
@@ -217,6 +224,11 @@
      the table past its panel in a split window. */
   overflow-wrap: anywhere;
 }
+/* A table of many short rows: a listing, a log. */
+.dotab-table--compact td {
+  padding: 2px 6px;
+  font-size: 11px;
+}
 .dotab-table__mono {
   font-family: var(--dotab-font-mono);
 }
@@ -279,6 +291,21 @@
 .dotab-badge--muted {
   color: var(--dotab-text-faint);
 }
+/* Something is happening now: a read under way, a stream being followed. */
+.dotab-badge--live {
+  border-color: var(--dotab-danger);
+  color: var(--dotab-danger);
+}
+.dotab-badge--live::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
 
 /* ── Progress ─────────────────────────────────────────────────────────────────────────────── */
 
@@ -336,6 +363,7 @@
   background: var(--dotab-bg-raised);
   border-radius: var(--dotab-radius);
   padding: 10px 12px;
+  margin-bottom: 12px;
 }
 .dotab-notice__title {
   margin: 0 0 6px;
