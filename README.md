@@ -302,11 +302,13 @@ npm run check          # the type check, the unit tests, the build and the refer
 | `examples/` | The README's example, type-checked. |
 | `docs/` | The concepts, the look, how to adopt dotab, and the generated reference. |
 
-Rules the code keeps, each held by a test:
+Rules the code keeps (the first three are held by tests of their own, `test/structure.test.ts`
+and `test/thin-renderer.test.ts`):
 
 - `src/core/` imports nothing but itself and names no DOM global, so it runs under `node --test`.
 - An operation that changes nothing returns the very session it was given.
-- A component applies no session operation itself: it calls what the session hook hands down.
+- A component applies no session operation itself: only the session hook imports one, and a
+  component calls what that hook hands down.
 - The tests run the TypeScript sources as they are (Node strips the types), so the sources use no
   `enum`, no `namespace` and no parameter properties, and every relative import ends in `.ts`.
 
