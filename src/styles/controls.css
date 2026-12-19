@@ -148,11 +148,19 @@
   align-items: center;
   gap: 0.5rem;
 }
-.dotab-field input,
-.dotab-field select {
+/*
+ * A control in a field takes the page's face, size and colour as the house's rule for every native
+ * control gives them: at the weight of an element and no more, so a class on the control itself (a
+ * monospaced input, say) has the last word, whichever sheet states it and wherever.
+ */
+:where(.dotab-field) input,
+:where(.dotab-field) select {
   font-family: inherit;
   font-size: inherit;
   color: inherit;
+}
+.dotab-field input,
+.dotab-field select {
   background: var(--dotab-bg-raised);
   border: 1px solid var(--dotab-border-strong);
   border-radius: var(--dotab-radius);
