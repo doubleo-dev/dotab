@@ -148,7 +148,7 @@ export function TopBarSelect({ label, value, options, onChange }: TopBarSelectPr
  * The square button of the bar's right end: a glyph, a name for it, and what a press does. The
  * theme toggle and the refresh button are two of these.
  */
-export function TopBarButton({ glyph, label, title, onClick, disabled, testId }: {
+export function TopBarButton({ glyph, label, title, onClick, disabled, pressed, testId }: {
   readonly glyph: ReactNode;
   /** The button's name, for a screen reader. */
   readonly label: string;
@@ -156,6 +156,8 @@ export function TopBarButton({ glyph, label, title, onClick, disabled, testId }:
   readonly title?: string;
   readonly onClick: () => void;
   readonly disabled?: boolean;
+  /** For a button that is a toggle: whether it is on. It is then drawn in the accent. */
+  readonly pressed?: boolean;
   readonly testId?: string;
 }) {
   return (
@@ -165,6 +167,7 @@ export function TopBarButton({ glyph, label, title, onClick, disabled, testId }:
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
+      aria-pressed={pressed}
       title={title ?? label}
       data-testid={testId}
     >

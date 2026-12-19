@@ -167,6 +167,11 @@
   color: var(--dotab-text);
   border-color: var(--dotab-border-strong);
 }
+/* A toggle that is on. */
+.dotab-topbar__button[aria-pressed='true'] {
+  color: var(--dotab-accent);
+  border-color: var(--dotab-accent);
+}
 
 .dotab-locale-switch {
   display: flex;
