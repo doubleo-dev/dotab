@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>dotab demo, without React</title>
+  </head>
+  <body>
+    <!-- The frame and the top bar are plain markup under the stylesheet's classes. -->
+    <div class="dotab-frame">
+      <a class="dotab-frame__skip-link" href="#content">Skip to content</a>
+      <header class="dotab-topbar">
+        <span class="dotab-brand">
+          <span class="dotab-brand__mark" aria-hidden="true">DO</span>
+          <span class="dotab-brand__name">DOTAB, PLAIN</span>
+        </span>
+        <div class="dotab-topbar__spacer"></div>
+        <button type="button" class="dotab-button dotab-button--small" id="open-counter">New counter</button>
+        <span class="dotab-topbar__identity" id="open-count">0 tabs</span>
+        <button type="button" class="dotab-topbar__button" id="theme" aria-label="Toggle light or dark theme" title="Toggle light or dark theme">☀</button>
+      </header>
+      <main id="content" class="dotab-frame__content">
+        <div id="desk" class="demo-plain-desk"></div>
+      </main>
+    </div>
+    <script type="module" src="/src/vanilla.ts"></script>
+  </body>
+</html>

@@ -382,6 +382,14 @@
   flex-direction: column;
 }
 
+/* The element a surface drawn without React is given: it fills its tab's body. */
+.dotab-surface {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .dotab-tab-loading {
   padding: 24px;
   color: var(--dotab-text-muted);

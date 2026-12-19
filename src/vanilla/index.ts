@@ -1,0 +1,16 @@
+/**
+ * dotab for a page that is not a React program: the desk mounted into an element, with tab
+ * surfaces drawn by the DOM, and the theme as plain functions. A page rendered on a server that
+ * wants only the look needs none of this: the stylesheets alone give it the top bar and the
+ * controls.
+ */
+export { mountDesk } from './mountDesk.tsx';
+export type { MountDeskOptions, MountedDesk, PlainTabType, Surface, SurfaceContext } from './mountDesk.tsx';
+export { THEME_STORAGE_KEY, applyTheme, currentTheme, readStoredTheme, storeTheme, toggleTheme } from '../theme.ts';
+export type { Theme, ThemeOptions } from '../theme.ts';
+export { createLocalStorageStore, createMemoryStore } from '../core/persistence.ts';
+export { DEFAULT_LABELS } from '../locales/labels.ts';
+export type { DotabLabels } from '../locales/labels.ts';
+export type { TabHandle } from '../react/tab.tsx';
+export type { DotabActions } from '../react/useDotabSession.ts';
+export type { LauncherCategory } from '../react/types.ts';

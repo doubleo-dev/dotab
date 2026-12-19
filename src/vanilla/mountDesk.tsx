@@ -1,0 +1,171 @@
+import { useLayoutEffect, useRef, type ComponentType } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+
+import type { DecodeOptions, SessionStore } from '../core/persistence.ts';
+import type { Session } from '../core/session.ts';
+import { createTopicBus, type TopicBus } from '../core/topics.ts';
+import type { DotabLabels } from '../locales/labels.ts';
+import { useDotab } from '../react/context.tsx';
+import { Desk, type DeskProps } from '../react/Desk.tsx';
+import { DotabProvider } from '../react/DotabProvider.tsx';
+import { useTab, useTabVisible, type TabHandle } from '../react/tab.tsx';
+import type { TabTypeDefinition } from '../react/types.ts';
+import type { DotabActions, DotabHandle } from '../react/useDotabSession.ts';
+
+/** What a surface written without React is told of its tab. */
+export interface SurfaceContext<S = unknown, G = unknown> {
+  /** The tab's record, its link group and everything it may do: what `useTab` gives a React surface. */
+  readonly tab: TabHandle<S, G>;
+  /** Whether the tab is the one its window shows and the page itself is showing: a surface that polls rests otherwise. */
+  readonly visible: boolean;
+}
+
+/** What `mount` may hand back to be told of changes and of its end. */
+export interface Surface<S = unknown, G = unknown> {
+  /** Called after `mount`, and again whenever the tab's record, its link group or its visibility changes. */
+  update?(context: SurfaceContext<S, G>): void;
+  /** Called once, when the tab closes or the desk is unmounted. */
+  unmount?(): void;
+}
+
+/** A tab type whose surface is drawn with the DOM instead of a component. */
+export interface PlainTabType<S = unknown, G = unknown> extends Omit<TabTypeDefinition<S>, 'component' | 'load'> {
+  /**
+   * Draws a tab's surface into `element`, which fills the tab's body. Called once per open tab:
+   * the element is the tab's for as long as it is open, hidden or shown, in whichever window.
+   * Answer a `Surface` to be told of changes, a function to be called at the end, or nothing.
+   */
+  mount(element: HTMLElement, context: SurfaceContext<S, G>): Surface<S, G> | (() => void) | void;
+}
+
+/**
+ * What `mountDesk` takes: the tab types, where the session is kept, the words of the desk and what
+ * its launcher offers.
+ */
+export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskProps, 'categories' | 'collapseQuery'> {
+  readonly types: readonly PlainTabType<S, G>[];
+  /** The `localStorage` key the desk is kept under between visits. */
+  readonly storageKey?: string;
+  /** How a stored session is checked on load, with `storageKey`. */
+  readonly decode?: DecodeOptions<S, G>;
+  /** A store of the program's own, in place of `storageKey`. */
+  readonly store?: SessionStore<S, G> | null;
+  /** The session to start from when the store holds none. */
+  readonly initialSession?: () => Session<S, G> | null | undefined;
+  /** The words of the desk in the page's language; any left out are English. */
+  readonly labels?: Partial<DotabLabels>;
+  /** Which types the launcher offers; see `DeskProps.offers`. */
+  readonly offers?: (type: PlainTabType<S, G>) => boolean;
+}
+
+/** A desk drawn into a page that is not a React program. */
+export interface MountedDesk<S = unknown, G = unknown> {
+  /** Everything that changes the desk: `actions.openTab({ typeId: 'notes' })`. */
+  readonly actions: DotabActions<S, G>;
+  /** Topics, for surfaces that read again when another announces a change. */
+  readonly topics: TopicBus;
+  getSession(): Session<S, G>;
+  /** Called after every change of the session; returns the way to stop listening. */
+  subscribe(listener: (session: Session<S, G>) => void): () => void;
+  /** Takes the desk out of the page; every open surface is unmounted. The stored session stays. */
+  unmount(): void;
+}
+
+function surfaceOf<S, G>(type: PlainTabType<S, G>): ComponentType {
+  return function PlainSurface() {
+    const tab = useTab<S, G>();
+    const visible = useTabVisible();
+    const element = useRef<HTMLDivElement>(null);
+    const surface = useRef<Surface<S, G> | null>(null);
+
+    useLayoutEffect(() => {
+      if (element.current === null) return;
+      const mounted = type.mount(element.current, { tab, visible });
+      surface.current = typeof mounted === 'function' ? { unmount: mounted } : mounted ?? {};
+      return () => {
+        surface.current?.unmount?.();
+        surface.current = null;
+      };
+      // Once per tab: the surface is told of later changes through `update`, below.
+    }, []);
+
+    useLayoutEffect(() => {
+      surface.current?.update?.({ tab, visible });
+    }, [tab, visible]);
+
+    return <div ref={element} className="dotab-surface" />;
+  };
+}
+
+function Bridge<S, G>({ report }: { readonly report: (handle: DotabHandle<S, G>) => void }) {
+  const handle = useDotab<S, G>();
+  useLayoutEffect(() => {
+    report(handle);
+  }, [handle, report]);
+  return null;
+}
+
+/**
+ * Draws a desk into `container` for a program that is not written in React: its tab types draw
+ * their surfaces with the DOM. The container must have a definite height, which the desk fills.
+ * React itself still does the drawing underneath, so `react` and `react-dom` must be installed;
+ * the program never touches them.
+ */
+export function mountDesk<S = unknown, G = unknown>(container: HTMLElement, options: MountDeskOptions<S, G>): MountedDesk<S, G> {
+  const plain = new Map(options.types.map((type) => [type.id, type]));
+  const types: readonly TabTypeDefinition[] = options.types.map(({ mount: _mount, ...definition }) => ({
+    ...definition,
+    component: surfaceOf(plain.get(definition.id)!),
+  }));
+  const topics = createTopicBus();
+  const listeners = new Set<(session: Session<S, G>) => void>();
+  const held: { handle: DotabHandle<S, G> | null } = { handle: null };
+
+  const report = (handle: DotabHandle<S, G>) => {
+    const changed = held.handle !== null && held.handle.session !== handle.session;
+    held.handle = handle;
+    if (changed) for (const listener of [...listeners]) listener(handle.session);
+  };
+  const { offers } = options;
+
+  const root = createRoot(container);
+  flushSync(() => {
+    root.render(
+      <DotabProvider<S, G>
+        types={types}
+        storageKey={options.storageKey}
+        decode={options.decode}
+        store={options.store}
+        initialSession={options.initialSession}
+        labels={options.labels}
+        topics={topics}
+      >
+        <Bridge<S, G> report={report} />
+        <Desk
+          categories={options.categories}
+          collapseQuery={options.collapseQuery}
+          offers={offers ? (type) => offers(plain.get(type.id)!) : undefined}
+        />
+      </DotabProvider>,
+    );
+  });
+  const first = held.handle;
+  if (first === null) throw new Error('dotab: the desk did not mount');
+
+  return {
+    actions: first.actions,
+    topics,
+    getSession: () => (held.handle ?? first).session,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    unmount() {
+      listeners.clear();
+      root.unmount();
+    },
+  };
+}

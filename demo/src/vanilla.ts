@@ -1,0 +1,91 @@
+// The same desk in a page that is not a React program: the top bar is markup, the tabs' surfaces
+// are drawn with the DOM, and the theme is two plain functions.
+import { applyTheme, mountDesk, readStoredTheme, toggleTheme, type PlainTabType, type SurfaceContext } from 'dotab/vanilla';
+import 'dotab/styles.css';
+import 'dotab/styles/base.css';
+
+import './demo.css';
+
+const THEME = { storageKey: 'dotab.demo.theme' };
+applyTheme(readStoredTheme(THEME));
+
+interface CounterState {
+  readonly kind: 'counter';
+  readonly count: number;
+}
+type PlainState = CounterState | null;
+
+/** What the page counts for its own checks: how often a surface was mounted, told of a change, and unmounted. */
+const calls = { mounted: 0, updated: 0, unmounted: 0 };
+
+const countOf = (context: SurfaceContext<PlainState>): number => context.tab.tab.state?.count ?? 0;
+
+const counter: PlainTabType<PlainState> = {
+  id: 'counter',
+  title: 'Counter',
+  icon: 'CN',
+  category: 'plain',
+  multiInstance: true,
+  initialState: () => ({ kind: 'counter', count: 0 }),
+  mount(element, context) {
+    calls.mounted += 1;
+    element.innerHTML = `
+      <div class="dotab-page">
+        <section class="dotab-panel">
+          <h2 class="dotab-panel__title">Counter <span class="dotab-badge" data-role="shown"></span></h2>
+          <p class="dotab-panel__hint">A surface drawn with the DOM. Its count is the tab's state, so a reload keeps it.</p>
+          <p class="demo-pulse" data-role="count"></p>
+          <button type="button" class="dotab-button dotab-button--primary" data-role="add">Add one</button>
+        </section>
+      </div>`;
+    const count = element.querySelector<HTMLElement>('[data-role="count"]')!;
+    const shown = element.querySelector<HTMLElement>('[data-role="shown"]')!;
+    let latest = context;
+    element.querySelector('[data-role="add"]')!.addEventListener('click', () => {
+      latest.tab.setState({ kind: 'counter', count: countOf(latest) + 1 });
+    });
+    return {
+      update(next) {
+        calls.updated += 1;
+        latest = next;
+        count.textContent = String(countOf(next));
+        shown.textContent = next.visible ? 'shown' : 'hidden';
+      },
+      unmount() {
+        calls.unmounted += 1;
+      },
+    };
+  },
+};
+
+const about: PlainTabType<PlainState> = {
+  id: 'about',
+  title: 'About',
+  icon: 'AB',
+  category: 'plain',
+  mount(element) {
+    element.innerHTML = `
+      <div class="dotab-page">
+        <div class="dotab-banner dotab-banner--info">This page has no React of its own: the desk is mounted into an element.</div>
+      </div>`;
+  },
+};
+
+const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
+  types: [counter, about],
+  categories: [{ id: 'plain', title: 'Plain' }],
+  storageKey: 'dotab.demo.plain.v1',
+});
+
+const openCount = document.getElementById('open-count')!;
+const showCount = () => {
+  openCount.textContent = `${desk.getSession().tabs.length} tabs`;
+};
+showCount();
+desk.subscribe(showCount);
+
+document.getElementById('open-counter')!.addEventListener('click', () => desk.actions.openTab({ typeId: 'counter' }));
+document.getElementById('theme')!.addEventListener('click', () => toggleTheme(THEME));
+
+// For the page's checks: the desk, and what its surfaces were told.
+Object.assign(window, { plainDemo: { desk, calls } });

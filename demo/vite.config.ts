@@ -24,5 +24,11 @@ export default defineConfig({
   },
   server: { port: 5290, strictPort: true, host: '127.0.0.1' },
   preview: { port: 5290, strictPort: true, host: '127.0.0.1' },
-  build: { outDir: path.join(here, 'dist'), emptyOutDir: true, sourcemap: true },
+  build: {
+    outDir: path.join(here, 'dist'),
+    emptyOutDir: true,
+    sourcemap: true,
+    // Two pages: the React program, and the same desk in a page with no React of its own.
+    rollupOptions: { input: { index: path.join(here, 'index.html'), vanilla: path.join(here, 'vanilla.html') } },
+  },
 });
