@@ -54,9 +54,9 @@ const suites = {
     rec.check('first.badges', 'the viewer and the outline carry the badge of one link group, named Amber, and the other tabs none',
       same(badges, [{ slot: 0, name: 'Amber' }, null, { slot: 0, name: 'Amber' }, null]), badges);
 
-    const bodies = await page.evaluate(`dt.all('.dotab-tab-body').map((b) => ({ id: b.dataset.tabId, hidden: b.hidden, ...dt.box(b), header: dt.box(dt.windowOf(b.dataset.tabId).querySelector('.dotab-window__header')), window: dt.box(dt.windowOf(b.dataset.tabId)) }))`);
-    rec.check('first.bodies-mounted', 'every open tab has a body, and only the tab in front of each window is shown',
-      bodies.length === 4 && same(bodies.filter((b) => !b.hidden).map((b) => b.id), [left.active, top.active, bottom.active]), bodies.map((b) => [b.id, b.hidden]));
+    const bodies = await page.evaluate(`dt.all('.dotab-tab-body').map((b) => ({ id: b.dataset.tabId, hidden: b.hidden, drawn: getComputedStyle(b).display !== 'none', ...dt.box(b), header: dt.box(dt.windowOf(b.dataset.tabId).querySelector('.dotab-window__header')), window: dt.box(dt.windowOf(b.dataset.tabId)) }))`);
+    rec.check('first.bodies-mounted', 'every open tab has a body, and only the tab in front of each window is shown and drawn',
+      bodies.length === 4 && same(bodies.filter((b) => !b.hidden).map((b) => b.id), [left.active, top.active, bottom.active]) && bodies.every((b) => b.drawn === !b.hidden), bodies.map((b) => [b.id, b.hidden, b.drawn]));
     rec.check('first.bodies-placed', 'a shown body lies exactly over its window, below the header',
       bodies.filter((b) => !b.hidden).every((b) => b.x === b.window.x && b.w === b.window.w && b.y === b.window.y + b.header.h && b.h === b.window.h - b.header.h), bodies.filter((b) => !b.hidden));
 
@@ -413,9 +413,12 @@ const suites = {
     await page.frames();
     session = await stored(page);
     const turned = await page.evaluate(`[${inTab(viewerId, '[data-testid="viewer-document"]')}.value, ${inTab(outlineId, '[data-testid="outline-document"]')}.value]`);
-    rec.check('links.rescope', 'another document chosen in a linked viewer turns the whole group to it',
+    const documents = Object.fromEntries(session.tabs.map((tab) => [tab.id, tab.state?.docId ?? null]));
+    rec.check('links.rescope', 'another document chosen in a linked viewer turns the whole group to it, and no tab outside the group',
       same(turned, ['safety', 'safety']) && session.linkGroups.find((group) => group.name === 'Amber')?.scope === 'doc:safety' && await lineOf(viewerId) === 'line 1'
-        && await page.evaluate(`dt.tab(${JSON.stringify(viewerId)}).querySelector('.dotab-tab-strip__title').textContent`) === 'Safety notes', { turned, groups: session.linkGroups });
+        && await page.evaluate(`dt.tab(${JSON.stringify(viewerId)}).querySelector('.dotab-tab-strip__title').textContent`) === 'Safety notes'
+        && documents[viewerId] === 'safety' && documents[outlineId] === 'safety' && documents[secondId] === 'audit'
+        && await page.evaluate(`${inTab(secondId, '[data-testid="viewer-document"]')}.value`) === 'audit', { turned, documents, groups: session.linkGroups });
 
     await page.evaluate(`dt.close(${JSON.stringify(viewerId)})`);
     await page.frames();
@@ -685,6 +688,64 @@ const suites = {
     rec.check('chrome.intent-unknown', 'a URL that names no registered type opens nothing', same(untouched, [['Warehouse handbook', 'Notes'], ['Outline'], ['Tasks']]), untouched);
     quiet(unknown, 'chrome.intent-unknown');
     await unknown.close();
+  },
+
+  /* ── The same desk in a page with no React of its own ──────────────────────────────────── */
+  async plain() {
+    const page = await open('/vanilla.html');
+    const calls = () => page.evaluate('({ ...plainDemo.calls })');
+    const count = (tabId) => page.evaluate(`dt.body(${JSON.stringify(tabId)}).querySelector('[data-role="count"]').textContent`);
+    const shownWord = (tabId) => page.evaluate(`dt.body(${JSON.stringify(tabId)}).querySelector('[data-role="shown"]').textContent`);
+
+    const start = await page.evaluate(`({ bar: dt.box(document.querySelector('.dotab-topbar')).h, windows: dt.windows(), menu: dt.all('.dotab-window__empty .dotab-launcher__category').map((c) => [c.querySelector('.dotab-launcher__category-title').textContent, dt.all('.dotab-launcher__entry', c).map((e) => e.dataset.tabType)]), desk: dt.box(document.querySelector('.dotab-desk')), content: dt.box(document.querySelector('#content')) })`);
+    rec.check('plain.frame', 'a top bar written as markup is 48 pixels high, and the desk mounted under it fills the content and offers the launcher',
+      start.bar === 48 && start.windows.length === 1 && start.windows[0].empty && same(start.menu, [['Plain', ['counter', 'about']]]) && start.desk.h > 700 && start.desk.h <= start.content.h, start);
+
+    await page.evaluate(`document.querySelector('.dotab-window__empty .dotab-launcher__entry[data-tab-type="counter"]').click()`);
+    await page.frames();
+    let seen = await windows(page);
+    const first = seen[0].tabs[0];
+    rec.check('plain.mount', 'a surface drawn with the DOM is mounted once and told of its tab',
+      same(await calls(), { mounted: 1, updated: 1, unmounted: 0 }) && await count(first) === '0' && await shownWord(first) === 'shown', await calls());
+
+    await page.evaluate(`dt.body(${JSON.stringify(first)}).querySelector('[data-role="add"]').click()`);
+    await page.evaluate(`dt.body(${JSON.stringify(first)}).querySelector('[data-role="add"]').click()`);
+    await page.frames();
+    const kept = await page.evaluate(`dt.stored('dotab.demo.plain.v1').tabs[0].state`);
+    rec.check('plain.state', 'what it sets as its tab\'s state it is told of again, and the desk keeps it',
+      await count(first) === '2' && same(kept, { kind: 'counter', count: 2 }) && (await calls()).mounted === 1, { count: await count(first), kept, calls: await calls() });
+
+    await page.evaluate(`document.querySelector('#open-counter').click()`);
+    await page.frames();
+    seen = await windows(page);
+    const second = seen[0].tabs[1];
+    rec.check('plain.from-outside', 'the page opens a tab from its own button and hears of every change of the desk',
+      seen[0].tabs.length === 2 && seen[0].active === second && await page.evaluate(`document.querySelector('#open-count').textContent`) === '2 tabs', seen[0]);
+    rec.check('plain.hidden', 'the tab now behind stays mounted and is told it is hidden',
+      await shownWord(first) === 'hidden' && same([(await calls()).mounted, (await calls()).unmounted], [2, 0]) && await count(first) === '2', { word: await shownWord(first), calls: await calls() });
+
+    await page.evaluate(`dt.close(${JSON.stringify(second)})`);
+    await page.frames();
+    rec.check('plain.unmount', 'a tab closed has its surface unmounted, once', (await calls()).unmounted === 1 && await shownWord(first) === 'shown', await calls());
+
+    await page.evaluate(`document.querySelector('#theme').click()`);
+    const theme = await page.evaluate(`[document.documentElement.dataset.theme, localStorage.getItem('dotab.demo.theme'), getComputedStyle(document.querySelector('.dotab-topbar')).backgroundColor]`);
+    rec.check('plain.theme', 'the theme is two plain functions: a press turns the page light and keeps the choice', same(theme, ['light', 'light', 'rgb(255, 255, 255)']), theme);
+    await page.evaluate(`document.querySelector('#theme').click()`);
+
+    await page.reload();
+    seen = await windows(page);
+    rec.check('plain.reload', 'a reload brings the tab back with its count', seen[0].tabs.length === 1 && await count(seen[0].tabs[0]) === '2', seen[0]);
+
+    const before = await calls();
+    await page.evaluate(`plainDemo.desk.unmount()`);
+    await page.frames();
+    const after = await page.evaluate(`({ calls: { ...plainDemo.calls }, left: document.querySelector('#desk').childElementCount, stored: dt.stored('dotab.demo.plain.v1').tabs.length })`);
+    rec.check('plain.unmounted', 'the desk taken out of the page unmounts every surface and leaves the stored desk alone',
+      after.calls.unmounted === before.unmounted + 1 && after.left === 0 && after.stored === 1, { before, after });
+
+    quiet(page, 'plain');
+    await page.close();
   },
 };
 
