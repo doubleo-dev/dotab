@@ -1,0 +1,31 @@
+import type { DotabLabels } from './labels.ts';
+
+/** Kazakh. */
+export const kk: DotabLabels = {
+  newTab: 'Жаңа қойынды',
+  closeTab: 'Қойындыны жабу',
+  tabFailed: 'Бұл қойынды көрсетілмеді.',
+  retry: 'Қайталау',
+  loading: 'Жүктелуде…',
+  splitRight: 'Оңға бөлу',
+  splitDown: 'Төмен бөлу',
+  closeWindow: 'Терезені жабу',
+  moveWindow: 'Терезені жылжыту',
+  emptyWindow: 'Бұл терезеде ашық қойынды жоқ.',
+  dropLeft: 'Солға бөлу',
+  dropRight: 'Оңға бөлу',
+  dropTop: 'Жоғары бөлу',
+  dropBottom: 'Төмен бөлу',
+  dropCentre: 'Осында жылжыту',
+  linkGroup: 'Байланыс тобы',
+  noLinkGroup: 'Байланыс тобы жоқ',
+  newLinkGroup: 'Жаңа топ',
+  renameLinkGroup: 'Топтың атын өзгерту',
+  skipToContent: 'Мазмұнға өту',
+  toggleTheme: 'Ашық немесе қараңғы тақырыпқа ауыстыру',
+  toLightTheme: 'Ашық тақырыпқа ауысу',
+  toDarkTheme: 'Қараңғы тақырыпқа ауысу',
+  refresh: 'Барлығын жаңарту',
+  refreshing: 'Жаңартылуда…',
+  language: 'Тіл',
+};

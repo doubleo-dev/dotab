@@ -1,0 +1,31 @@
+import type { DotabLabels } from './labels.ts';
+
+/** Uzbek. */
+export const uz: DotabLabels = {
+  newTab: 'Yangi varaq',
+  closeTab: 'Varaqni yopish',
+  tabFailed: 'Bu varaqni koʻrsatib boʻlmadi.',
+  retry: 'Qayta urinish',
+  loading: 'Yuklanmoqda…',
+  splitRight: 'Oʻngga boʻlish',
+  splitDown: 'Pastga boʻlish',
+  closeWindow: 'Oynani yopish',
+  moveWindow: 'Oynani koʻchirish',
+  emptyWindow: 'Bu oynada ochiq varaqlar yoʻq.',
+  dropLeft: 'Chapga boʻlish',
+  dropRight: 'Oʻngga boʻlish',
+  dropTop: 'Yuqoriga boʻlish',
+  dropBottom: 'Pastga boʻlish',
+  dropCentre: 'Shu yerga koʻchirish',
+  linkGroup: 'Bogʻlash guruhi',
+  noLinkGroup: 'Bogʻlash guruhi yoʻq',
+  newLinkGroup: 'Yangi guruh',
+  renameLinkGroup: 'Guruhni qayta nomlash',
+  skipToContent: 'Asosiy mazmunga oʻtish',
+  toggleTheme: 'Yorugʻ yoki qorongʻi mavzuni almashtirish',
+  toLightTheme: 'Yorugʻ mavzuga oʻtish',
+  toDarkTheme: 'Qorongʻi mavzuga oʻtish',
+  refresh: 'Hammasini yangilash',
+  refreshing: 'Yangilanmoqda…',
+  language: 'Til',
+};

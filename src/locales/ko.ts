@@ -1,0 +1,31 @@
+import type { DotabLabels } from './labels.ts';
+
+/** Korean. */
+export const ko: DotabLabels = {
+  newTab: '새 탭',
+  closeTab: '탭 닫기',
+  tabFailed: '이 탭을 렌더링하지 못했습니다.',
+  retry: '다시 시도',
+  loading: '불러오는 중…',
+  splitRight: '오른쪽 분할',
+  splitDown: '아래 분할',
+  closeWindow: '창 닫기',
+  moveWindow: '창 이동',
+  emptyWindow: '이 창에 열린 탭이 없습니다.',
+  dropLeft: '왼쪽으로 분할',
+  dropRight: '오른쪽으로 분할',
+  dropTop: '위로 분할',
+  dropBottom: '아래로 분할',
+  dropCentre: '이 창으로 이동',
+  linkGroup: '링크 그룹',
+  noLinkGroup: '링크 그룹 없음',
+  newLinkGroup: '새 그룹',
+  renameLinkGroup: '그룹 이름 바꾸기',
+  skipToContent: '본문으로 건너뛰기',
+  toggleTheme: '밝은 테마와 어두운 테마 전환',
+  toLightTheme: '밝은 테마로 전환',
+  toDarkTheme: '어두운 테마로 전환',
+  refresh: '모두 새로 고침',
+  refreshing: '새로 고치는 중…',
+  language: '언어',
+};

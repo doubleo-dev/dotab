@@ -1,0 +1,31 @@
+import type { DotabLabels } from './labels.ts';
+
+/** Vietnamese. */
+export const vi: DotabLabels = {
+  newTab: 'Thẻ mới',
+  closeTab: 'Đóng thẻ',
+  tabFailed: 'Thẻ này không hiển thị được.',
+  retry: 'Thử lại',
+  loading: 'Đang tải…',
+  splitRight: 'Tách sang phải',
+  splitDown: 'Tách xuống dưới',
+  closeWindow: 'Đóng cửa sổ',
+  moveWindow: 'Di chuyển cửa sổ',
+  emptyWindow: 'Không có thẻ nào mở trong cửa sổ này.',
+  dropLeft: 'Tách sang trái',
+  dropRight: 'Tách sang phải',
+  dropTop: 'Tách lên trên',
+  dropBottom: 'Tách xuống dưới',
+  dropCentre: 'Chuyển vào cửa sổ này',
+  linkGroup: 'Nhóm liên kết',
+  noLinkGroup: 'Không nhóm liên kết',
+  newLinkGroup: 'Nhóm mới',
+  renameLinkGroup: 'Đổi tên nhóm',
+  skipToContent: 'Bỏ qua đến nội dung',
+  toggleTheme: 'Chuyển giao diện sáng hoặc tối',
+  toLightTheme: 'Chuyển sang giao diện sáng',
+  toDarkTheme: 'Chuyển sang giao diện tối',
+  refresh: 'Làm mới tất cả',
+  refreshing: 'Đang làm mới…',
+  language: 'Ngôn ngữ',
+};
