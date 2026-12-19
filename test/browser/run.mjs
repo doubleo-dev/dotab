@@ -537,6 +537,16 @@ const suites = {
     const arrived = await page.settles(`!!${inTab(lateId, '[data-testid="late-arrived"]')}`);
     rec.check('resilience.late', 'a surface loaded on demand says so while it comes, then shows', loading === 'Loading…' && arrived, { loading, arrived });
 
+    // The registry is built anew when the language changes; the surface, loaded by the same function, stays.
+    await page.evaluate(`${inTab(lateId, '[data-testid="late-arrived"]')}.__mark = 'the same element'`);
+    await page.evaluate(`dt.setValue(document.querySelector('.dotab-locale-switch select'), 'ko')`);
+    await page.frames();
+    const retitled = await page.evaluate(`dt.tab(${JSON.stringify(lateId)}).querySelector('.dotab-tab-strip__title').textContent`);
+    const keptThrough = await page.evaluate(`${inTab(lateId, '[data-testid="late-arrived"]')}?.__mark ?? null`);
+    await page.evaluate(`dt.setValue(document.querySelector('.dotab-locale-switch select'), 'en')`);
+    await page.frames();
+    rec.check('resilience.language-keeps', 'a change of language gives the tab its new title and mounts no surface afresh', retitled === '필요할 때 불러오기' && keptThrough === 'the same element', { retitled, keptThrough });
+
     const faultId = await openIn(top.id, 'fault');
     page.forget();
     await page.evaluate(`${inTab(faultId, '[data-testid="fault-break"]')}.click()`);

@@ -60,6 +60,16 @@ Object.assign(window, { demoLog });
 /** How often the type that fails its first load has been asked for. */
 let flakyLoads = 0;
 
+// The two surfaces loaded on demand, each by one function for the life of the page: the registry
+// is built anew when the language changes, and a tab keeps its surface because this stays the same.
+// The first is held back for a moment so the "Loading…" a slow network would show can be seen;
+// the second fails the first time it is asked for, as a load over a network may, and Retry loads it again.
+const loadLate = () => new Promise((resolve) => setTimeout(resolve, 400)).then(() => import('./tabs/LateTab.tsx'));
+const loadFlaky = () => {
+  flakyLoads += 1;
+  return flakyLoads === 1 ? Promise.reject(new Error('The demo failed this load on purpose.')) : import('./tabs/LateTab.tsx');
+};
+
 /** The brand as a picture, one per theme: the mark, and the name in that theme's ink. */
 const logo = (ink: string): string => `data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="22" viewBox="0 0 112 22"><rect width="30" height="22" rx="4" fill="#4fd1c5"/><text x="15" y="16" text-anchor="middle" font-family="monospace" font-weight="700" font-size="13" fill="#04231f">DO</text><text x="38" y="16" font-family="sans-serif" font-weight="700" font-size="15" letter-spacing="1" fill="${ink}">DOTAB</text></svg>`,
@@ -114,19 +124,8 @@ function makeTypes(words: Words): readonly TabTypeDefinition[] {
     }),
     defineTabType({ id: 'pulse', title: words.pulse, icon: 'PL', category: 'checks', multiInstance: true, component: PulseTab }),
     defineTabType({ id: 'fault', title: words.fault, icon: 'FT', category: 'checks', multiInstance: true, component: FaultTab }),
-    defineTabType({
-      id: 'late', title: words.late, icon: 'LD', category: 'checks',
-      // Held back for a moment so the "Loading…" a slow network would show can be seen.
-      load: () => new Promise((resolve) => setTimeout(resolve, 400)).then(() => import('./tabs/LateTab.tsx')),
-    }),
-    defineTabType({
-      id: 'flaky', title: words.flaky, icon: 'FL', category: 'checks',
-      // Fails the first time it is asked for, as a load over a network may; Retry loads it again.
-      load: () => {
-        flakyLoads += 1;
-        return flakyLoads === 1 ? Promise.reject(new Error('The demo failed this load on purpose.')) : import('./tabs/LateTab.tsx');
-      },
-    }),
+    defineTabType({ id: 'late', title: words.late, icon: 'LD', category: 'checks', load: loadLate }),
+    defineTabType({ id: 'flaky', title: words.flaky, icon: 'FL', category: 'checks', load: loadFlaky }),
     defineTabType({ id: 'about', title: words.about, icon: 'AB', launchable: false, component: AboutTab }),
   ];
 }
