@@ -82,7 +82,7 @@ const suites = {
       same(placed.menu.groups, [
         { title: 'Work', entries: ['notes', 'tasks', 'controls'] },
         { title: 'Linked', entries: ['viewer', 'outline'] },
-        { title: 'Checks', entries: ['pulse', 'fault', 'late'] },
+        { title: 'Checks', entries: ['pulse', 'fault', 'late', 'flaky'] },
       ]), placed.menu.groups);
     await page.shot('launcher-open');
 
@@ -134,7 +134,7 @@ const suites = {
     seen = await windows(page);
     const fresh = seen.find((w) => w.tabs.length === 0);
     const inline = fresh ? await page.evaluate(`(() => { const w = document.querySelector('.dotab-window[data-window-id="${fresh.id}"]'); return { inline: !!w.querySelector('.dotab-window__empty .dotab-launcher--inline .dotab-launcher__menu'), entries: dt.all('.dotab-window__empty .dotab-launcher__entry', w).length }; })()`) : null;
-    rec.check('launcher.inline', 'a window just split open shows the launcher in its body', fresh !== undefined && inline.inline && inline.entries === 8, { fresh, inline });
+    rec.check('launcher.inline', 'a window just split open shows the launcher in its body', fresh !== undefined && inline.inline && inline.entries === 9, { fresh, inline });
     await page.evaluate(`document.querySelector('.dotab-window[data-window-id="${fresh.id}"] .dotab-window__empty .dotab-launcher__entry[data-tab-type="controls"]').click()`);
     await page.frames();
     seen = await windows(page);
@@ -370,7 +370,7 @@ const suites = {
     rec.check('links.control-offers', 'the link control offers no group, the groups over the same document, and a new group', same(offered, ['No link group', 'Amber', 'New group']), offered);
 
     const groupId = session.linkGroups[0].id;
-    await page.evaluate(`dt.setValue(${inTab(secondId, '.dotab-link-control select')}, ${JSON.stringify(groupId)})`);
+    await page.evaluate(`dt.setValue(${inTab(secondId, '.dotab-link-control select')}, ${JSON.stringify(`g:${groupId}`)})`);
     await page.frames();
     await page.frames();
     rec.check('links.join', 'a viewer that joins the group takes up its cursor and its badge',
@@ -421,7 +421,7 @@ const suites = {
     await page.evaluate(`dt.setValue(${inTab(thirdId, '[data-testid="viewer-document"]')}, 'handbook')`);
     await page.frames();
     const secondGroup = session.linkGroups.find((group) => group.name === 'Second look').id;
-    await page.evaluate(`dt.setValue(${inTab(thirdId, '.dotab-link-control select')}, ${JSON.stringify(secondGroup)})`);
+    await page.evaluate(`dt.setValue(${inTab(thirdId, '.dotab-link-control select')}, ${JSON.stringify(`g:${secondGroup}`)})`);
     const taken = await page.settles(`Math.abs(${inTab(thirdId, '[data-testid="viewer-lines"]')}.scrollTop - 900) <= 1`, 2000);
     rec.check('links.join-takes-place', 'a tab that joins a group is taken to the place the group\'s first tab gave it',
       taken, await page.evaluate(`${inTab(thirdId, '[data-testid="viewer-lines"]')}.scrollTop`));
@@ -506,6 +506,7 @@ const suites = {
     const readAgain = await page.settles(`${inTab(tasksId, '[data-testid="tasks-reads"]')}.textContent !== ${JSON.stringify(readsBefore)}`);
     const back = await page.settles(`!document.querySelector('[data-testid="dotab-refresh"]').disabled`, 2000);
     rec.check('topics.refresh', 'the top bar\'s refresh makes the list read again, and the button rests for a moment and comes back', readAgain && rested && back, { readsBefore, rested, back });
+    rec.check('topics.refresh-told', 'and the program is told of the press, once', await page.evaluate('demoLog.refreshes') === 1, await page.evaluate('demoLog.refreshes'));
 
     quiet(page, 'topics');
     await page.close();
@@ -540,6 +541,8 @@ const suites = {
       failed !== null && failed.title === 'This tab failed to render.' && failed.detail === 'The demo broke this tab on purpose.' && failed.role === 'alert', failed);
     // The failure is reported on the console by design; it is the only thing there.
     rec.check('resilience.reported', 'the failure is reported once on the console and nothing else is', page.problems.length > 0 && page.problems.every((problem) => problem.includes('broke this tab on purpose') || problem.includes('a tab surface failed') || problem.includes('error boundary')), page.problems);
+    const told = await page.evaluate('demoLog.errors.map((entry) => ({ ...entry }))');
+    rec.check('resilience.told', 'the program is told which tab failed and why', same(told, [{ tab: faultId, message: 'The demo broke this tab on purpose.' }]), told);
     page.forget();
     await page.evaluate(`${inTab(viewerId, '[data-line="7"]')}.click()`);
     await page.frames();
@@ -547,6 +550,16 @@ const suites = {
     await page.evaluate(`${inTab(faultId, '.dotab-tab-failed__retry')}.click()`);
     await page.frames();
     rec.check('resilience.retry', 'Retry mounts the surface afresh', await page.evaluate(`!!${inTab(faultId, '[data-testid="fault-break"]')} && !${inTab(faultId, '.dotab-tab-failed')}`), null);
+
+    const flakyId = await openIn(top.id, 'flaky');
+    const refused = await page.settles(`${inTab(flakyId, '.dotab-tab-failed__detail')}?.textContent === 'The demo failed this load on purpose.'`);
+    await page.evaluate(`${inTab(flakyId, '.dotab-tab-failed__retry')}.click()`);
+    const loadedAgain = await page.settles(`!!${inTab(flakyId, '[data-testid="late-arrived"]')}`);
+    rec.check('resilience.flaky', 'a surface whose load failed says so, and Retry loads it again', refused && loadedAgain, { refused, loadedAgain });
+    // Closed again: after the reload further on its first load would fail once more, by design.
+    await page.evaluate(`dt.close(${JSON.stringify(flakyId)})`);
+    await page.frames();
+    page.forget();
 
     const pulseId = await openIn(left.id, 'pulse');
     const seconds = () => page.evaluate(`Number(${inTab(pulseId, '[data-testid="pulse-seconds"]')}.textContent)`);
@@ -588,6 +601,14 @@ const suites = {
     await page.evaluate(`${inTab(viewerId, '[data-line="57"]')}.click()`);
     await page.evaluate(`dt.select(${JSON.stringify(notesId)})`);
     await page.evaluate(`dt.setValue(${inTab(notesId, 'textarea')}, 'still here after a reload')`);
+    await page.evaluate(`dt.setValue(${inTab(notesId, '[data-testid="notes-title"]')}, 'Monday')`);
+    await page.frames();
+    const renamed = await page.evaluate(`dt.tab(${JSON.stringify(notesId)}).querySelector('.dotab-tab-strip__title').textContent`);
+    await page.evaluate(`dt.setValue(${inTab(notesId, '[data-testid="notes-title"]')}, '')`);
+    await page.frames();
+    const restored = await page.evaluate(`dt.tab(${JSON.stringify(notesId)}).querySelector('.dotab-tab-strip__title').textContent`);
+    rec.check('persistence.title', 'a tab takes the title a person gives it, and its type\'s again when that is cleared', renamed === 'Monday' && restored === 'Notes', { renamed, restored });
+    await page.evaluate(`dt.setValue(${inTab(notesId, '[data-testid="notes-title"]')}, 'Monday')`);
     await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(notesId)}), document.querySelector('.dotab-window[data-window-id="${bottom.id}"] .dotab-window__body'), 'left')`);
     const divider = await page.evaluate(`dt.box(document.querySelector('.dotab-divider--row'))`);
     await page.mouse('mousePressed', divider.x + 3, divider.y + 300);
@@ -601,8 +622,9 @@ const suites = {
     const after = { windows: await windows(page), shown: await page.evaluate('dt.shownBodies()'), groups: (await stored(page)).linkGroups };
     rec.check('persistence.arrangement', 'a reload brings back every window where it was, with its tabs, the one in front and the focus', same(after.windows, before.windows), { before: before.windows, after: after.windows });
     rec.check('persistence.groups', 'and the link groups with what they share', same(after.groups, before.groups) && after.groups[0].shared.line === 57, after.groups);
-    rec.check('persistence.state', 'and what each tab held: the notes\' text, the viewer\'s line',
-      await page.evaluate(`${inTab(notesId, 'textarea')}.value`) === 'still here after a reload' && await page.evaluate(`${inTab(viewerId, '[data-testid="viewer-line"]')}.textContent`) === 'line 58', null);
+    rec.check('persistence.state', 'and what each tab held: the notes\' text and the title it was given, the viewer\'s line',
+      await page.evaluate(`${inTab(notesId, 'textarea')}.value`) === 'still here after a reload' && await page.evaluate(`${inTab(viewerId, '[data-testid="viewer-line"]')}.textContent`) === 'line 58'
+        && await page.evaluate(`dt.tab(${JSON.stringify(notesId)}).querySelector('.dotab-tab-strip__title').textContent`) === 'Monday', null);
 
     await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, '{"version":1,"tree":')`);
     await page.reload();
@@ -657,18 +679,41 @@ const suites = {
 
     quiet(page, 'collapse');
     await page.close();
+
+    const fixed = await open('/?collapse=never', { width: 700, height: 900 });
+    const kept = await windows(fixed);
+    rec.check('collapse.never', 'a desk told never to collapse keeps its windows at any width', kept.length === 3 && kept.every((w) => w.controls === 4), kept.map((w) => [w.w, w.controls]));
+    await fixed.close();
   },
 
   /* ── The top bar: theme, language, and a URL that opens a tab ───────────────────────────── */
   async chrome() {
     const page = await open();
     const barColour = () => page.evaluate(`getComputedStyle(document.querySelector('.dotab-topbar')).backgroundColor`);
+    const logo = () => page.evaluate(`(() => { const img = document.querySelector('.dotab-topbar img.dotab-brand__logo'); return { alt: img.alt, ink: /fill%3D%22%23(e6eaf0|16202b)%22/.exec(img.src)?.[1] ?? null, height: Math.round(img.getBoundingClientRect().height) }; })()`);
+    const darkLogo = await logo();
+
+    const about = () => page.evaluate(`({ pressed: document.querySelector('[data-testid="demo-about"]').getAttribute('aria-pressed'), kept: dt.stored(${JSON.stringify(DESK_KEY)}).aboutOpen, tab: dt.tabId('About') })`);
+    const before = await about();
+    await page.evaluate(`document.querySelector('[data-testid="demo-about"]').click()`);
+    await page.frames();
+    const opened = await about();
+    await page.evaluate(`dt.close(${JSON.stringify(opened.tab)})`);
+    await page.frames();
+    const closedAgain = await about();
+    rec.check('chrome.reconcile', 'a rule of the program\'s own holds after every operation: its value beside the session says whether the About tab is open',
+      same([before.pressed, before.kept], ['false', false]) && same([opened.pressed, opened.kept], ['true', true]) && opened.tab !== null && same([closedAgain.pressed, closedAgain.kept, closedAgain.tab], ['false', false, null]),
+      { before, opened, closedAgain });
+
     const dark = { theme: await page.evaluate('document.documentElement.dataset.theme'), bar: await barColour() };
     await page.evaluate(`document.querySelector('[data-testid="dotab-theme-toggle"]').click()`);
     await page.frames();
     const light = { theme: await page.evaluate('document.documentElement.dataset.theme'), bar: await barColour() };
     rec.check('chrome.theme', 'the theme toggle turns the whole page from dark to light',
       dark.theme === 'dark' && dark.bar === 'rgb(16, 20, 26)' && light.theme === 'light' && light.bar === 'rgb(255, 255, 255)', { dark, light });
+    const lightLogo = await logo();
+    rec.check('chrome.logo', 'a brand with a logo for each theme shows the one of the theme in force, 22 pixels high, named for a screen reader',
+      same(darkLogo, { alt: 'DOTAB', ink: 'e6eaf0', height: 22 }) && same(lightLogo, { alt: 'DOTAB', ink: '16202b', height: 22 }), { darkLogo, lightLogo });
     await page.shot('first-visit-light');
     await page.reload();
     rec.check('chrome.theme-kept', 'and the choice is kept', await page.evaluate('document.documentElement.dataset.theme') === 'light' && await barColour() === 'rgb(255, 255, 255)', null);
