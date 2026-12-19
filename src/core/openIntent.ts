@@ -13,12 +13,17 @@
 
 import type { TabTypeLookup } from './session.ts';
 
+/** A tab type to open and what the URL said of it. */
 export interface OpenIntent {
   readonly typeId: string;
   /** The query string's parameters with a value, last one winning; empty values are left out. */
   readonly params: Readonly<Record<string, string>>;
 }
 
+/**
+ * What `resolveOpenIntent` resolves against: the registry, the program's fixed paths and the
+ * generic form's prefix.
+ */
 export interface OpenIntentOptions {
   /** Only a REGISTERED type resolves: an id the registry does not know yields `null`. */
   readonly types: TabTypeLookup;

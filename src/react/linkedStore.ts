@@ -18,6 +18,7 @@ export interface LinkedStore {
   retain(channels: ReadonlySet<string>): void;
 }
 
+/** A store of its own; a provider makes one for its desk. */
 export function createLinkedStore(): LinkedStore {
   const channels = new Map<string, Map<string, unknown>>();
   const listeners = new Set<() => void>();

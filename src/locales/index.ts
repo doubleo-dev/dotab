@@ -9,13 +9,16 @@ import { ko } from './ko.ts';
 import { uz } from './uz.ts';
 import { vi } from './vi.ts';
 
+/** English: the default set under its language tag. */
 export const en: DotabLabels = DEFAULT_LABELS;
 export { kk, ko, uz, vi };
 export { DEFAULT_LABELS } from './labels.ts';
 export type { DotabLabels } from './labels.ts';
 
+/** The languages this package holds label sets for. */
 export type DotabLocale = 'en' | 'ko' | 'vi' | 'uz' | 'kk';
 
+/** The five languages, in the order a language switch lists them. */
 export const DOTAB_LOCALES: readonly DotabLocale[] = ['en', 'ko', 'vi', 'uz', 'kk'];
 
 /** Each language's name, written in that language. */

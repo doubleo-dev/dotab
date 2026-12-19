@@ -7,6 +7,7 @@ import { DotabEnvironmentContext, DotabHandleContext, type DotabEnvironment } fr
 import { createLinkedStore } from './linkedStore.ts';
 import { useDotabSession, type DotabHandle, type UseDotabSessionOptions } from './useDotabSession.ts';
 
+/** What the provider takes: the registry, where the session is kept, and the desk's words. */
 export interface DotabProviderProps<S = unknown, G = unknown>
   extends Omit<UseDotabSessionOptions<S, G>, 'store'> {
   /**

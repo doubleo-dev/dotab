@@ -89,6 +89,10 @@ export interface DotabHandle<S = unknown, G = unknown> extends DotabActions<S, G
   readonly actions: DotabActions<S, G>;
 }
 
+/**
+ * What the session hook takes: the registry, where the session is kept, what it starts from, and
+ * the program's own rule over it.
+ */
 export interface UseDotabSessionOptions<S = unknown, G = unknown> {
   /** The registry. Keep its identity between renders (define it outside the component). */
   readonly types: readonly TabTypeDefinition[];

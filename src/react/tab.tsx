@@ -61,6 +61,10 @@ export interface TabHandle<S = unknown, G = unknown> {
 
 const TabContext = createContext<TabHandle | null>(null);
 
+/**
+ * Hands a surface its tab's handle. The desk mounts one around every tab body; a desk composed by
+ * hand does the same.
+ */
 export function TabProvider({ value, children }: { readonly value: TabHandle; readonly children: ReactNode }) {
   return <TabContext.Provider value={value}>{children}</TabContext.Provider>;
 }
@@ -89,6 +93,7 @@ export function useTabOptional<S = unknown, G = unknown>(): TabHandle<S, G> | nu
  */
 const TabVisibleContext = createContext(true);
 
+/** Tells the surfaces below whether their tab is the one its window shows. */
 export function TabVisibleProvider({ visible, children }: { readonly visible: boolean; readonly children: ReactNode }) {
   return <TabVisibleContext.Provider value={visible}>{children}</TabVisibleContext.Provider>;
 }

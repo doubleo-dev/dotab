@@ -21,6 +21,10 @@ export function readTabDrag(
   return { fromWindowId: raw.slice(0, separator), tabId: raw.slice(separator + 1) };
 }
 
+/**
+ * What a tab strip takes: its window's tab ids, the records and groups to draw them from, and a
+ * callback for each thing a person does to a tab.
+ */
 export interface TabStripProps {
   readonly windowId: string;
   readonly tabIds: readonly string[];

@@ -6,6 +6,10 @@ import { useDotabLabels } from './context.tsx';
 import { useTab } from './tab.tsx';
 import { paletteSlot } from './types.ts';
 
+/**
+ * What the link-group control takes: the groups on offer, the current one, and a callback for each
+ * thing it does.
+ */
 export interface LinkGroupControlProps {
   /** The groups on offer. */
   readonly linkGroups: readonly LinkGroup[];
@@ -78,6 +82,10 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
   );
 }
 
+/**
+ * What a tab's own link-group control takes: what the tab is over, and the shared state a new
+ * group starts from.
+ */
 export interface TabLinkGroupControlProps<G = unknown> {
   /**
    * What this tab is over (a document's id), or `null` when it may link with anything. Only

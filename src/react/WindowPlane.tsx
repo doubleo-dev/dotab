@@ -100,6 +100,7 @@ function useDeskDragInProgress(dragScope: string): boolean {
   return dragging;
 }
 
+/** The plane the windows, their dividers and the tab bodies are placed on. */
 export function WindowPlane({ layout, renderWindow, onResize, dragScope = DEFAULT_DRAG_SCOPE, children }: WindowPlaneProps) {
   const dragging = useDeskDragInProgress(dragScope);
   return (

@@ -17,6 +17,7 @@
  * The bus is free of React, so `node --test` exercises it directly.
  */
 
+/** Counts how often each topic was announced and tells its listeners of every announcement. */
 export interface TopicBus {
   /** How many times `topic` has been announced. */
   version(topic: string): number;
@@ -26,6 +27,10 @@ export interface TopicBus {
   subscribe(listener: () => void): () => void;
 }
 
+/**
+ * A bus of its own: a provider makes one, and a program makes one itself when something outside
+ * the provider announces too.
+ */
 export function createTopicBus(): TopicBus {
   const versions = new Map<string, number>();
   const listeners = new Set<() => void>();

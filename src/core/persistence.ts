@@ -17,6 +17,10 @@
 import { repairSession, SESSION_VERSION, type LinkGroup, type Session, type TabRecord } from './session.ts';
 import type { WindowNode } from './windowTree.ts';
 
+/**
+ * How a stored session is checked on load: guards for the program's own payloads, and tab types
+ * renamed since it was stored.
+ */
 export interface DecodeOptions<S = unknown, G = unknown> {
   /**
    * Guards one tab's `state`, which is the program's own. Without it any JSON value is taken. A
@@ -34,6 +38,7 @@ export interface DecodeOptions<S = unknown, G = unknown> {
   readonly renamedTabTypes?: Readonly<Record<string, string>>;
 }
 
+/** A session as the JSON text a store keeps. */
 export function encodeSession<S, G>(session: Session<S, G>): string {
   return JSON.stringify(session);
 }

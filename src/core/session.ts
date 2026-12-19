@@ -52,6 +52,7 @@ import {
   type WindowNode,
 } from './windowTree.ts';
 
+/** The version of the session's shape. A stored session of another version does not decode. */
 export const SESSION_VERSION = 1;
 
 /**
@@ -85,6 +86,10 @@ export interface LinkGroup<G = unknown> {
   readonly shared: G;
 }
 
+/**
+ * Everything the desk is: the window tree, the open tabs, the link groups and the focused tab.
+ * Immutable: every operation answers a new session, or the same one when nothing changed.
+ */
 export interface Session<S = unknown, G = unknown> {
   readonly version: typeof SESSION_VERSION;
   readonly tree: WindowNode;
@@ -162,6 +167,7 @@ export function createDefaultSession<S = unknown, G = unknown>(): Session<S, G> 
   };
 }
 
+/** The record of an open tab, or `null`. */
 export function findTab<S, G>(session: Session<S, G>, tabId: string): TabRecord<S> | null {
   return session.tabs.find((tab) => tab.id === tabId) ?? null;
 }
@@ -191,6 +197,7 @@ function newTabRecord<S>(session: Session, rule: TabTypeRule, args: OpenTabArgs<
   return { id: generateTabId(session), typeId: args.typeId, title: args.title ?? null, state };
 }
 
+/** What `openTab` takes: the type, and optionally the window, the state and a title. */
 export interface OpenTabArgs<S = unknown> {
   readonly typeId: string;
   /** The window whose "+" was clicked; defaults to the focused tab's window, else the first. */
@@ -283,6 +290,7 @@ export function focusTab<S, G>(session: Session<S, G>, args: { readonly tabId: s
   return focusExisting(session, args.tabId);
 }
 
+/** What `moveTab` takes: the tab, the window it goes to, and its place on that strip. */
 export interface MoveTabArgs {
   readonly tabId: string;
   readonly toWindowId: string;
@@ -310,6 +318,10 @@ export function moveTab<S, G>(session: Session<S, G>, args: MoveTabArgs): Sessio
   return { ...session, tree };
 }
 
+/**
+ * What `moveTabIntoSplit` takes: the tab, the window it was dropped on, and the side of it the new
+ * half opens on.
+ */
 export interface MoveTabIntoSplitArgs {
   readonly tabId: string;
   /** The window whose edge the tab was dropped on. */
@@ -336,6 +348,10 @@ export function moveTabIntoSplit<S, G>(session: Session<S, G>, args: MoveTabInto
   return { ...session, tree, focusedTabId: args.tabId };
 }
 
+/**
+ * What `splitWindowWithTab` takes: the window to split, the side, and the tab to open in the new
+ * half.
+ */
 export interface SplitWindowWithTabArgs<S = unknown> {
   readonly windowId: string;
   readonly direction: SplitDirection;

@@ -11,6 +11,7 @@
 
 import type { TabRecord } from './session.ts';
 
+/** What a tab shows on its strip, and whether it is the name of the thing the tab shows. */
 export interface TabTitle {
   readonly text: string;
   /**

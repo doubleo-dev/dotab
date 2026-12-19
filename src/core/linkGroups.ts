@@ -79,6 +79,10 @@ export function setTabLinkGroup<S, G>(
   return { ...session, linkGroups: moved };
 }
 
+/**
+ * What `createLinkGroupWithTab` takes: the tab, what the group is over, and the state it starts
+ * from.
+ */
 export interface CreateLinkGroupArgs<G = unknown> {
   readonly tabId: string;
   /** What the group is over, or `null` (the default) for a group any tab may join. */
@@ -144,6 +148,10 @@ export function updateLinkGroup<S, G>(
   return driveLinkGroup(session, { tabId: args.tabId, shared: args.update(group.shared) });
 }
 
+/**
+ * What `rescopeLinkGroup` takes: a member, the new scope, the shared state to start over from, and
+ * what each member becomes.
+ */
 export interface RescopeLinkGroupArgs<S = unknown, G = unknown> {
   readonly tabId: string;
   readonly scope: string | null;

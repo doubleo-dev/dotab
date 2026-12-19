@@ -15,11 +15,16 @@
  * same-reference-on-no-op idiom: an operation that changes nothing returns its input unchanged.
  */
 
+/**
+ * How a split divides its room: `row` puts its two panes side by side, `column` one above the
+ * other.
+ */
 export type SplitDirection = 'row' | 'column';
 
 /** Which side of the split the NEW window takes: `after` is right/below, `before` left/above. */
 export type SplitPlacement = 'after' | 'before';
 
+/** A window: a strip of tab ids and the one in front. */
 export interface WindowLeaf {
   readonly type: 'leaf';
   readonly id: string;
@@ -29,6 +34,10 @@ export interface WindowLeaf {
   readonly activeTabId: string | null;
 }
 
+/**
+ * Two subtrees side by side (`row`) or one above the other (`column`), and the share of the room
+ * the first takes.
+ */
 export interface WindowSplit {
   readonly type: 'split';
   readonly id: string;
@@ -39,6 +48,7 @@ export interface WindowSplit {
   readonly second: WindowNode;
 }
 
+/** A node of the window tree: a window, or a split of two nodes. */
 export type WindowNode = WindowLeaf | WindowSplit;
 
 const MIN_RATIO = 0.1;
@@ -82,15 +92,18 @@ function makeLeaf(tabIds: readonly string[], taken: ReadonlySet<string>): Window
   return { type: 'leaf', id: generateNodeId('window', taken), tabIds, activeTabId: tabIds[0] ?? null };
 }
 
+/** A tree of one window holding `tabIds`, the first of them in front. */
 export function createInitialWindowTree(tabIds: readonly string[] = []): WindowNode {
   return makeLeaf(tabIds, new Set());
 }
 
+/** Every window of the tree, in document order (first subtree before second). */
 export function listWindows(node: WindowNode): readonly WindowLeaf[] {
   if (node.type === 'leaf') return [node];
   return [...listWindows(node.first), ...listWindows(node.second)];
 }
 
+/** The window of that id, or `null`. */
 export function findWindow(node: WindowNode, windowId: string): WindowLeaf | null {
   if (node.type === 'leaf') return node.id === windowId ? node : null;
   return findWindow(node.first, windowId) ?? findWindow(node.second, windowId);
@@ -222,12 +235,16 @@ export interface LayoutRect {
   readonly height: number;
 }
 
+/** A window and its rectangle on the desk's plane. */
 export interface WindowSlot {
   readonly id: string;
   readonly window: WindowLeaf;
   readonly rect: LayoutRect;
 }
 
+/**
+ * A split and the rectangle it divides; its divider lies on the boundary between the two panes.
+ */
 export interface SplitSlot {
   readonly id: string;
   readonly direction: SplitDirection;
@@ -237,6 +254,7 @@ export interface SplitSlot {
   readonly rect: LayoutRect;
 }
 
+/** The tree laid out flat: one rectangle per window and per split. */
 export interface WindowLayout {
   /** Every window once, in document order (first subtree before second). */
   readonly windows: readonly WindowSlot[];

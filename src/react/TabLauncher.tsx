@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { DEFAULT_LABELS, type DotabLabels } from '../locales/labels.ts';
 import { launcherGroups, tabGlyph, type LauncherCategory, type TabTypeDefinition } from './types.ts';
 
+/** What the launcher takes: the types on offer, their headings, and what to do with a choice. */
 export interface TabLauncherProps {
   /** The types on offer, in the registry's order; the desk has already left out what it does not offer. */
   readonly types: readonly TabTypeDefinition[];

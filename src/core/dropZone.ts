@@ -7,6 +7,7 @@
 
 import type { SplitDirection, SplitPlacement } from './windowTree.ts';
 
+/** Where on a window's body a dragged tab is: one of its four edges, or its middle. */
 export type DropZone = 'left' | 'right' | 'top' | 'bottom' | 'centre';
 
 /** The fraction of the body's width or height, from each edge, that reads as that edge. */

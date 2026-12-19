@@ -1,5 +1,6 @@
 import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react';
 
+/** What a tab's error boundary takes: the words of its failed-tab panel, and who to tell. */
 export interface TabErrorBoundaryProps {
   /** The failed-tab panel's message, in the interface's language: a class component has no hook to ask. */
   readonly title: string;

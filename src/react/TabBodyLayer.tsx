@@ -5,6 +5,10 @@ import type { WindowLayout, WindowSlot } from '../core/windowTree.ts';
 import { TabVisibleProvider } from './tab.tsx';
 import { planeRectStyle } from './WindowPlane.tsx';
 
+/**
+ * What the layer of tab bodies takes: the layout, the tabs, each window's header height, and how
+ * to draw a tab's surface.
+ */
 export interface TabBodyLayerProps {
   readonly layout: WindowLayout;
   readonly tabs: readonly TabRecord[];

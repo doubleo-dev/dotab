@@ -28,6 +28,10 @@ import type { DotabActions } from './useDotabSession.ts';
 import { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 import { WindowPlane } from './WindowPlane.tsx';
 
+/**
+ * What the desk takes: what its launcher offers and how, and what a tab shows while its surface
+ * arrives.
+ */
 export interface DeskProps {
   /** The launcher's headings, in order (`[{ id: 'analysis', title: 'Analysis' }]`). */
   readonly categories?: readonly LauncherCategory[];

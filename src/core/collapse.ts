@@ -20,6 +20,10 @@ import { listWindows, windowHoldingTab, type WindowLeaf, type WindowNode } from 
  */
 export const COLLAPSED_WINDOW_ID = 'window-collapsed';
 
+/**
+ * What the desk draws: the session's own tree, or the one strip that stands for it under the
+ * breakpoint.
+ */
 export interface RenderPlan {
   readonly collapsed: boolean;
   /** The session's own tree uncollapsed (same reference); one synthetic window when collapsed. */

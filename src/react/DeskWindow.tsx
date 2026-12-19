@@ -16,6 +16,10 @@ const DROP_ZONE_LABELS: Readonly<Record<DropZone, keyof DotabLabels>> = {
   centre: 'dropCentre',
 };
 
+/**
+ * What one window takes: its leaf of the tree, the tab records and groups to draw its strip from,
+ * and a callback for everything a person does to it.
+ */
 export interface DeskWindowProps {
   readonly window: WindowLeaf;
   readonly tabs: readonly TabRecord[];
