@@ -33,19 +33,36 @@ const OPERATIONS = new Set(
     .filter((name) => !READS.has(name)),
 );
 
-/** The names a module imports as values from the three modules that hold the operations. */
+/** The names under which the core's index hands out the tree's operations that share a name with the session's. */
+const INDEX_ALIASES: Readonly<Record<string, string>> = {
+  closeTreeWindow: 'closeWindow',
+  splitTreeWindow: 'splitWindow',
+  swapTreeWindows: 'swapWindows',
+};
+
+/** The modules an operation can be imported from: the three that hold them, and the index that hands them all out. */
+const FROM_THE_MODEL = String.raw`'[^']*core\/(?:session|linkGroups|windowTree|index)\.ts'`;
+
+/** The names a module imports as values from the model, by the name the model gives each. */
 function valueImports(file: string): string[] {
   const source = readFileSync(join(root, file), 'utf8');
   const names: string[] = [];
-  for (const match of source.matchAll(/^import\s+(type\s+)?\{([^}]*)\}\s+from\s+'[^']*core\/(?:session|linkGroups|windowTree)\.ts';/gm)) {
+  for (const match of source.matchAll(new RegExp(String.raw`^import\s+(type\s+)?\{([^}]*)\}\s+from\s+${FROM_THE_MODEL};`, 'gm'))) {
     if (match[1] !== undefined) continue;
     for (const part of match[2]!.split(',')) {
       const name = part.trim();
       if (name === '' || name.startsWith('type ')) continue;
-      names.push(name.split(/\s+as\s+/)[0]!);
+      const imported = name.split(/\s+as\s+/)[0]!;
+      names.push(INDEX_ALIASES[imported] ?? imported);
     }
   }
   return names;
+}
+
+/** The modules of the model a module imports whole (`import * as model from …`): every operation at once. */
+function wholeImports(file: string): string[] {
+  const source = readFileSync(join(root, file), 'utf8');
+  return [...source.matchAll(new RegExp(String.raw`^import\s+\*\s+as\s+\w+\s+from\s+(${FROM_THE_MODEL});`, 'gm'))].map((match) => match[1]!);
 }
 
 function renderingModules(): string[] {
@@ -74,5 +91,21 @@ describe('the renderer is thin', () => {
     assert.ok(modules.length >= 15, `${modules.length} modules read`);
     const offending = modules.flatMap((file) => valueImports(file).filter((name) => OPERATIONS.has(name)).map((name) => `${file}: ${name}`));
     assert.deepEqual(offending, []);
+  });
+
+  test('nor a whole module of the model, which would hold them all', () => {
+    const modules = renderingModules().filter((file) => file !== SESSION_HOOK);
+    assert.deepEqual(modules.flatMap((file) => wholeImports(file).map((from) => `${file}: * from ${from}`)), []);
+  });
+
+  test('the scan sees what it must: an operation through the index, under its other name, and a whole module', () => {
+    const through = "import { closeTab, closeTreeWindow as shut, type Session } from '../core/index.ts';\nimport * as model from '../core/session.ts';\n";
+    const names = [...through.matchAll(new RegExp(String.raw`^import\s+(type\s+)?\{([^}]*)\}\s+from\s+${FROM_THE_MODEL};`, 'gm'))]
+      .flatMap((match) => match[2]!.split(',').map((part) => part.trim()).filter((name) => name !== '' && !name.startsWith('type ')))
+      .map((name) => name.split(/\s+as\s+/)[0]!)
+      .map((name) => INDEX_ALIASES[name] ?? name);
+    assert.deepEqual(names, ['closeTab', 'closeWindow']);
+    assert.ok(names.every((name) => OPERATIONS.has(name)));
+    assert.equal([...through.matchAll(new RegExp(String.raw`^import\s+\*\s+as\s+\w+\s+from\s+(${FROM_THE_MODEL});`, 'gm'))].length, 1);
   });
 });
