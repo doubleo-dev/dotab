@@ -7,6 +7,8 @@ export interface TabErrorBoundaryProps {
   readonly retryLabel: string;
   /** Told of every failure, for the program's own reporting. */
   readonly onError?: (error: Error, info: ErrorInfo) => void;
+  /** Told when Retry is pressed, before the surface is mounted afresh. */
+  readonly onRetry?: () => void;
   readonly children: ReactNode;
 }
 
@@ -29,13 +31,16 @@ export class TabErrorBoundary extends Component<TabErrorBoundaryProps, TabErrorB
     return { error: error instanceof Error ? error : new Error(String(error)) };
   }
 
-  override componentDidCatch(error: Error, info: ErrorInfo): void {
+  override componentDidCatch(thrown: unknown, info: ErrorInfo): void {
+    // Anything may be thrown; what is handed on is an Error.
+    const error = thrown instanceof Error ? thrown : new Error(String(thrown));
     // Surfaced for a bug report; the boundary itself already contains the failure.
     console.error('dotab: a tab surface failed', error, info.componentStack);
     this.props.onError?.(error, info);
   }
 
   private readonly retry = (): void => {
+    this.props.onRetry?.();
     this.setState((previous) => ({ error: null, attempt: previous.attempt + 1 }));
   };
 

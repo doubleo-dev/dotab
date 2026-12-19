@@ -1,10 +1,13 @@
 import {
+  createContext,
   lazy,
   memo,
   Suspense,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentType,
   type ErrorInfo,
@@ -96,6 +99,15 @@ export function Desk(props: DeskProps) {
     // The ids alone say when a window came or went; the layout's rectangles change far more often.
   }, [laidOutWindowIds]);
 
+  // What the desk is handed for its tabs reaches them without being a prop of theirs: a program
+  // that writes `loading` or `onTabError` inline hands a new one on every render, and that alone
+  // must render no surface again.
+  const onTabError = useRef(props.onTabError);
+  useEffect(() => {
+    onTabError.current = props.onTabError;
+  });
+  const reportTabError = useCallback((error: Error, info: ErrorInfo, tab: TabRecord) => onTabError.current?.(error, info, tab), []);
+
   // The session's own window of every tab: what a surface is told, collapsed or not.
   const sessionTree = handle.session.tree;
   const windowOfTab = useMemo(() => {
@@ -164,6 +176,7 @@ export function Desk(props: DeskProps) {
           the windows' visual arrangement. Interleaving them would move a body among its siblings
           whenever its tab changed windows, and a moved element loses its scroll position. */}
       <WindowPlane layout={layout} renderWindow={renderWindow} onResize={handle.resizeWindow} dragScope={dragScope}>
+       <LoadingContext.Provider value={props.loading}>
         <TabBodyLayer
           layout={layout}
           tabs={handle.session.tabs}
@@ -178,11 +191,11 @@ export function Desk(props: DeskProps) {
               linkGroups={handle.session.linkGroups}
               actions={handle.actions}
               labels={labels}
-              loading={props.loading}
-              onTabError={props.onTabError}
+              onTabError={reportTabError}
             />
           )}
         />
+       </LoadingContext.Provider>
       </WindowPlane>
     </div>
   );
@@ -198,13 +211,29 @@ const LAZY_SURFACES = new WeakMap<TabTypeDefinition, LazyExoticComponent<Compone
 
 function surfaceOf(type: TabTypeDefinition): ComponentType | null {
   if (type.component) return type.component;
-  if (!type.load) return null;
+  const { load } = type;
+  if (!load) return null;
   let surface = LAZY_SURFACES.get(type);
   if (!surface) {
-    surface = lazy(type.load);
+    // A load that failed is forgotten: React keeps a rejected lazy component rejected for good,
+    // so Retry, or the next tab of the type, must be given a new one to load again.
+    surface = lazy(() =>
+      load().catch((error: unknown) => {
+        LAZY_SURFACES.delete(type);
+        throw error;
+      }),
+    );
     LAZY_SURFACES.set(type, surface);
   }
   return surface;
+}
+
+/** What a tab shows while its surface arrives, as the desk was handed it; `undefined` for the word alone. */
+const LoadingContext = createContext<ReactNode>(undefined);
+
+function Loading({ label }: { readonly label: string }) {
+  const given = useContext(LoadingContext);
+  return <>{given ?? <div className="dotab-tab-loading">{label}</div>}</>;
 }
 
 interface TabBodyProps {
@@ -214,8 +243,7 @@ interface TabBodyProps {
   readonly linkGroups: readonly LinkGroup[];
   readonly actions: DotabActions;
   readonly labels: DotabLabels;
-  readonly loading: ReactNode;
-  readonly onTabError: DeskProps['onTabError'];
+  readonly onTabError: (error: Error, info: ErrorInfo, tab: TabRecord) => void;
 }
 
 /**
@@ -229,6 +257,8 @@ interface TabBodyProps {
 const TabBody = memo(function TabBody(props: TabBodyProps) {
   const { tab, windowId, type, linkGroups, actions, labels } = props;
   const tabId = tab.id;
+  // Raised by Retry, so that this body renders again and takes up a surface loaded anew.
+  const [, setAttempt] = useState(0);
 
   const {
     setTabState, renameTab, closeTab, focusTab, setTabLinkGroup, createLinkGroupWithTab,
@@ -270,9 +300,10 @@ const TabBody = memo(function TabBody(props: TabBodyProps) {
       <TabErrorBoundary
         title={labels.tabFailed}
         retryLabel={labels.retry}
-        onError={onTabError ? (error, info) => onTabError(error, info, tab) : undefined}
+        onError={(error, info) => onTabError(error, info, tab)}
+        onRetry={() => setAttempt((attempt) => attempt + 1)}
       >
-        <Suspense fallback={props.loading ?? <div className="dotab-tab-loading">{labels.loading}</div>}>
+        <Suspense fallback={<Loading label={labels.loading} />}>
           <Surface />
         </Suspense>
       </TabErrorBoundary>
