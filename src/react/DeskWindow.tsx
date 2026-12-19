@@ -1,0 +1,247 @@
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
+
+import { dropZoneAt, offeredDropZone, type DropZone } from '../core/dropZone.ts';
+import type { LinkGroup, TabRecord } from '../core/session.ts';
+import type { SplitDirection, WindowLeaf } from '../core/windowTree.ts';
+import { DEFAULT_LABELS, type DotabLabels } from '../locales/labels.ts';
+import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
+import { TabStrip, readTabDrag } from './TabStrip.tsx';
+import type { TabTypeDefinition } from './types.ts';
+
+const DROP_ZONE_LABELS: Readonly<Record<DropZone, keyof DotabLabels>> = {
+  left: 'dropLeft',
+  right: 'dropRight',
+  top: 'dropTop',
+  bottom: 'dropBottom',
+  centre: 'dropCentre',
+};
+
+export interface DeskWindowProps {
+  readonly window: WindowLeaf;
+  readonly tabs: readonly TabRecord[];
+  readonly linkGroups: readonly LinkGroup[];
+  /** The registry's definition of a type id, for a tab's title and glyph. */
+  readonly typeOf: (typeId: string) => TabTypeDefinition | undefined;
+  /** The session's focused tab: the window carrying it renders as the focused window. */
+  readonly focusedTabId: string | null;
+  readonly onFocusTab: (tabId: string) => void;
+  readonly onCloseTab: (tabId: string) => void;
+  readonly onDropTab: (tabId: string, fromWindowId: string, index: number) => void;
+  /**
+   * A tab dropped on this window's BODY: an edge zone splits the window with the tab in the new
+   * half, the centre moves the tab into this strip.
+   */
+  readonly onDropTabZone: (tabId: string, fromWindowId: string, zone: DropZone) => void;
+  readonly onSplit: (direction: SplitDirection) => void;
+  readonly onCloseWindow: () => void;
+  /**
+   * This is the one strip of the collapsed projection (a narrow viewport): it stands for every
+   * window at once and shows none of them. It offers no control that acts on a window: Close
+   * window would close the tabs that happen to share the window of the tab in front, which the
+   * strip gives no way to tell from the others, and a split, by its control or by a drop on an
+   * edge, would make a window nobody sees until the viewport is widened. The launcher, each tab's
+   * own close button, a tab dragged along the strip and the drag handle stay.
+   */
+  readonly collapsed?: boolean;
+  /** Another window's drag handle dropped onto this window: the two trade places. */
+  readonly onSwapWindows: (sourceWindowId: string) => void;
+  /** The tab strip's trailing "+" launcher widget. */
+  readonly launcher?: ReactNode;
+  /** The same launcher rendered inline as the empty-window state. */
+  readonly inlineLauncher?: ReactNode;
+  /**
+   * Reports the header's rendered height whenever it changes (an overflowing tab strip grows a
+   * scrollbar and the header with it), so the tab-body layer starts exactly below it.
+   */
+  readonly onHeaderHeight: (windowId: string, height: number) => void;
+  readonly labels?: DotabLabels;
+  readonly dragScope?: string;
+}
+
+/**
+ * One window of the desk: its tab strip, its window controls (split right, split down, close, a
+ * drag handle for swapping two windows) and its body area. The tab bodies themselves are NOT
+ * rendered here: they live in the desk's flat tab-body layer (`TabBodyLayer`), positioned over
+ * this body area, so a tab moved to another window keeps its mounted surface. The body area
+ * stays the drop target and holds the empty-window state, which renders the launcher inline, so
+ * a fresh window is an invitation rather than a dead end. A tab dragged over the body lights one
+ * of five drop zones: left, right, top, bottom (split the window, the tab takes the new half) or
+ * the centre (move the tab into this strip); the zone is presentation state, the drop is a
+ * callback. Presentation only: every mutation is a callback from the session hook, and the model
+ * is imported as types alone.
+ */
+export function DeskWindow(props: DeskWindowProps) {
+  const labels = props.labels ?? DEFAULT_LABELS;
+  const types = dragTypes(props.dragScope ?? DEFAULT_DRAG_SCOPE);
+  const [dropZone, setDropZone] = useState<DropZone | null>(null);
+  const activeTab =
+    props.window.activeTabId !== null
+      ? props.tabs.find((record) => record.id === props.window.activeTabId) ?? null
+      : null;
+  const focused = props.focusedTabId !== null && props.window.tabIds.includes(props.focusedTabId);
+  const headerRef = useRef<HTMLElement>(null);
+  const windowId = props.window.id;
+  const { onHeaderHeight } = props;
+
+  // Measured before paint on mount, then whenever the header resizes, so the bodies laid over
+  // this window never start a frame late or under a grown header.
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    if (header === null) return;
+    const report = () => onHeaderHeight(windowId, header.getBoundingClientRect().height);
+    report();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(report);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [windowId, onHeaderHeight]);
+
+  // A drag abandoned outside the window (Escape, a drop elsewhere) ends with `dragend` on the
+  // source, never with a `dragleave` here: clear the lit zone from the document instead.
+  useEffect(() => {
+    if (dropZone === null) return;
+    function onDragEnd() {
+      setDropZone(null);
+    }
+    document.addEventListener('dragend', onDragEnd);
+    document.addEventListener('drop', onDragEnd);
+    return () => {
+      document.removeEventListener('dragend', onDragEnd);
+      document.removeEventListener('drop', onDragEnd);
+    };
+  }, [dropZone]);
+
+  function handleBodyDragOver(event: ReactDragEvent<HTMLDivElement>) {
+    if (!event.dataTransfer.types.includes(types.tab)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const zone = offeredDropZone(
+      dropZoneAt(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height),
+      props.collapsed === true,
+    );
+    setDropZone((previous) => (previous === zone ? previous : zone));
+  }
+
+  function handleBodyDragLeave(event: ReactDragEvent<HTMLDivElement>) {
+    // Leaving for a child of the body is not leaving the body.
+    const next = event.relatedTarget;
+    if (next instanceof Node && event.currentTarget.contains(next)) return;
+    setDropZone(null);
+  }
+
+  function handleBodyDrop(event: ReactDragEvent<HTMLDivElement>) {
+    const zone = dropZone;
+    setDropZone(null);
+    const payload = readTabDrag(event.dataTransfer, types.tab);
+    if (!payload || zone === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    props.onDropTabZone(payload.tabId, payload.fromWindowId, zone);
+  }
+
+  function handleDragStart(event: ReactDragEvent) {
+    event.dataTransfer.setData(types.window, props.window.id);
+    event.dataTransfer.effectAllowed = 'move';
+  }
+
+  function handleDragOver(event: ReactDragEvent) {
+    if (!event.dataTransfer.types.includes(types.window)) return;
+    event.preventDefault();
+  }
+
+  function handleDrop(event: ReactDragEvent) {
+    const sourceWindowId = event.dataTransfer.getData(types.window);
+    if (!sourceWindowId || sourceWindowId === props.window.id) return;
+    event.preventDefault();
+    props.onSwapWindows(sourceWindowId);
+  }
+
+  return (
+    <section
+      className={`dotab-window${focused ? ' dotab-window--focused' : ''}`}
+      data-window-id={props.window.id}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      <header className="dotab-window__header" ref={headerRef}>
+        <TabStrip
+          windowId={props.window.id}
+          tabIds={props.window.tabIds}
+          activeTabId={props.window.activeTabId}
+          tabs={props.tabs}
+          linkGroups={props.linkGroups}
+          typeOf={props.typeOf}
+          onFocusTab={props.onFocusTab}
+          onCloseTab={props.onCloseTab}
+          onDropTab={props.onDropTab}
+          launcher={props.launcher}
+          labels={labels}
+          dragScope={props.dragScope}
+        />
+        <div className="dotab-window__controls">
+          <button
+            type="button"
+            className="dotab-window__control dotab-window__drag-handle"
+            draggable
+            onDragStart={handleDragStart}
+            title={labels.moveWindow}
+            aria-label={labels.moveWindow}
+          >
+            ⠿
+          </button>
+          {props.collapsed !== true && (
+            <>
+              <button
+                type="button"
+                className="dotab-window__control"
+                onClick={() => props.onSplit('row')}
+                title={labels.splitRight}
+                aria-label={labels.splitRight}
+              >
+                ◫
+              </button>
+              <button
+                type="button"
+                className="dotab-window__control"
+                onClick={() => props.onSplit('column')}
+                title={labels.splitDown}
+                aria-label={labels.splitDown}
+              >
+                ⬓
+              </button>
+              <button
+                type="button"
+                className="dotab-window__control"
+                onClick={props.onCloseWindow}
+                title={labels.closeWindow}
+                aria-label={labels.closeWindow}
+              >
+                ×
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+
+      <div
+        className="dotab-window__body"
+        onDragOver={handleBodyDragOver}
+        onDragLeave={handleBodyDragLeave}
+        onDrop={handleBodyDrop}
+      >
+        {dropZone !== null && (
+          <div className={`dotab-window__drop-zone dotab-window__drop-zone--${dropZone}`} aria-hidden="true">
+            <span className="dotab-window__drop-zone-label">{labels[DROP_ZONE_LABELS[dropZone]]}</span>
+          </div>
+        )}
+        {/* The tab bodies are laid over this area by the desk's flat tab-body layer. */}
+        {activeTab === null && (
+          <div className="dotab-window__empty">
+            {props.inlineLauncher ?? <p className="dotab-window__empty-hint">{labels.emptyWindow}</p>}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

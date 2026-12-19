@@ -1,0 +1,65 @@
+/**
+ * The desk for React: the provider that holds a program's one session, the desk that draws it,
+ * the top bar and frame around it, and the hooks a tab's surface reads its own tab through.
+ */
+
+export { DotabProvider } from './DotabProvider.tsx';
+export type { DotabProviderProps } from './DotabProvider.tsx';
+export { useDotabSession } from './useDotabSession.ts';
+export type { DotabActions, DotabHandle, Update, UseDotabSessionOptions } from './useDotabSession.ts';
+export { dragTypes, useDotab, useDotabEnvironment, useDotabLabels } from './context.tsx';
+export type { DotabEnvironment } from './context.tsx';
+
+export { Desk } from './Desk.tsx';
+export type { DeskProps } from './Desk.tsx';
+
+export {
+  REFRESH_TOPIC,
+  useAnnounce,
+  useLinkedState,
+  useRefresh,
+  useTab,
+  useTabOptional,
+  useTabVisible,
+  useTopicVersion,
+} from './tab.tsx';
+export type { TabHandle } from './tab.tsx';
+export { LinkGroupControl, TabLinkGroupControl } from './LinkGroupControl.tsx';
+export type { LinkGroupControlProps, TabLinkGroupControlProps } from './LinkGroupControl.tsx';
+
+export {
+  AppFrame,
+  Brand,
+  LocaleSwitch,
+  RefreshButton,
+  ThemeToggle,
+  TopBar,
+  TopBarButton,
+  TopBarIdentity,
+  TopBarItem,
+  TopBarSelect,
+} from './TopBar.tsx';
+export type { AppFrameProps, BrandProps, LocaleSwitchProps, TopBarProps, TopBarSelectProps } from './TopBar.tsx';
+export { THEME_STORAGE_KEY, applyTheme, readStoredTheme, useTheme } from './theme.ts';
+export type { Theme, ThemeOptions } from './theme.ts';
+export { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
+
+export { defineTabType, launcherGroups, paletteSlot, tabGlyph, tabNameOf } from './types.ts';
+export type { LauncherCategory, LauncherGroup, TabTypeDefinition } from './types.ts';
+
+/* The parts the desk is composed of, for a program that composes one of its own. */
+export { DeskWindow } from './DeskWindow.tsx';
+export type { DeskWindowProps } from './DeskWindow.tsx';
+export { TabStrip, readTabDrag } from './TabStrip.tsx';
+export type { TabStripProps } from './TabStrip.tsx';
+export { TabLauncher } from './TabLauncher.tsx';
+export type { TabLauncherProps } from './TabLauncher.tsx';
+export { WindowPlane, planeRectStyle } from './WindowPlane.tsx';
+export type { WindowPlaneProps } from './WindowPlane.tsx';
+export { TabBodyLayer } from './TabBodyLayer.tsx';
+export type { TabBodyLayerProps } from './TabBodyLayer.tsx';
+export { TabErrorBoundary } from './TabErrorBoundary.tsx';
+export type { TabErrorBoundaryProps } from './TabErrorBoundary.tsx';
+export { TabProvider, TabVisibleProvider } from './tab.tsx';
+export { createLinkedStore } from './linkedStore.ts';
+export type { LinkedStore } from './linkedStore.ts';

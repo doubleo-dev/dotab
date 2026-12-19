@@ -1,0 +1,114 @@
+import type { ComponentType } from 'react';
+
+import type { TabRecord, TabTypeRule } from '../core/session.ts';
+
+/**
+ * A tab type: one kind of surface a person opens inside a window. The registry a program hands
+ * the provider is a plain list of these, and nothing else in the program should hand-write a
+ * second list of its surfaces.
+ *
+ * `S` is the shape of the state a tab of this type holds (what it is bound to, how it shows it).
+ * Define the registry once, outside any component: the desk remounts nothing when the list keeps
+ * its identity, and re-renders every open surface when it does not.
+ */
+export interface TabTypeDefinition<S = unknown> extends TabTypeRule {
+  readonly id: string;
+  /** The title on the strip and in the launcher, already in the interface's language. */
+  readonly title: string;
+  /**
+   * A short glyph shown on the tab and in the launcher: two letters in the house style, dense
+   * information rather than a decorative icon set. Left out, it is made from the title.
+   */
+  readonly icon?: string;
+  /** The launcher's grouping: the id of one of the desk's `categories`. */
+  readonly category?: string;
+  /**
+   * Whether the launcher offers this type (it does unless `false`). A type kept off the launcher
+   * still opens through `openTab`: a detail tab opened from a list, say.
+   */
+  readonly launchable?: boolean;
+  /** The state a new tab of this type starts with when the caller gives none. */
+  readonly initialState?: () => S;
+  /** The surface, */
+  readonly component?: ComponentType;
+  /** or the way to load it when the first tab of the type opens (`() => import('./Reports.tsx')`). */
+  readonly load?: () => Promise<{ readonly default: ComponentType }>;
+  /**
+   * The name of the one thing a tab shows (a file, a customer), when it shows one: the strip then
+   * reads that name in place of the type's title, so three tabs of one type can be told apart.
+   */
+  nameOf?(tab: TabRecord<S>): string | null;
+}
+
+/** Declares one tab type with its state's shape checked: `defineTabType<NotesState>({ … })`. */
+export function defineTabType<S = unknown>(definition: TabTypeDefinition<S>): TabTypeDefinition<S> {
+  return definition;
+}
+
+/** A heading of the launcher's menu; types are grouped under the category whose id they name. */
+export interface LauncherCategory {
+  readonly id: string;
+  readonly title: string;
+}
+
+/** One group of the launcher's menu: a heading (or none) and the types under it. */
+export interface LauncherGroup {
+  readonly id: string | null;
+  readonly title: string | null;
+  readonly entries: readonly TabTypeDefinition[];
+}
+
+/** The menu's groups: the uncategorised first, then the given categories in order, then any other. */
+export function launcherGroups(
+  types: readonly TabTypeDefinition[],
+  categories: readonly LauncherCategory[] = [],
+): readonly LauncherGroup[] {
+  const groups: LauncherGroup[] = [];
+  const plain = types.filter((type) => type.category === undefined);
+  if (plain.length > 0) groups.push({ id: null, title: null, entries: plain });
+  const listed = new Set<string>();
+  for (const category of categories) {
+    if (listed.has(category.id)) continue;
+    listed.add(category.id);
+    const entries = types.filter((type) => type.category === category.id);
+    if (entries.length > 0) groups.push({ id: category.id, title: category.title, entries });
+  }
+  for (const type of types) {
+    if (type.category === undefined || listed.has(type.category)) continue;
+    listed.add(type.category);
+    groups.push({ id: type.category, title: type.category, entries: types.filter((other) => other.category === type.category) });
+  }
+  return groups;
+}
+
+/**
+ * The name of the one thing a tab shows, as its type says it, or `null`. A type's `nameOf` reads
+ * a state that came from storage and is the program's own code: one that throws must cost the
+ * tab its name, not the window its strip.
+ */
+export function tabNameOf(type: TabTypeDefinition | null | undefined, tab: TabRecord): string | null {
+  if (!type?.nameOf) return null;
+  try {
+    const name = type.nameOf(tab);
+    return typeof name === 'string' ? name : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The glyph of a type: its own, else the initials of its title, else two question marks. */
+export function tabGlyph(type: Pick<TabTypeDefinition, 'icon' | 'title'> | null | undefined): string {
+  if (!type) return '??';
+  if (type.icon !== undefined && type.icon !== '') return type.icon;
+  const words = type.title.trim().split(/\s+/u).filter((word) => word.length > 0);
+  const letters = words.length >= 2
+    ? [...words[0]!][0]! + [...words[1]!][0]!
+    : [...(words[0] ?? '')].slice(0, 2).join('');
+  return letters === '' ? '??' : letters.toLocaleUpperCase();
+}
+
+/** The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds. */
+export function paletteSlot(paletteIndex: number): number {
+  const index = Number.isFinite(paletteIndex) ? Math.trunc(paletteIndex) : 0;
+  return ((index % 8) + 8) % 8;
+}

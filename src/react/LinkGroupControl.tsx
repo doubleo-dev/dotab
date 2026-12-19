@@ -1,0 +1,110 @@
+import { useState } from 'react';
+
+import { canJoinLinkGroup } from '../core/linkGroups.ts';
+import type { LinkGroup } from '../core/session.ts';
+import { useDotabLabels } from './context.tsx';
+import { useTab } from './tab.tsx';
+import { paletteSlot } from './types.ts';
+
+export interface LinkGroupControlProps {
+  /** The groups on offer. */
+  readonly linkGroups: readonly LinkGroup[];
+  /** The group this tab currently belongs to, or `null`. */
+  readonly currentGroupId: string | null;
+  /** Join the named group, or leave with `null`. */
+  readonly onSetGroup: (groupId: string | null) => void;
+  /** "New group": the caller closes over what the group is over and what it starts from. */
+  readonly onCreateGroup: () => void;
+  readonly onRenameGroup: (groupId: string, name: string) => void;
+}
+
+/**
+ * The link-group control a linkable surface carries: join a group, leave it, start a new group,
+ * and rename the current one, each a dispatch handed down as a prop. The strip badge shows the
+ * same group by tint and name; this is where it is driven from. The only local state is the
+ * rename draft, which is presentation until committed.
+ */
+export function LinkGroupControl(props: LinkGroupControlProps) {
+  const labels = useDotabLabels();
+  const current = props.linkGroups.find((group) => group.id === props.currentGroupId) ?? null;
+  const [renameDraft, setRenameDraft] = useState<string | null>(null);
+
+  function commitRename() {
+    if (current && renameDraft !== null && renameDraft.trim().length > 0 && renameDraft !== current.name) {
+      props.onRenameGroup(current.id, renameDraft);
+    }
+    setRenameDraft(null);
+  }
+
+  return (
+    <div className="dotab-link-control">
+      <label className="dotab-field dotab-field--inline">
+        <span className="dotab-field__label">{labels.linkGroup}</span>
+        <select
+          value={current?.id ?? ''}
+          onChange={(event) => {
+            if (event.target.value === '+new') props.onCreateGroup();
+            else props.onSetGroup(event.target.value || null);
+          }}
+          title={labels.linkGroup}
+        >
+          <option value="">{labels.noLinkGroup}</option>
+          {props.linkGroups.map((group) => (
+            <option key={group.id} value={group.id}>{group.name}</option>
+          ))}
+          <option value="+new">{labels.newLinkGroup}</option>
+        </select>
+      </label>
+      {current && (
+        <span className="dotab-link-control__current">
+          <span
+            className={`dotab-link-badge dotab-link-badge--${paletteSlot(current.paletteIndex)}`}
+            aria-hidden="true"
+          />
+          <input
+            className="dotab-link-control__rename"
+            value={renameDraft ?? current.name}
+            onChange={(event) => setRenameDraft(event.target.value)}
+            onBlur={commitRename}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') commitRename();
+            }}
+            aria-label={labels.renameLinkGroup}
+            title={labels.renameLinkGroup}
+          />
+        </span>
+      )}
+    </div>
+  );
+}
+
+export interface TabLinkGroupControlProps<G = unknown> {
+  /**
+   * What this tab is over (a document's id), or `null` when it may link with anything. Only
+   * groups over the same thing are offered, and a group made here is over it.
+   */
+  readonly scope?: string | null;
+  /** The shared state a group made from this tab starts with: where this tab stands now. */
+  readonly shared: G | (() => G);
+}
+
+/**
+ * The link-group control of the tab it is rendered in: `LinkGroupControl` wired to `useTab`. A
+ * surface that can be linked puts this in its toolbar and reads `useTab().linkGroup` for what
+ * the group shares.
+ */
+export function TabLinkGroupControl<G = unknown>({ scope = null, shared }: TabLinkGroupControlProps<G>) {
+  const tab = useTab<unknown, G>();
+  // The group the tab is in is always listed, whatever it is over, so the control can show it.
+  const offered = tab.linkGroups.filter((group) => group.id === tab.linkGroup?.id || canJoinLinkGroup(group, scope));
+  return (
+    <LinkGroupControl
+      linkGroups={offered}
+      currentGroupId={tab.linkGroup?.id ?? null}
+      onSetGroup={tab.joinLinkGroup}
+      onCreateGroup={() =>
+        tab.createLinkGroup({ scope, shared: typeof shared === 'function' ? (shared as () => G)() : shared })}
+      onRenameGroup={tab.renameLinkGroup}
+    />
+  );
+}

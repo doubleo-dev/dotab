@@ -1,0 +1,277 @@
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type ErrorInfo,
+  type LazyExoticComponent,
+  type ReactNode,
+} from 'react';
+
+import { collapsedDropTarget, projectSession, sessionWindowId } from '../core/collapse.ts';
+import { offeredDropZone, splitForZone } from '../core/dropZone.ts';
+import type { LinkGroup, TabRecord } from '../core/session.ts';
+import { layoutWindowTree, listWindows, retainLaidOutWindows, type WindowLeaf } from '../core/windowTree.ts';
+import type { DotabLabels } from '../locales/labels.ts';
+import { useDotab, useDotabEnvironment } from './context.tsx';
+import { DeskWindow } from './DeskWindow.tsx';
+import { TabProvider, type TabHandle } from './tab.tsx';
+import { TabBodyLayer } from './TabBodyLayer.tsx';
+import { TabErrorBoundary } from './TabErrorBoundary.tsx';
+import { TabLauncher } from './TabLauncher.tsx';
+import type { LauncherCategory, TabTypeDefinition } from './types.ts';
+import type { DotabActions } from './useDotabSession.ts';
+import { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
+import { WindowPlane } from './WindowPlane.tsx';
+
+export interface DeskProps {
+  /** The launcher's headings, in order (`[{ id: 'analysis', title: 'Analysis' }]`). */
+  readonly categories?: readonly LauncherCategory[];
+  /**
+   * Which types the launcher offers right now: a permission, a mode, a licence. Presentation only:
+   * what a person may not open must be refused where the data is, not merely left off a menu.
+   * Hide a gated type until the answer is known, so nobody sees a flash of entries they cannot use.
+   */
+  readonly offers?: (type: TabTypeDefinition) => boolean;
+  /** Shown in a tab while its surface, loaded on demand, arrives. The word "Loading…" unless given. */
+  readonly loading?: ReactNode;
+  /**
+   * The media query under which the desk collapses to one strip holding every tab; `null` never
+   * collapses. The stylesheet's own breakpoint unless given.
+   */
+  readonly collapseQuery?: string | null;
+  /** Told when a tab's surface throws; the tab itself already shows a panel with a retry. */
+  readonly onTabError?: (error: Error, info: ErrorInfo, tab: TabRecord) => void;
+  readonly className?: string;
+}
+
+/**
+ * The desk: the session's windows drawn on one plane, each with its tab strip and launcher, and
+ * every open tab's surface laid over the window that holds it. It is the wiring and nothing
+ * more: the session (`useDotab`), its projection (`projectSession`), the flat layout
+ * (`layoutWindowTree`) and the two layers drawn from it, the window chrome (`WindowPlane`,
+ * `DeskWindow`) and the tab bodies (`TabBodyLayer`).
+ *
+ * Under the collapse breakpoint the projection gathers every window into one strip: collapse,
+ * never feature removal. Every tab stays reachable and nothing here filters one out.
+ *
+ * The desk fills its parent, which must have a definite height (`AppFrame` gives it one).
+ */
+export function Desk(props: DeskProps) {
+  const handle = useDotab();
+  const { labels, dragScope } = useDotabEnvironment();
+  const collapsed = useViewportCollapsed(props.collapseQuery === undefined ? COLLAPSE_MEDIA_QUERY : props.collapseQuery);
+  const plan = projectSession(handle.session, { collapsed });
+  const layout = useMemo(() => layoutWindowTree(plan.tree), [plan.tree]);
+
+  const { types } = handle;
+  const typeOf = useMemo(() => {
+    const byId = new Map(types.map((type) => [type.id, type]));
+    return (typeId: string) => byId.get(typeId);
+  }, [types]);
+  const { offers } = props;
+  const offered = useMemo(
+    () => types.filter((type) => type.launchable !== false && (offers === undefined || offers(type))),
+    [types, offers],
+  );
+
+  // Each window's rendered header height, so the tab-body layer starts exactly below it.
+  const [headerHeights, setHeaderHeights] = useState<ReadonlyMap<string, number>>(new Map());
+  const reportHeaderHeight = useCallback((windowId: string, height: number) => {
+    setHeaderHeights((previous) => (previous.get(windowId) === height ? previous : new Map(previous).set(windowId, height)));
+  }, []);
+  // A closed window's height leaves the map when its id leaves the layout. The windows that stay
+  // keep theirs; one that comes back (the collapsed strip widening again) measures on mount.
+  const laidOutWindowIds = layout.windows.map((slot) => slot.id).join(' ');
+  useEffect(() => {
+    setHeaderHeights((previous) => retainLaidOutWindows(previous, layout));
+    // The ids alone say when a window came or went; the layout's rectangles change far more often.
+  }, [laidOutWindowIds]);
+
+  // The session's own window of every tab: what a surface is told, collapsed or not.
+  const sessionTree = handle.session.tree;
+  const windowOfTab = useMemo(() => {
+    const byTab = new Map<string, string>();
+    for (const window of listWindows(sessionTree)) {
+      for (const tabId of window.tabIds) if (!byTab.has(tabId)) byTab.set(tabId, window.id);
+    }
+    return byTab;
+  }, [sessionTree]);
+
+  // A window id of the plan as the session knows it. Collapsed, the plan's one window is the
+  // projection's own, which the session has never held: every action that names a window goes
+  // through here, so none of them is refused there.
+  const own = (windowId: string) => sessionWindowId(handle.session, windowId);
+
+  function launcherFor(windowId: string, inline: boolean) {
+    return (
+      <TabLauncher
+        inline={inline}
+        types={offered}
+        categories={props.categories}
+        labels={labels}
+        onOpen={(typeId) => handle.openTab({ typeId, windowId: own(windowId) })}
+      />
+    );
+  }
+
+  function renderWindow(window: WindowLeaf) {
+    return (
+      <DeskWindow
+        key={window.id}
+        window={window}
+        tabs={handle.session.tabs}
+        linkGroups={handle.session.linkGroups}
+        typeOf={typeOf}
+        focusedTabId={handle.session.focusedTabId}
+        onFocusTab={handle.focusTab}
+        onCloseTab={handle.closeTab}
+        onDropTab={(tabId, _fromWindowId, index) => handle.moveTab(
+          // The collapsed strip's positions run over every window's tabs: the drop is placed among the session's own.
+          plan.collapsed ? { tabId, ...collapsedDropTarget(handle.session, index) } : { tabId, toWindowId: window.id, index },
+        )}
+        onDropTabZone={(tabId, _fromWindowId, zone) => {
+          // The collapsed strip offers the centre alone (`offeredDropZone`); asked again here, so no edge splits it whatever was lit.
+          const split = splitForZone(offeredDropZone(zone, plan.collapsed));
+          if (split === null) handle.moveTab({ tabId, toWindowId: own(window.id) });
+          else handle.moveTabIntoSplit({ tabId, windowId: own(window.id), ...split });
+        }}
+        onSplit={(direction) => handle.splitWindow(own(window.id), direction)}
+        onCloseWindow={() => handle.closeWindow(own(window.id))}
+        onSwapWindows={(sourceWindowId) => handle.swapWindows(own(sourceWindowId), own(window.id))}
+        collapsed={plan.collapsed}
+        launcher={launcherFor(window.id, false)}
+        inlineLauncher={launcherFor(window.id, true)}
+        onHeaderHeight={reportHeaderHeight}
+        labels={labels}
+        dragScope={dragScope}
+      />
+    );
+  }
+
+  return (
+    <div className={`dotab-desk${props.className ? ` ${props.className}` : ''}`}>
+      {/* The tab bodies come after ALL the window chrome in document order, so the keyboard (Tab)
+          and a screen reader reach every window's strip and controls before any body, whatever
+          the windows' visual arrangement. Interleaving them would move a body among its siblings
+          whenever its tab changed windows, and a moved element loses its scroll position. */}
+      <WindowPlane layout={layout} renderWindow={renderWindow} onResize={handle.resizeWindow} dragScope={dragScope}>
+        <TabBodyLayer
+          layout={layout}
+          tabs={handle.session.tabs}
+          headerHeights={headerHeights}
+          renderTabBody={(tab, windowId) => (
+            <TabBody
+              key={tab.id}
+              tab={tab}
+              // Collapsed, the window on screen is the projection's; the tab's own is the session's.
+              windowId={windowOfTab.get(tab.id) ?? own(windowId)}
+              type={typeOf(tab.typeId) ?? null}
+              linkGroups={handle.session.linkGroups}
+              actions={handle.actions}
+              labels={labels}
+              loading={props.loading}
+              onTabError={props.onTabError}
+            />
+          )}
+        />
+      </WindowPlane>
+    </div>
+  );
+}
+
+/* ── One tab's body ──────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * The surfaces loaded on demand, one lazy component per definition for the life of the page:
+ * calling `lazy()` during render would hand React a new component each time and remount the tab.
+ */
+const LAZY_SURFACES = new WeakMap<TabTypeDefinition, LazyExoticComponent<ComponentType>>();
+
+function surfaceOf(type: TabTypeDefinition): ComponentType | null {
+  if (type.component) return type.component;
+  if (!type.load) return null;
+  let surface = LAZY_SURFACES.get(type);
+  if (!surface) {
+    surface = lazy(type.load);
+    LAZY_SURFACES.set(type, surface);
+  }
+  return surface;
+}
+
+interface TabBodyProps {
+  readonly tab: TabRecord;
+  readonly windowId: string;
+  readonly type: TabTypeDefinition | null;
+  readonly linkGroups: readonly LinkGroup[];
+  readonly actions: DotabActions;
+  readonly labels: DotabLabels;
+  readonly loading: ReactNode;
+  readonly onTabError: DeskProps['onTabError'];
+}
+
+/**
+ * One tab's surface, inside its own error boundary and its own tab context, which is the ONLY
+ * way a surface reads its tab record or dispatches a change of its state or its link group.
+ *
+ * Memoised on what the surface can see. A divider dragged, a tab opened elsewhere or a window
+ * swapped changes none of it, so no surface renders again for them; a change of the tab's own
+ * record, of the link groups or of the window holding it does.
+ */
+const TabBody = memo(function TabBody(props: TabBodyProps) {
+  const { tab, windowId, type, linkGroups, actions, labels } = props;
+  const tabId = tab.id;
+
+  const {
+    setTabState, renameTab, closeTab, focusTab, setTabLinkGroup, createLinkGroupWithTab,
+    renameLinkGroup, driveLinkGroup, rescopeLinkGroup, openTab, splitWindowWithTab,
+  } = actions;
+
+  const context = useMemo<TabHandle>(() => ({
+    tab,
+    type,
+    windowId,
+    setState: (state) => setTabState(tabId, state),
+    setTitle: (title) => renameTab(tabId, title),
+    close: () => closeTab(tabId),
+    focus: () => focusTab(tabId),
+    linkGroups,
+    linkGroup: linkGroups.find((group) => group.members.includes(tabId)) ?? null,
+    joinLinkGroup: (groupId) => setTabLinkGroup(tabId, groupId),
+    createLinkGroup: (args) => createLinkGroupWithTab({ ...args, tabId }),
+    renameLinkGroup,
+    driveLinkGroup: (shared) => driveLinkGroup(tabId, shared),
+    rescopeLinkGroup: (args) => rescopeLinkGroup({ ...args, tabId }),
+    openTab: (args) => openTab({ windowId, ...args }),
+    openBeside: (args) => splitWindowWithTab({ direction: 'row', ...args, windowId }),
+  }), [
+    tab, tabId, type, windowId, linkGroups, setTabState, renameTab, closeTab, focusTab, setTabLinkGroup,
+    createLinkGroupWithTab, renameLinkGroup, driveLinkGroup, rescopeLinkGroup, openTab, splitWindowWithTab,
+  ]);
+
+  const Surface = type ? surfaceOf(type) : null;
+  if (!Surface) {
+    // A persisted tab whose type this build does not register (or registers without a surface):
+    // keep the tab visible and named rather than render a blank body.
+    return <div className="dotab-tab-unknown">{tab.typeId}</div>;
+  }
+
+  const { onTabError } = props;
+  return (
+    <TabProvider value={context}>
+      <TabErrorBoundary
+        title={labels.tabFailed}
+        retryLabel={labels.retry}
+        onError={onTabError ? (error, info) => onTabError(error, info, tab) : undefined}
+      >
+        <Suspense fallback={props.loading ?? <div className="dotab-tab-loading">{labels.loading}</div>}>
+          <Surface />
+        </Suspense>
+      </TabErrorBoundary>
+    </TabProvider>
+  );
+});
