@@ -30,7 +30,11 @@ describe('the README', () => {
   });
 
   test('every file and directory it points to exists', () => {
-    const paths = [...read('README.md').matchAll(/`((?:docs|examples|demo|src|test)\/[A-Za-z0-9_./-]*)`/g)].map((match) => match[1]!);
+    // What a run writes is not in a fresh clone: the browser checks' results and pictures.
+    const written = new Set(['test/browser/out/']);
+    const paths = [...read('README.md').matchAll(/`((?:docs|examples|demo|src|test)\/[A-Za-z0-9_./-]*)`/g)]
+      .map((match) => match[1]!)
+      .filter((path) => !written.has(path));
     assert.ok(paths.length > 5);
     for (const path of paths) {
       assert.doesNotThrow(() => (path.endsWith('/') ? readdirSync(join(root, path)) : readFileSync(join(root, path))), path);

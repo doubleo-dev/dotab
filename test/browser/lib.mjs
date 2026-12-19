@@ -2,7 +2,7 @@
 // over the DevTools protocol (Node's own WebSocket), the page helpers and the record of what
 // held. It needs Chrome or Chromium on the machine and nothing else.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
@@ -34,9 +34,13 @@ export async function serveDemo() {
     throw new Error('the demo is not built: run `npm run demo:build` first');
   }
   const server = createServer((request, response) => {
-    const path = normalize(decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname));
-    let file = join(DIST, path);
-    if (!file.startsWith(DIST) || path.endsWith('/') || !existsSync(file)) file = join(DIST, 'index.html');
+    let file = join(DIST, 'index.html');
+    try {
+      const asked = join(DIST, normalize(decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname)));
+      if (asked.startsWith(DIST) && statSync(asked).isFile()) file = asked;
+    } catch {
+      /* a path that cannot be decoded, or names nothing: the page itself */
+    }
     response.writeHead(200, { 'content-type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
     response.end(readFileSync(file));
   });
