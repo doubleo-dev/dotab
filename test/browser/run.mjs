@@ -542,6 +542,8 @@ const suites = {
     await page.evaluate(`dt.setValue(document.querySelector('.dotab-locale-switch select'), 'ko')`);
     await page.frames();
     const retitled = await page.evaluate(`dt.tab(${JSON.stringify(lateId)}).querySelector('.dotab-tab-strip__title').textContent`);
+    // Longer than the surface takes to load: one mounted afresh keeps its old element, hidden, until the new one has come.
+    await sleep(900);
     const keptThrough = await page.evaluate(`${inTab(lateId, '[data-testid="late-arrived"]')}?.__mark ?? null`);
     await page.evaluate(`dt.setValue(document.querySelector('.dotab-locale-switch select'), 'en')`);
     await page.frames();
