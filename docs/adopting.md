@@ -37,7 +37,7 @@ Three things are easy to get wrong:
   surface then renders with it. Build it outside, or with `useMemo`. Where it must be built anew
   now and then (the titles in another language), keep each type's `load` the same function, a
   thunk of the module: a surface loaded on demand is kept by that function, and one handed a new
-  function on a rebuild is mounted afresh and loses what it held.
+  function on a rebuild is loaded again and shows its loading fallback meanwhile.
 - **A state that names something by an id of the page** (a connection number, an index into a
   list fetched this visit) means nothing after a reload. Name things by what the server calls
   them.
@@ -133,6 +133,10 @@ Each of these is deliberate.
 - **A surface renders again only for what it can see**: its own record, the link groups, the
   window holding it. Dragging a divider renders none, whatever the desk itself is handed.
 - **A drag carries a payload type of the desk's own**, so two desks do not take each other's tabs.
+- **What a link group shares for the life of the page starts from its first tab**: a tab that
+  makes a group, or joins one nobody has set a value in, gives it the value it holds (a tab that
+  left a group holds the last one it showed), where the application started such a group at the
+  default.
 - **The launcher's headings are the program's**, and what it offers is a predicate (`offers`) in
   place of a permission list. To keep the launcher fail-closed, the predicate answers `false` for
   a gated type until the permissions have loaded.
