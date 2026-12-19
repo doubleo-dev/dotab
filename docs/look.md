@@ -109,7 +109,7 @@ script but the theme's:
 </div>
 ```
 
-The bar is 48 pixels high. Under 767 pixels it wraps what does not fit onto a second line at the
+The bar is 48 pixels high. At 767 pixels and narrower it wraps what does not fit onto a second line at the
 right, drops `dotab-topbar__identity`, and hides a `dotab-topbar__label` from sight while keeping
 it for a screen reader. By custom the bar ends with the theme toggle, the language switch and,
 last, the refresh.
@@ -117,7 +117,7 @@ last, the refresh.
 | Class | What it is |
 |---|---|
 | `dotab-frame`, `__skip-link`, `__content` | The column that fills the viewport, its first link, and the content under the bar. |
-| `dotab-topbar`, `__spacer`, `__item`, `__item--none`, `__label`, `__identity`, `__button` | The bar; what pushes the items to the right; a plain item (fainter with `--none`, when there is nothing to name); a small label before a select; who is signed in; a square button. |
+| `dotab-topbar`, `__spacer`, `__item`, `__item--none`, `__label`, `__identity`, `__button` | The bar; what pushes the items to the right; a plain item (fainter with `--none`, when there is nothing to name); a small label before a select; who is signed in; a square button, drawn in the accent while it carries `aria-pressed="true"`. |
 | `dotab-brand`, `__mark`, `__name`, `__logo` | The program's mark: a short mark in a filled box and its name, or a logo 22 pixels high. |
 | `dotab-locale-switch`, `--compact`, `__label` | The language switch; on the bar the compact form, the select alone. |
 

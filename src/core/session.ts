@@ -203,7 +203,10 @@ export interface OpenTabArgs<S = unknown> {
   readonly typeId: string;
   /** The window whose "+" was clicked; defaults to the focused tab's window, else the first. */
   readonly windowId?: string;
-  /** What the tab is to show. Omitted, a new tab starts with its type's `initialState`. */
+  /**
+   * What the tab is to show. Omitted, a new tab starts with its type's `initialState`, and a
+   * single-instance type's open tab comes forward as it is; given, that tab is handed it.
+   */
   readonly state?: S;
   readonly title?: string | null;
 }

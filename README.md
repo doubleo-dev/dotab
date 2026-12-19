@@ -19,7 +19,8 @@ other programs can share it. It is a library with no run-time dependency but Rea
   Tabs reorder within a strip, move between windows, and split a window when dropped on one of its
   edges. A tab type opens once or many times, as it declares. Every open tab stays mounted, so
   nothing a person set up is lost by looking at another tab, and one tab that fails shows a panel
-  with a retry while every other goes on working.
+  with a retry while every other goes on working. A surface loaded on demand that failed to load
+  is loaded again by that retry.
 - **Linked tabs.** Tabs join named, colour-coded link groups. The members of a group share one
   state (a cursor, a selection): any member drives it and the others follow. The group and what it
   shares survive a reload.
@@ -31,7 +32,7 @@ other programs can share it. It is a library with no run-time dependency but Rea
   items, a theme toggle, a language switch and a refresh that makes every tab read again.
 - **The whole arrangement is kept.** The window tree with its ratios, every tab with its state,
   the link groups and the focus come back after a reload.
-- **A narrow viewport collapses, never removes.** Under 767 pixels every tab gathers into one
+- **A narrow viewport collapses, never removes.** At 767 pixels and narrower every tab gathers into one
   strip; widened again, every window is back where it was.
 - **One look.** Dark and light themes from one set of tokens, the desk's chrome, and the controls
   a surface is built from (panels, forms, buttons, tables, badges, banners, a dialog).
@@ -272,7 +273,7 @@ colour scheme by itself. A program changes the look in one place by setting toke
 
 `docs/look.md` lists the tokens and the classes.
 
-| Dark | Light | Under 767 pixels |
+| Dark | Light | At 767 pixels and narrower |
 |---|---|---|
 | ![dark](docs/images/desk-dark.png) | ![light](docs/images/desk-light.png) | ![narrow](docs/images/desk-narrow.png) |
 
@@ -320,8 +321,9 @@ temporary profile.
 
 - **A tiling, not floating windows.** Every window is a slot of the tree.
 - **Drags are the browser's own drag-and-drop**, so tabs and windows are moved with a mouse or a
-  trackpad. There is no touch drag and no keyboard gesture for moving a tab; every other control
-  is a button.
+  trackpad. There is no touch drag, and no keyboard way to move a tab, to resize a split or to
+  swap two windows: the divider cannot be focused, and the drag handle does nothing when pressed.
+  Opening, choosing and closing a tab and splitting and closing a window are buttons.
 - **One desk's tabs stay in that desk.** A tab cannot be dragged into another program or another
   browser window.
 - **Topics reach the page they are announced in**, not other browser tabs or other people.

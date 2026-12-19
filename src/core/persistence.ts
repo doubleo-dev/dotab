@@ -25,7 +25,8 @@ export interface DecodeOptions<S = unknown, G = unknown> {
   /**
    * Guards one tab's `state`, which is the program's own. Without it any JSON value is taken. A
    * session holding a state the guard refuses does not decode: a desk half understood is worse
-   * than a fresh one, and the caller can still migrate the raw value.
+   * than a fresh one. A program that can read the older shape does so where its desk starts
+   * (`initialSession`), before anything is written over the stored value.
    */
   readonly isTabState?: (value: unknown, typeId: string) => value is S;
   /** Guards one link group's `shared` state. Without it any JSON value is taken. */

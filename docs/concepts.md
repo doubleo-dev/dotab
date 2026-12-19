@@ -165,9 +165,10 @@ never throws: anything that is not a session in exactly this schema decodes to `
 desk starts from `initialSession` (a first visit's arrangement, or what an older format of the
 program's own is migrated to) or from one empty window.
 
-What decodes is repaired before use (`repairSession`): tab ids unique, every id on a strip backed
-by a record, a window's active tab one of its strip, no record without a window, link groups
-naming only open tabs, the focus on an open tab.
+What decodes is repaired before use (`repairSession`): the ids of tabs, windows, splits and link
+groups unique, every id on a strip backed by a record, a window's active tab one of its strip, no
+record without a window, each link group naming only open tabs and each tab in one group, the
+focus on an open tab.
 
 Three things are the program's to decide:
 
@@ -180,12 +181,16 @@ Three things are the program's to decide:
 A stored tab whose type the program no longer registers stays on the desk and shows its type's id
 in place of a surface. Nothing a person arranged is dropped silently.
 
+A program that can read an older shape of its own does so in `initialSession`: it runs when the
+store gave nothing (no value, or one that did not decode) and before anything is written over
+the stored value, so it may read that value itself and answer the session it becomes.
+
 The stored value names what was open, never who is signed in. Keep tokens, passwords and keys out
 of a tab's state.
 
 ## 7. A narrow viewport
 
-Under 767 pixels the desk renders every open tab in ONE strip, in the windows' depth-first order,
+At 767 pixels and narrower the desk renders every open tab in ONE strip, in the windows' depth-first order,
 with the focused tab in front. This is a projection (`projectSession`): the session's tree is not
 touched, so widening the viewport restores every split and ratio.
 

@@ -14,6 +14,8 @@ behaviour map.
 3. **Mount the provider** once, above the router if there is one: the registry, a storage key of
    the program's own with a version in it (`'my-program.desk.v1'`), guards for the stored state
    (`decode`), and what a first visit shows (`initialSession`), if not an empty desk.
+   `initialSession` runs when the store gave nothing and before anything is written to the key,
+   so it is also where a stored desk of an older shape is read and turned into a session.
 4. **Draw the frame**: `AppFrame` with a `TopBar` and the `Desk`. The desk needs a parent with a
    definite height; the frame gives it one.
 5. **Write the surfaces.** A surface reads its tab through `useTab()` and keeps in the tab's
@@ -31,8 +33,9 @@ behaviour map.
 
 Three things are easy to get wrong:
 
-- **A registry built inside a component** has a new identity on every render, and every open
-  surface then renders with it. Build it outside, or with `useMemo`.
+- **A registry built inside a component** has a new identity on every render. Every open surface
+  then renders with it, and a surface that is loaded on demand is mounted afresh and loses what
+  it held. Build the registry outside, or with `useMemo`.
 - **A state that names something by an id of the page** (a connection number, an index into a
   list fetched this visit) means nothing after a reload. Name things by what the server calls
   them.
@@ -110,11 +113,21 @@ Each of these is deliberate.
 - **A link-group operation refuses a tab that is not open**, so no group can hold a member that
   does not exist.
 - **A tab's state is compared by value** before it is replaced, whatever its shape.
-- **A decoded session is repaired**: beside tab ids made unique, a strip id without a record, a
-  record without a window, a group member that is not open and a focus that names no open tab are
-  put right. A tree nested more than 64 deep is refused.
+- **Reopening a single-instance type hands the open tab any state the call carries**, an empty
+  one included; the application kept the tab's binding when the reopen carried the binding
+  `none`. An intent with nothing to say leaves `state` out, and the tab comes forward as it is.
+- **A surface whose load failed is loaded again by Retry**, and by the next tab of its type.
+  Reloading the page once when a build has been replaced under it (`shell/staleBuild.ts`) stays
+  the application's own.
+- **The refresh and the topics work outside a provider too**, on one bus for the page, as the
+  application's refresh did by its default.
+- **A decoded session is repaired**: beside tab ids made unique, the ids of windows, splits and
+  link groups are (the application minted colliding window ids until late October 2026, so a
+  stored desk may hold them), and a strip id without a record, a record without a window, a tab in
+  two groups, a group member that is not open and a focus that names no open tab are put right. A
+  tree nested more than 64 deep is refused.
 - **A surface renders again only for what it can see**: its own record, the link groups, the
-  window holding it. Dragging a divider renders none.
+  window holding it. Dragging a divider renders none, whatever the desk itself is handed.
 - **A drag carries a payload type of the desk's own**, so two desks do not take each other's tabs.
 - **The launcher's headings are the program's**, and what it offers is a predicate (`offers`) in
   place of a permission list. To keep the launcher fail-closed, the predicate answers `false` for
@@ -128,7 +141,7 @@ Each of these is deliberate.
 ### What stays the application's own
 
 The registry with its permissions and what each type tells the assistant; the shapes of a tab's
-binding and viewer state and their guards; the gestures over artifacts (the linked bitmap and hex
+binding and viewer state and their guards; the gestures over dump artefacts (the linked bitmap and hex
 pair, a viewer on a job's stage, a file's viewer); the fixed paths of its bookmarks; the one-shot
 import of the two older stores; the assistant panel; the queues button, the server picker and its
 badges on the top bar.
@@ -137,7 +150,7 @@ badges on the top bar.
 
 1. Add dotab as a dependency and to the list of run-time dependencies the application allows.
 2. Load a stored `celltrace.shell.session.v1` into a `Session`: each record's `binding` and
-   `viewer` become its `state`, each group's artifact its `scope` and its cursor, scroll and
+   `viewer` become its `state`, each group's artefact its `scope` and its cursor, scroll and
    selection its `shared`. Keep reading the old key and write a new one, so a build from before
    the change still finds its own.
 3. Replace the model modules by imports from `dotab/core`, keeping the application's gestures as

@@ -8,8 +8,9 @@ import type { TabRecord, TabTypeRule } from '../core/session.ts';
  * second list of its surfaces.
  *
  * `S` is the shape of the state a tab of this type holds (what it is bound to, how it shows it).
- * Define the registry once, outside any component: the desk remounts nothing when the list keeps
- * its identity, and re-renders every open surface when it does not.
+ * Define the registry once, outside any component. While the list keeps its identity the desk
+ * renders no surface for it; with a new one on every render every open surface renders again,
+ * and a surface that is loaded on demand is mounted afresh and loses what it held.
  */
 export interface TabTypeDefinition<S = unknown> extends TabTypeRule {
   readonly id: string;
