@@ -15,6 +15,7 @@ export {
   moveTabBetweenWindows,
   removeTabFromWindow,
   reorderTabInWindow,
+  repairNodeIds,
   resizeSplit,
   retainLaidOutWindows,
   setActiveTab,

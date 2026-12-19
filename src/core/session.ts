@@ -40,6 +40,7 @@ import {
   moveTabBetweenWindows,
   removeTabFromWindow,
   reorderTabInWindow,
+  repairNodeIds,
   resizeSplit,
   setActiveTab,
   siblingOf,
@@ -573,20 +574,67 @@ export function repairDuplicateTabIds<S, G>(session: Session<S, G>): Session<S, 
 }
 
 /**
+ * The link groups put right: every id its own (a later group under an id already taken is given
+ * the next free `lg-N`), every member an open tab, each tab in one group only (the first that
+ * lists it) and listed once, and no group left without a member. Groups already sound are
+ * returned as they are (same reference).
+ */
+function repairLinkGroups<G>(groups: readonly LinkGroup<G>[], open: ReadonlySet<string>): readonly LinkGroup<G>[] {
+  const taken = new Set(groups.map((group) => group.id));
+  let counter = groups.reduce((highest, group) => {
+    const match = /^lg-(\d+)$/.exec(group.id);
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0);
+  const ids = new Set<string>();
+  const placed = new Set<string>();
+  const repaired: LinkGroup<G>[] = [];
+  let changed = false;
+  for (const group of groups) {
+    let id = group.id;
+    if (ids.has(id)) {
+      do {
+        counter += 1;
+        id = `lg-${counter}`;
+      } while (taken.has(id));
+      taken.add(id);
+    }
+    ids.add(id);
+    const members = group.members.filter((member) => {
+      if (!open.has(member) || placed.has(member)) return false;
+      placed.add(member);
+      return true;
+    });
+    if (members.length === 0) {
+      changed = true;
+      continue;
+    }
+    if (id === group.id && members.length === group.members.length) {
+      repaired.push(group);
+    } else {
+      changed = true;
+      repaired.push({ ...group, id, members });
+    }
+  }
+  return changed ? repaired : groups;
+}
+
+/**
  * Brings a session back to what the operations above keep true of it, for one that came from
- * storage or from another program: tab ids are unique (`repairDuplicateTabIds`); every id on a
- * strip has a record, and a window's active tab is one of its strip (an emptied strip shows
- * none, a strip showing none shows its first); a record no window holds joins the first window, so
- * no tab is lost; a link group names only open tabs and a group left without one is pruned; and
- * a focus that names no open tab falls to the first tab shown. A session already sound is
- * returned as it is (same reference).
+ * storage or from another program: tab ids are unique (`repairDuplicateTabIds`), and so are the
+ * ids of windows and splits (`repairNodeIds`) and of link groups; every id on a strip has a
+ * record, and a window's active tab is one of its strip (an emptied strip shows none, a strip
+ * showing none shows its first); a record no window holds joins the first window, so no tab is
+ * lost; a link group names only open tabs, each tab is in one group and listed once, and a group
+ * left without a member is pruned; and a focus that names no open tab falls to the first tab
+ * shown. A session already sound is returned as it is (same reference).
  */
 export function repairSession<S, G>(session: Session<S, G>): Session<S, G> {
   const unique = repairDuplicateTabIds(session);
   const known = new Set(unique.tabs.map((tab) => tab.id));
+  const identified = repairNodeIds(unique.tree);
 
   const held = new Set<string>();
-  let tree = mapWindows(unique.tree, (leaf) => {
+  let tree = mapWindows(identified, (leaf) => {
     const tabIds = leaf.tabIds.filter((id) => {
       if (!known.has(id) || held.has(id)) return false;
       held.add(id);
@@ -612,13 +660,7 @@ export function repairSession<S, G>(session: Session<S, G>): Session<S, G> {
     held.add(tab.id);
   }
 
-  const strayMembers = new Set<string>();
-  for (const group of unique.linkGroups) {
-    for (const member of group.members) if (!known.has(member)) strayMembers.add(member);
-  }
-  const linkGroups = groupsWithout(unique.linkGroups, strayMembers).filter((group) => group.members.length > 0);
-  const groupsChanged = linkGroups.length !== unique.linkGroups.length
-    || linkGroups.some((group, index) => group !== unique.linkGroups[index]);
+  const linkGroups = repairLinkGroups(unique.linkGroups, known);
 
   // No focus at all is a state the operations themselves leave (an empty desk); a focus naming a
   // tab that is not open is not.
@@ -626,11 +668,6 @@ export function repairSession<S, G>(session: Session<S, G>): Session<S, G> {
     ? unique.focusedTabId
     : firstActiveTabIn(tree);
 
-  if (tree === unique.tree && !groupsChanged && focusedTabId === unique.focusedTabId) return unique;
-  return {
-    ...unique,
-    tree,
-    linkGroups: groupsChanged ? linkGroups : unique.linkGroups,
-    focusedTabId,
-  };
+  if (tree === unique.tree && linkGroups === unique.linkGroups && focusedTabId === unique.focusedTabId) return unique;
+  return { ...unique, tree, linkGroups, focusedTabId };
 }

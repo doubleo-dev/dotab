@@ -88,6 +88,31 @@ function generateNodeId(prefix: string, taken: ReadonlySet<string>): string {
   return id;
 }
 
+/**
+ * The tree with every node's id its own: the first node in document order to carry an id keeps
+ * it, and a later one (a window or a split) is given a fresh one, minted clear of the whole
+ * tree. Two nodes under one id make every lookup find the first, so an operation on "that
+ * window" reaches the wrong one, or both. A tree whose ids all differ is returned as it is
+ * (same reference). For a tree that came from storage: the operations here never make such ids.
+ */
+export function repairNodeIds(root: WindowNode): WindowNode {
+  const taken = collectNodeIds(root, new Set());
+  const seen = new Set<string>();
+  function visit(node: WindowNode): WindowNode {
+    let id = node.id;
+    if (seen.has(id)) {
+      id = generateNodeId(node.type === 'leaf' ? 'window' : 'split', taken);
+      taken.add(id);
+    }
+    seen.add(id);
+    if (node.type === 'leaf') return id === node.id ? node : { ...node, id };
+    const first = visit(node.first);
+    const second = visit(node.second);
+    return id === node.id && first === node.first && second === node.second ? node : { ...node, id, first, second };
+  }
+  return visit(root);
+}
+
 function makeLeaf(tabIds: readonly string[], taken: ReadonlySet<string>): WindowLeaf {
   return { type: 'leaf', id: generateNodeId('window', taken), tabIds, activeTabId: tabIds[0] ?? null };
 }
