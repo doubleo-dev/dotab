@@ -392,16 +392,39 @@ const suites = {
     rec.check('links.leave', 'a viewer that leaves the group keeps its place and follows no more',
       leftAlone === 'line 101' && await lineOf(secondId) === 'line 101' && await lineOf(viewerId) === 'line 105' && await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`) === null, [leftAlone, await lineOf(secondId), await lineOf(viewerId)]);
 
+    // The viewer that left stands where the group last scrolled it (900) and has not been scrolled
+    // since. Its cursor is put on a line in view from there, so nothing has a reason to scroll.
+    await page.evaluate(`${inTab(secondId, '[data-line="50"]')}.click()`);
+    await page.frames();
     await page.evaluate(`dt.setValue(${inTab(secondId, '.dotab-link-control select')}, '+new')`);
+    await page.frames();
     await page.frames();
     rec.check('links.new-group', 'a new group takes the next colour and name of the palette',
       same(await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`), { slot: 1, name: 'Cyan' }), await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`));
+    const afterNew = await page.evaluate(`[${inTab(secondId, '[data-testid="viewer-lines"]')}.scrollTop, ${inTab(viewerId, '[data-testid="viewer-lines"]')}.scrollTop]`);
+    rec.check('links.new-group-still', 'making a group moves nothing: the tab that left a group kept the place it last showed, and gives it to the group it makes',
+      Math.abs(afterNew[0] - 900) <= 1 && Math.abs(afterNew[1] - 900) > 1, afterNew);
 
     await page.evaluate(`(() => { const input = ${inTab(secondId, '.dotab-link-control__rename')}; input.focus(); dt.setValue(input, 'Second look'); input.blur(); return true; })()`);
     await page.frames();
     session = await stored(page);
     rec.check('links.rename', 'a group renamed in the control is renamed on the strip and in the stored desk',
       (await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`)).name === 'Second look' && session.linkGroups.some((group) => group.name === 'Second look'), session.linkGroups.map((group) => group.name));
+
+    // A third viewer joins the second's group, which nobody has scrolled since it was made: it is
+    // taken to the place the group's first tab gave the group.
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(bottom.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('viewer')`);
+    await page.frames();
+    const thirdId = (await windows(page)).find((w) => w.id === bottom.id).active;
+    await page.evaluate(`dt.setValue(${inTab(thirdId, '[data-testid="viewer-document"]')}, 'handbook')`);
+    await page.frames();
+    const secondGroup = session.linkGroups.find((group) => group.name === 'Second look').id;
+    await page.evaluate(`dt.setValue(${inTab(thirdId, '.dotab-link-control select')}, ${JSON.stringify(secondGroup)})`);
+    const taken = await page.settles(`Math.abs(${inTab(thirdId, '[data-testid="viewer-lines"]')}.scrollTop - 900) <= 1`, 2000);
+    rec.check('links.join-takes-place', 'a tab that joins a group is taken to the place the group\'s first tab gave it',
+      taken, await page.evaluate(`${inTab(thirdId, '[data-testid="viewer-lines"]')}.scrollTop`));
 
     await page.evaluate(`dt.setValue(${inTab(secondId, '[data-testid="viewer-document"]')}, 'audit')`);
     await page.frames();
@@ -430,7 +453,7 @@ const suites = {
     await page.evaluate(`document.querySelector('[data-testid="demo-linked-pair"]').click()`);
     await page.frames();
     session = await stored(page);
-    const pair = session.linkGroups.find((group) => group.scope === 'doc:audit' && group.members.length === 2);
+    const pair = session.linkGroups.find((group) => group.scope === 'doc:audit' && group.name !== 'Second look' && group.members.length === 2);
     seen = await windows(page);
     const holders = pair ? pair.members.map((member) => seen.find((w) => w.tabs.includes(member))) : [];
     rec.check('links.pair-gesture', 'one press opens a viewer and an outline side by side, already linked',
