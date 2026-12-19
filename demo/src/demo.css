@@ -115,11 +115,18 @@
   flex: 1;
   min-height: 0;
 }
+/* A field's rule covers an input and a select; a text area is the surface's own to draw. */
 .demo-notes__field textarea {
   flex: 1;
   min-height: 120px;
   resize: none;
   font-family: var(--dotab-font-mono);
+  font-size: inherit;
+  color: inherit;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border-strong);
+  border-radius: var(--dotab-radius);
+  padding: 7px 9px;
 }
 
 /* The element the plain page mounts its desk into: it needs a height, which the frame's content gives it. */

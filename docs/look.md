@@ -126,10 +126,10 @@ last, the refresh.
 | Class | What it is |
 |---|---|
 | `dotab-page`, `dotab-page--full-width` | A surface's column: at most 1100 pixels wide, or the whole window. Inside a tab it is padded. |
-| `dotab-page-header__title`, `__subtitle`, `dotab-page-header--tab` | A surface's heading; the `--tab` form is a strapline, since the strip already names the tab. |
+| `dotab-page-header__title`, `__subtitle`, `dotab-page-header--tab` | A surface's heading; the `--tab` form is a strapline, since the strip already names the tab. A title class on an `h1`, `h2` or `h3` gives the house weight and no margin of the browser's; on another element it leaves that element's own. |
 | `dotab-panel`, `--muted`, `__title`, `__subtitle`, `__hint`, `__header-row`, `__title-row` | A bordered box of content and its headings. Wide content scrolls inside it. |
 | `dotab-form-grid`, `--compact`, `--tight`, `--panel-inset` | Fields in a wrapping row, aligned at their base. |
-| `dotab-field`, `--inline`, `--checkbox`, `__label` | A label over (or beside) an `input`, a `select` or a `textarea`. |
+| `dotab-field`, `--inline`, `--checkbox`, `__label` | A label over (or beside) an `input` or a `select`. A `textarea` is the surface's own to draw. |
 | `dotab-radio-option` | One radio button with its words. |
 | `dotab-button`, `--primary`, `--danger`, `--small`, `--active` | A button; the primary action, a destructive one, a small one, a toggle that is on. |
 | `dotab-table`, `--compact`, `__mono`, `__empty`, `__actions`, `__action-stack`, `__fit` | A data table. Row actions go in an action stack inside the actions cell, so a label never wraps letter by letter. |

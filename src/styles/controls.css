@@ -6,6 +6,18 @@
 
 /* ── Pages and panels ─────────────────────────────────────────────────────────────────────── */
 
+/* A title that is a heading (h1 to h3) has no margin of the browser's and the house weight, with
+   or without the page sheet. A title written as another element (a paragraph, a summary, an h4)
+   keeps that element's own weight and margins, and takes from its class below only what the
+   class states. This rule stands before those classes, so what they state wins. */
+:where(h1, h2, h3).dotab-page-header__title,
+:where(h1, h2, h3).dotab-panel__title,
+:where(h1, h2, h3).dotab-panel__subtitle,
+:where(h1, h2, h3).dotab-dialog__title {
+  margin: 0;
+  font-weight: 600;
+}
+
 /* A surface of prose and forms: a column no wider than is comfortable to read. Inside a tab the
    body supplies the padding. */
 .dotab-page {
@@ -23,9 +35,7 @@
 }
 
 .dotab-page-header__title {
-  margin: 0;
   font-size: 20px;
-  font-weight: 600;
 }
 .dotab-page-header__subtitle {
   margin: 6px 0 0;
@@ -57,16 +67,14 @@
   border-style: dashed;
 }
 .dotab-panel__title {
-  margin: 0 0 10px;
   font-size: 14px;
-  font-weight: 600;
+  margin-bottom: 10px;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .dotab-panel__subtitle {
   font-size: 13px;
-  font-weight: 600;
   margin: 14px 0 8px;
   color: var(--dotab-text-muted);
 }
@@ -141,8 +149,7 @@
   gap: 0.5rem;
 }
 .dotab-field input,
-.dotab-field select,
-.dotab-field textarea {
+.dotab-field select {
   font-family: inherit;
   font-size: inherit;
   color: inherit;
@@ -152,8 +159,7 @@
   padding: 7px 9px;
 }
 .dotab-field input:disabled,
-.dotab-field select:disabled,
-.dotab-field textarea:disabled {
+.dotab-field select:disabled {
   opacity: 0.55;
 }
 
@@ -406,7 +412,6 @@
 .dotab-dialog__title {
   margin: 0 0 0.75rem;
   font-size: 1.15rem;
-  font-weight: 600;
 }
 .dotab-dialog__body {
   margin: 0 0 1.25rem;
