@@ -9,6 +9,8 @@ export type { MountDeskOptions, MountedDesk, PlainTabType, Surface, SurfaceConte
 export { THEME_STORAGE_KEY, applyTheme, currentTheme, readStoredTheme, storeTheme, toggleTheme } from '../theme.ts';
 export type { Theme, ThemeOptions } from '../theme.ts';
 export { createLocalStorageStore, createMemoryStore } from '../core/persistence.ts';
+export { pageTopics } from '../core/topics.ts';
+export type { TopicBus } from '../core/topics.ts';
 export { DEFAULT_LABELS } from '../locales/labels.ts';
 export type { DotabLabels } from '../locales/labels.ts';
 export type { TabHandle } from '../react/tab.tsx';

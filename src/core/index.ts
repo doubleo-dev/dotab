@@ -104,7 +104,7 @@ export type { DecodeOptions, SessionStore, StorageLike } from './persistence.ts'
 export { resolveOpenIntent } from './openIntent.ts';
 export type { OpenIntent, OpenIntentOptions } from './openIntent.ts';
 
-export { createTopicBus } from './topics.ts';
+export { createTopicBus, pageTopics } from './topics.ts';
 export type { TopicBus } from './topics.ts';
 
 export { tabTitle } from './tabTitle.ts';

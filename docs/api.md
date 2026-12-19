@@ -109,7 +109,8 @@ The model: plain data and pure functions, with no React and no DOM.
 
 ### `src/core/topics.ts`
 
-- **`createTopicBus()`** (function): A bus of its own: a provider makes one, and a program makes one itself when something outside the provider announces too.
+- **`createTopicBus()`** (function): A bus of its own, for a program that wants its topics apart from the page's: handed to a provider, only what is under that provider hears it.
+- **`pageTopics()`** (function): The page's own bus: the one every provider uses unless it is handed another, and everything outside a provider too. Code that is no component announces here (a handler of the server's events, say: `pageTopics().announce('tasks')`), and every tab that reads the topic reads again, in whichever desk of the page it sits.
 - **`TopicBus`** (interface): Counts how often each topic was announced and tells its listeners of every announcement.
 
 ### `src/core/windowTree.ts`
@@ -221,7 +222,7 @@ The provider, the desk, the top bar and the hooks.
 - **`useDotab()`** (function): The desk's handle: the session and every operation over it. For the program's own chrome (a top bar button that opens a tab, a menu that lists the open ones). A tab's surface asks for its own tab with `useTab` instead. Throws outside a `DotabProvider`.
 - **`useDotabEnvironment()`** (function): The provider's environment. Throws outside a `DotabProvider`.
 - **`useDotabLabels()`** (function): The words in use: the provider's, or English outside one, so the plain building blocks (a top bar, a theme toggle) work in a page that has no desk at all.
-- **`useTopics()`** (function): The topic bus in use: the provider's, or one for the whole page outside a provider, so a refresh button and the surfaces that read again on it work in a page that has no desk.
+- **`useTopics()`** (function): The topic bus in use: the provider's, which is the page's own unless the provider was handed another, and the page's own outside a provider. A refresh button therefore reaches the desk's tabs wherever on the page it is drawn, and works in a page that has no desk.
 
 ### `src/react/linkedStore.ts`
 
@@ -289,6 +290,11 @@ The desk for a page that is not a React program, and the theme as plain function
 
 - **`createLocalStorageStore(key, options)`** (function): A store over `localStorage` under one key (or over the `storage` handed in). The storage is looked up at each call, never at creation, so a module that makes its store at import time loads where there is no `localStorage` at all.
 - **`createMemoryStore(initial)`** (function): A store that keeps the session in memory: for tests, and for a desk that should not outlive its page.
+
+### `src/core/topics.ts`
+
+- **`pageTopics()`** (function): The page's own bus: the one every provider uses unless it is handed another, and everything outside a provider too. Code that is no component announces here (a handler of the server's events, say: `pageTopics().announce('tasks')`), and every tab that reads the topic reads again, in whichever desk of the page it sits.
+- **`TopicBus`** (interface): Counts how often each topic was announced and tells its listeners of every announcement.
 
 ### `src/locales/labels.ts`
 

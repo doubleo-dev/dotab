@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import { createTopicBus, type TopicBus } from '../core/topics.ts';
+import { pageTopics, type TopicBus } from '../core/topics.ts';
 import { DEFAULT_LABELS, type DotabLabels } from '../locales/labels.ts';
 import type { LinkedStore } from './linkedStore.ts';
 import type { DotabHandle } from './useDotabSession.ts';
@@ -47,15 +47,13 @@ export function useDotabLabels(): DotabLabels {
   return useContext(DotabEnvironmentContext)?.labels ?? DEFAULT_LABELS;
 }
 
-/** The bus of everything outside a provider: one for the page. */
-const PAGE_TOPICS = createTopicBus();
-
 /**
- * The topic bus in use: the provider's, or one for the whole page outside a provider, so a
- * refresh button and the surfaces that read again on it work in a page that has no desk.
+ * The topic bus in use: the provider's, which is the page's own unless the provider was handed
+ * another, and the page's own outside a provider. A refresh button therefore reaches the desk's
+ * tabs wherever on the page it is drawn, and works in a page that has no desk.
  */
 export function useTopics(): TopicBus {
-  return useContext(DotabEnvironmentContext)?.topics ?? PAGE_TOPICS;
+  return useContext(DotabEnvironmentContext)?.topics ?? pageTopics();
 }
 
 /** The drag payload types of a desk: a tab reordered or moved, and a whole window swapped. */

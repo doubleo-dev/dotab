@@ -233,7 +233,8 @@ announce(`task:${task.id}`, 'tasks');          // every tab reading either topic
 ```
 
 Only what is announced in the page is seen. A change made elsewhere reaches the tabs when the
-program announces it too, from a server event for instance.
+program announces it too: `pageTopics().announce('tasks')` from the handler of a server event,
+for instance.
 
 ### Without React
 

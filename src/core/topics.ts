@@ -28,8 +28,8 @@ export interface TopicBus {
 }
 
 /**
- * A bus of its own: a provider makes one, and a program makes one itself when something outside
- * the provider announces too.
+ * A bus of its own, for a program that wants its topics apart from the page's: handed to a
+ * provider, only what is under that provider hears it.
  */
 export function createTopicBus(): TopicBus {
   const versions = new Map<string, number>();
@@ -49,4 +49,16 @@ export function createTopicBus(): TopicBus {
       };
     },
   };
+}
+
+const PAGE_TOPICS = createTopicBus();
+
+/**
+ * The page's own bus: the one every provider uses unless it is handed another, and everything
+ * outside a provider too. Code that is no component announces here (a handler of the server's
+ * events, say: `pageTopics().announce('tasks')`), and every tab that reads the topic reads
+ * again, in whichever desk of the page it sits.
+ */
+export function pageTopics(): TopicBus {
+  return PAGE_TOPICS;
 }

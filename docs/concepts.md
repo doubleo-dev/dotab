@@ -155,7 +155,9 @@ The top bar's refresh button announces one reserved topic, and `useRefresh().gen
 version: a page that missed an event comes back current without a reload of the browser.
 
 Only what is announced in the page is seen. Carrying a change made elsewhere is the program's
-part: announce the topic when its server says so.
+part: announce the topic when its server says so, from wherever that is heard
+(`pageTopics().announce('tasks')` needs no component). The page has one bus, which every
+provider uses unless it is handed its own.
 
 ## 6. Persistence
 

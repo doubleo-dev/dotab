@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { createLocalStorageStore, type DecodeOptions, type SessionStore } from '../core/persistence.ts';
-import { createTopicBus, type TopicBus } from '../core/topics.ts';
+import { pageTopics, type TopicBus } from '../core/topics.ts';
 import { DEFAULT_LABELS, type DotabLabels } from '../locales/labels.ts';
 import { DotabEnvironmentContext, DotabHandleContext, type DotabEnvironment } from './context.tsx';
 import { createLinkedStore } from './linkedStore.ts';
@@ -22,7 +22,10 @@ export interface DotabProviderProps<S = unknown, G = unknown>
   readonly store?: SessionStore<S, G> | null;
   /** The words of the desk in the interface's language; any left out are English. */
   readonly labels?: Partial<DotabLabels>;
-  /** A topic bus of the program's own, when something outside the provider announces too. */
+  /**
+   * A topic bus for this provider alone, in place of the page's (`pageTopics()`), which every
+   * provider and everything outside one share. Handed one, only what is under this provider hears it.
+   */
   readonly topics?: TopicBus;
   readonly children: ReactNode;
 }
@@ -47,10 +50,9 @@ export function DotabProvider<S = unknown, G = unknown>(props: DotabProviderProp
   });
   const handle = useDotabSession<S, G>({ ...sessionOptions, store });
 
-  const [ownTopics] = useState(createTopicBus);
   const [linked] = useState(createLinkedStore);
   const [dragScope] = useState(mintDragScope);
-  const topics = givenTopics ?? ownTopics;
+  const topics = givenTopics ?? pageTopics();
 
   // A link group that is gone leaves no transient state behind for a later group to find.
   const { linkGroups } = handle.session;

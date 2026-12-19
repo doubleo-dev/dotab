@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 import type { DecodeOptions, SessionStore } from '../core/persistence.ts';
 import type { Session } from '../core/session.ts';
-import { createTopicBus, type TopicBus } from '../core/topics.ts';
+import { pageTopics, type TopicBus } from '../core/topics.ts';
 import type { DotabLabels } from '../locales/labels.ts';
 import { useDotab } from '../react/context.tsx';
 import { Desk, type DeskProps } from '../react/Desk.tsx';
@@ -63,7 +63,7 @@ export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskPro
 export interface MountedDesk<S = unknown, G = unknown> {
   /** Everything that changes the desk: `actions.openTab({ typeId: 'notes' })`. */
   readonly actions: DotabActions<S, G>;
-  /** Topics, for surfaces that read again when another announces a change. */
+  /** The page's topics, for surfaces that read again when another, or the page itself, announces a change. */
   readonly topics: TopicBus;
   getSession(): Session<S, G>;
   /** Called after every change of the session; returns the way to stop listening. */
@@ -118,7 +118,7 @@ export function mountDesk<S = unknown, G = unknown>(container: HTMLElement, opti
     ...definition,
     component: surfaceOf(plain.get(definition.id)!),
   }));
-  const topics = createTopicBus();
+  const topics = pageTopics();
   const listeners = new Set<(session: Session<S, G>) => void>();
   const held: { handle: DotabHandle<S, G> | null } = { handle: null };
 

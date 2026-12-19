@@ -119,8 +119,10 @@ Each of these is deliberate.
 - **A surface whose load failed is loaded again by Retry**, and by the next tab of its type.
   Reloading the page once when a build has been replaced under it (`shell/staleBuild.ts`) stays
   the application's own.
-- **The refresh and the topics work outside a provider too**, on one bus for the page, as the
-  application's refresh did by its default.
+- **The refresh and the topics are one bus for the page** (`pageTopics()`), used by every provider
+  that is not handed its own and by everything outside a provider: a refresh button reaches the
+  desk's tabs wherever on the page it is drawn, and code that is no component announces there.
+  The application's refresh did nothing outside its provider.
 - **A decoded session is repaired**: beside tab ids made unique, the ids of windows, splits and
   link groups are (the application minted colliding window ids until late October 2026, so a
   stored desk may hold them), and a strip id without a record, a record without a window, a tab in
