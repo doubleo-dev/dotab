@@ -59,12 +59,6 @@ export function useDocumentCursor(): DocumentCursor {
     if (group && state.line !== line) setState({ ...state, line });
   }, [group, state, line, setState]);
 
-  // A tab that joins a group over another document turns to that document.
-  const groupDocId = group?.scope?.startsWith('doc:') ? group.scope.slice('doc:'.length) : null;
-  useEffect(() => {
-    if (groupDocId !== null && groupDocId !== state.docId) setState({ ...state, docId: groupDocId });
-  }, [groupDocId, state, setState]);
-
   return {
     document: findDocument(state.docId),
     docId: state.docId,
