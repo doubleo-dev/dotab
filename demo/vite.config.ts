@@ -18,6 +18,7 @@ export default defineConfig({
       { find: /^dotab\/styles\/(.+\.css)$/, replacement: path.join(source, 'styles/$1') },
       { find: /^dotab\/locales$/, replacement: path.join(source, 'locales/index.ts') },
       { find: /^dotab\/core$/, replacement: path.join(source, 'core/index.ts') },
+      { find: /^dotab\/react$/, replacement: path.join(source, 'react/index.ts') },
       { find: /^dotab\/vanilla$/, replacement: path.join(source, 'vanilla/index.ts') },
       { find: /^dotab$/, replacement: path.join(source, 'index.ts') },
     ],

@@ -35,8 +35,12 @@
       ],
       "dotab/vanilla": [
         "./src/vanilla/index.ts"
+      ],
+      "dotab/react": [
+        "./src/react/index.ts"
       ]
-    }
+    },
+    "erasableSyntaxOnly": true
   },
   "include": [
     "src",
