@@ -104,8 +104,9 @@ export interface UseDotabSessionOptions<S = unknown, G = unknown> {
   readonly store?: SessionStore<S, G> | null;
   /**
    * The session to start from when the store holds none: a first visit's arrangement, or what an
-   * older format of the program's own is migrated to. Called at most once. Whatever it returns is
-   * repaired before use; `null` starts from one empty window.
+   * older format of the program's own is migrated to. Called when the hook mounts and must be
+   * pure (React may call it twice in development). Whatever it returns is repaired before use;
+   * `null` starts from one empty window.
    */
   readonly initialSession?: () => Session<S, G> | null | undefined;
   /**

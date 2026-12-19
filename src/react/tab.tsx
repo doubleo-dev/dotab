@@ -124,29 +124,35 @@ export function useTabVisible(): boolean {
  * that names the same `key` holds the same value; a tab in no group holds its own. Nothing of it
  * is persisted (what should outlive a reload goes through `driveLinkGroup`).
  *
- * A tab that joins a group takes up the group's value (or `initial` while nobody has set one),
- * and a tab that leaves keeps what it last showed, so nothing jumps under the person's hand.
- * The third value says whether the state is shared right now.
+ * Nothing jumps under the person's hand: the first tab of a group gives the group the value it
+ * holds, a tab that joins later takes up the group's, and a tab that leaves keeps what it last
+ * showed. The third value says whether the state is shared right now.
  */
 export function useLinkedState<T>(key: string, initial: T): readonly [T, (value: Update<T>) => void, boolean] {
   const { linked } = useDotabEnvironment();
   const channel = useTab().linkGroup?.id ?? null;
-  // The first `initial` is the one kept: a caller may build it afresh on every render.
-  const [start] = useState<T>(() => initial);
 
   const read = useCallback(
     () => (channel === null ? undefined : linked.get(channel, key)),
     [linked, channel, key],
   );
   const held = useSyncExternalStore(linked.subscribe, read, read);
-  const shared = held === undefined ? start : (held as T);
+  const shared = channel !== null && held !== undefined;
 
-  const [own, setOwn] = useState<T>(() => start);
-  // While linked the tab's own value shadows the group's, so that leaving the group keeps what
+  // The first `initial` is the one kept: a caller may build it afresh on every render.
+  const [own, setOwn] = useState<T>(() => initial);
+  // While the group holds a value the tab's own shadows it, so that leaving the group keeps what
   // was last shown. Set during render, which React runs again at once, before anything is drawn.
-  if (channel !== null && !Object.is(own, shared)) setOwn(() => shared);
+  if (shared && !Object.is(own, held)) setOwn(() => held as T);
 
-  const value = channel === null ? own : shared;
+  // A group nobody has given a value yet takes this tab's: making a group, or joining an empty
+  // one, moves nothing.
+  useEffect(() => {
+    if (channel !== null && linked.get(channel, key) === undefined) linked.set(channel, key, own);
+    // On joining a group, with the value held at that moment; later changes go through `set`.
+  }, [linked, channel, key]);
+
+  const value = shared ? (held as T) : own;
   const set = useCallback(
     (update: Update<T>) => {
       if (channel === null) {
@@ -154,10 +160,10 @@ export function useLinkedState<T>(key: string, initial: T): readonly [T, (value:
         return;
       }
       const current = linked.get(channel, key);
-      const previous = current === undefined ? start : (current as T);
+      const previous = current === undefined ? own : (current as T);
       linked.set(channel, key, typeof update === 'function' ? (update as (previous: T) => T)(previous) : update);
     },
-    [linked, channel, key, start],
+    [linked, channel, key, own],
   );
   return [value, set, channel !== null];
 }

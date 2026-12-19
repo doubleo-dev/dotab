@@ -208,7 +208,9 @@ function Viewer() {
   changes it and every other member follows. It is part of the session, so it survives a reload.
 - `useLinkedState(key, initial)` is `useState` shared by the members of the tab's group while the
   page lives: for what should follow at once and should *not* be stored (scroll, zoom). A tab in
-  no group holds its own value, and a tab that leaves a group keeps what it last showed.
+  no group holds its own value; the first tab of a group gives the group the value it holds, a
+  tab that joins later takes up the group's, and a tab that leaves keeps what it last showed.
+  Set it whether the tab is linked or not, as with `useState`.
 - `TabLinkGroupControl` is the control a surface puts in its toolbar: join a group, leave it,
   start a new one, rename it. A group may be scoped to one thing (`scope`); only groups over the
   same thing are offered.
