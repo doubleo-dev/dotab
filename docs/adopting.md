@@ -145,6 +145,11 @@ Each of these is deliberate.
   `celltrace.theme`.
 - **The session knows nothing of the assistant panel**: its state is a field of the application's
   own beside the session's (see above), and the rule that docks it with its tab is a `reconcile`.
+- **The frame's content carries the desk's inset** (10px above and below, 12px at the sides, and
+  the gap between what stands in it): `.dotab-frame__content` pads, where the application left
+  `.shell__content` bare and padded the page that held the desk (`.shell__content > .page`). What
+  is mounted in the frame's content therefore wants no padding of its own; with both, the desk
+  stands in twice as far.
 
 ### What stays the application's own
 
