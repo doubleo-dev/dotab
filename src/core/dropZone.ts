@@ -1,0 +1,56 @@
+/**
+ * Where a dragged tab lands on a window's body: the drag-a-tab-to-an-edge gesture that splits a
+ * window. Pure geometry with no dependency (no React, no DOM), tested directly under
+ * `node --test` like the rest of the core: the component measures its body and hands the numbers
+ * here; the desk maps the answer onto the session operations.
+ */
+
+import type { SplitDirection, SplitPlacement } from './windowTree.ts';
+
+export type DropZone = 'left' | 'right' | 'top' | 'bottom' | 'centre';
+
+/** The fraction of the body's width or height, from each edge, that reads as that edge. */
+export const DROP_EDGE_FRACTION = 0.25;
+
+/**
+ * The zone under a point `(x, y)` inside a `width` × `height` body: the nearest edge when the
+ * point lies within that edge's band, else the centre — a plain move into the window's strip.
+ * A degenerate (zero-sized) body is all centre.
+ */
+export function dropZoneAt(x: number, y: number, width: number, height: number): DropZone {
+  if (!(width > 0) || !(height > 0)) return 'centre';
+  const distances: readonly (readonly [DropZone, number])[] = [
+    ['left', x / width],
+    ['right', 1 - x / width],
+    ['top', y / height],
+    ['bottom', 1 - y / height],
+  ];
+  let nearest = distances[0]!;
+  for (const candidate of distances) if (candidate[1] < nearest[1]) nearest = candidate;
+  return nearest[1] <= DROP_EDGE_FRACTION ? nearest[0] : 'centre';
+}
+
+/**
+ * The zone a window's body offers under a point. The collapsed strip, which stands for every
+ * window at once and shows none of them, offers the centre everywhere: a tab dropped on its body
+ * goes to the strip, and no edge makes a window nobody would see until the viewport is widened.
+ */
+export function offeredDropZone(zone: DropZone, collapsed: boolean): DropZone {
+  return collapsed ? 'centre' : zone;
+}
+
+/** The split an edge zone asks for; `null` for the centre, which is a move, not a split. */
+export function splitForZone(zone: DropZone): { readonly direction: SplitDirection; readonly placement: SplitPlacement } | null {
+  switch (zone) {
+    case 'left':
+      return { direction: 'row', placement: 'before' };
+    case 'right':
+      return { direction: 'row', placement: 'after' };
+    case 'top':
+      return { direction: 'column', placement: 'before' };
+    case 'bottom':
+      return { direction: 'column', placement: 'after' };
+    case 'centre':
+      return null;
+  }
+}

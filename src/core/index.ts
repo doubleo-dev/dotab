@@ -1,0 +1,112 @@
+/**
+ * The model of a desk of windows and tabs, with no dependency: no React and no DOM. Everything
+ * here is plain data and pure functions, so a program can test its own desk logic under
+ * `node --test` and drive the model from any rendering layer.
+ */
+
+export {
+  addTabToWindow,
+  closeWindow as closeTreeWindow,
+  createInitialWindowTree,
+  findWindow,
+  layoutWindowTree,
+  listWindows,
+  mapWindows,
+  moveTabBetweenWindows,
+  removeTabFromWindow,
+  reorderTabInWindow,
+  resizeSplit,
+  retainLaidOutWindows,
+  setActiveTab,
+  siblingOf,
+  splitWindow as splitTreeWindow,
+  swapWindows as swapTreeWindows,
+  windowHoldingTab,
+} from './windowTree.ts';
+export type {
+  LayoutRect,
+  SplitDirection,
+  SplitPlacement,
+  SplitSlot,
+  WindowLayout,
+  WindowLeaf,
+  WindowNode,
+  WindowSlot,
+  WindowSplit,
+} from './windowTree.ts';
+
+export {
+  SESSION_VERSION,
+  closeTab,
+  closeWindow,
+  createDefaultSession,
+  findTab,
+  focusTab,
+  lookupTabTypes,
+  mapTabStates,
+  moveTab,
+  moveTabIntoSplit,
+  openTab,
+  renameTab,
+  repairDuplicateTabIds,
+  repairSession,
+  resizeWindow,
+  setTabState,
+  splitWindowEmpty,
+  splitWindowWithTab,
+  swapWindows,
+  updateTabState,
+} from './session.ts';
+export type {
+  LinkGroup,
+  MoveTabArgs,
+  MoveTabIntoSplitArgs,
+  OpenTabArgs,
+  Session,
+  SplitWindowWithTabArgs,
+  TabRecord,
+  TabTypeLookup,
+  TabTypeRule,
+} from './session.ts';
+
+export {
+  canJoinLinkGroup,
+  createLinkGroupWithTab,
+  driveLinkGroup,
+  linkGroupOf,
+  pruneEmptyLinkGroups,
+  renameLinkGroup,
+  rescopeLinkGroup,
+  setTabLinkGroup,
+  updateLinkGroup,
+} from './linkGroups.ts';
+export type { CreateLinkGroupArgs, RescopeLinkGroupArgs } from './linkGroups.ts';
+
+export { LINK_GROUP_PALETTE, allocatePaletteName } from './palette.ts';
+export type { PaletteName } from './palette.ts';
+
+export {
+  COLLAPSED_WINDOW_ID,
+  collapsedDropTarget,
+  collapsedHomeWindowId,
+  projectSession,
+  sessionWindowId,
+} from './collapse.ts';
+export type { RenderPlan } from './collapse.ts';
+
+export { DROP_EDGE_FRACTION, dropZoneAt, offeredDropZone, splitForZone } from './dropZone.ts';
+export type { DropZone } from './dropZone.ts';
+
+export { createLocalStorageStore, createMemoryStore, decodeSession, encodeSession } from './persistence.ts';
+export type { DecodeOptions, SessionStore, StorageLike } from './persistence.ts';
+
+export { resolveOpenIntent } from './openIntent.ts';
+export type { OpenIntent, OpenIntentOptions } from './openIntent.ts';
+
+export { createTopicBus } from './topics.ts';
+export type { TopicBus } from './topics.ts';
+
+export { tabTitle } from './tabTitle.ts';
+export type { TabTitle } from './tabTitle.ts';
+
+export { sameValue } from './equality.ts';
