@@ -193,8 +193,14 @@ function updateWindow(node: WindowNode, windowId: string, fn: (leaf: WindowLeaf)
   return { ...node, first, second };
 }
 
-/** Drag-resizes the divider owned by split `splitId`; `ratio` is clamped to [0.1, 0.9]. */
+/**
+ * Drag-resizes the divider owned by split `splitId`; `ratio` is clamped to [0.1, 0.9]. A ratio that
+ * is not a number (a divider dragged on a plane that has no size yet divides by zero) moves
+ * nothing: stored, it would lay every window of the split out nowhere, and would not survive
+ * being written as JSON.
+ */
 export function resizeSplit(root: WindowNode, splitId: string, ratio: number): WindowNode {
+  if (Number.isNaN(ratio)) return root;
   const clamped = Math.min(MAX_RATIO, Math.max(MIN_RATIO, ratio));
   if (root.type === 'leaf') return root;
   if (root.id === splitId) return { ...root, ratio: clamped };
