@@ -48,6 +48,10 @@ export default function ControlsTab() {
             </select>
           </label>
           <label className="dotab-field">
+            <span className="dotab-field__label">Code</span>
+            <input className="dotab-table__mono" defaultValue="AI-0004" />
+          </label>
+          <label className="dotab-field">
             <span className="dotab-field__label">Locked</span>
             <input defaultValue="cannot change" disabled />
           </label>

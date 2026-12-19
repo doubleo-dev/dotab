@@ -779,6 +779,32 @@ const suites = {
     await unknown.close();
   },
 
+  /* ── The controls: what a class on a control keeps ─────────────────────────────────────── */
+  async controls() {
+    const page = await open();
+    const [first] = await windows(page);
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(first.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('controls')`);
+    await page.frames();
+    const controlsId = (await windows(page))[0].active;
+    await page.waitFor('the form', `${inTab(controlsId, '.dotab-field input.dotab-table__mono')} !== null`);
+    // A field gives its control the page's face, size and colour at the weight of an element: a
+    // class on the control itself, here the one that makes a table's cell monospaced, outweighs it.
+    const faces = await page.evaluate(`(() => {
+      const body = dt.body(${JSON.stringify(controlsId)});
+      const style = (el) => { const s = getComputedStyle(el); return { face: s.fontFamily, size: s.fontSize, colour: s.color }; };
+      const plain = body.querySelector('.dotab-field input:not([class]):not(:disabled)');
+      return { plain: style(plain), field: style(plain.closest('.dotab-field')), select: style(body.querySelector('.dotab-field select')), mono: style(body.querySelector('.dotab-field input.dotab-table__mono')), cell: style(body.querySelector('td.dotab-table__mono')) };
+    })()`);
+    rec.check('controls.field-takes-page', "a field's input and select take the field's face, size and colour",
+      same(faces.plain, faces.field) && same(faces.select, faces.field), faces);
+    rec.check('controls.class-last', "a class on a field's control has the last word: a monospaced input keeps its face, and still takes the field's size and colour",
+      faces.mono.face === faces.cell.face && faces.mono.face !== faces.plain.face && faces.mono.size === faces.field.size && faces.mono.colour === faces.field.colour, faces);
+    quiet(page, 'controls');
+    await page.close();
+  },
+
   /* ── The same desk in a page with no React of its own ──────────────────────────────────── */
   async plain() {
     const page = await open('/vanilla.html');

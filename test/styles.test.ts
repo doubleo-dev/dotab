@@ -1,8 +1,9 @@
 /**
  * What the controls' sheet must not state. Its rules were taken from an application whose pages
  * write a title as a heading in one place and as a paragraph, a summary or a legend in another, and
- * whose fields hold text areas drawn by the page itself: a class that states more than the
- * application's rule did changes the look of every such element in a programme that adopts it.
+ * whose fields hold text areas drawn by the page itself, and inputs that a class of their own makes
+ * monospaced: a class that states more than the application's rule did, or states it with more
+ * weight, changes the look of every such element in a programme that adopts it.
  */
 
 import assert from 'node:assert/strict';
@@ -104,4 +105,30 @@ test('a field styles the inputs and the selects inside it', () => {
   const selectors = controls.flatMap((rule) => rule.selectors);
   assert.ok(selectors.includes('.dotab-field input'));
   assert.ok(selectors.includes('.dotab-field select'));
+});
+
+const OF_THE_PAGE = ['font-family', 'font-size', 'color'];
+const AT_AN_ELEMENTS_WEIGHT = [':where(.dotab-field) input', ':where(.dotab-field) select'];
+
+test('a field gives its control the face, size and colour of the page in one rule, at the weight of an element', () => {
+  const giving = controls.filter((rule) => rule.selectors.some((selector) => /(^|\s)(input|select)$/.test(selector))
+    && OF_THE_PAGE.some((name) => rule.declarations.has(name)));
+  assert.equal(giving.length, 1, 'one rule');
+  const [rule] = giving;
+  assert.ok(rule);
+  assert.deepEqual([...rule.selectors].sort(), AT_AN_ELEMENTS_WEIGHT);
+  assert.deepEqual([...rule.declarations.keys()].sort(), [...OF_THE_PAGE].sort(), 'and it states nothing else');
+  for (const name of OF_THE_PAGE) assert.equal(rule.declarations.get(name), 'inherit', name);
+});
+
+test('no rule that names the field by its class states a face, a size or a colour for the control: a class on the control has the last word', () => {
+  let seen = 0;
+  for (const rule of controls) {
+    for (const selector of rule.selectors) {
+      if (!selector.startsWith('.dotab-field') || !/\s(input|select)\b/.test(selector)) continue;
+      seen += 1;
+      for (const name of [...OF_THE_PAGE, 'font']) assert.equal(rule.declarations.get(name), undefined, `${selector} states ${name}`);
+    }
+  }
+  assert.ok(seen >= 2, 'the field\'s own rules for its controls are found');
 });
