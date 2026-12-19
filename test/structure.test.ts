@@ -1,16 +1,27 @@
 /**
- * The shape of the core as its sources say it: every module under `src/core/` stands alone (it
+ * The shape of the package as its sources say it: every module under `src/core/` stands alone (it
  * imports only its siblings, by their `.ts` names, and touches no browser global outside the one
- * store that is made for the browser), and `src/core/index.ts` exports everything the modules
- * export but the helpers that reset the id counters for tests. The names are read from the files
- * themselves, so a module that gains an export the index forgets fails here.
+ * store that is made for the browser); `src/core/index.ts` exports everything the modules export
+ * but the helpers that reset the id counters for tests; and React is imported only where the
+ * components and hooks live. The names are read from the files themselves, so a module that gains
+ * an export the index forgets fails here.
  */
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+
+/** Every module this process resolves, recorded before any source is loaded. */
+const resolved: string[] = [];
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    resolved.push(specifier);
+    return nextResolve(specifier, context);
+  },
+});
 
 const coreDir = fileURLToPath(new URL('../src/core/', import.meta.url));
 
@@ -293,5 +304,105 @@ describe('src/core/index.ts exports the whole core', () => {
       }
     }
     assert.deepEqual(Object.keys(index).sort(), [...given].sort());
+  });
+});
+
+const srcDir = fileURLToPath(new URL('../src/', import.meta.url));
+
+/** Every script under `src/`, by its path relative to that directory. */
+const srcFiles = readdirSync(srcDir, { recursive: true, encoding: 'utf8' })
+  .filter((file) => /\.(?:[cm]?[jt]s|[jt]sx)$/.test(file) && statSync(path.join(srcDir, file)).isFile())
+  .map((file) => file.split(path.sep).join('/'))
+  .sort();
+
+const REACT = /^react(?:-dom)?(?:\/.*)?$/;
+
+/**
+ * The plain modules of the React layer: no JSX and no React at run time, so a program (and these
+ * tests) can import them under Node as they are.
+ */
+const PLAIN_REACT_MODULES = new Set(['react/types.ts', 'react/linkedStore.ts']);
+
+/** Whether a file may load React at run time: the components and hooks, and nothing else. */
+function mayLoadReact(file: string): boolean {
+  return (file.startsWith('react/') && !PLAIN_REACT_MODULES.has(file)) || file.startsWith('vanilla/');
+}
+
+interface ReactImport {
+  readonly line: number;
+  readonly specifier: string;
+  readonly typeOnly: boolean;
+}
+
+/**
+ * Every place a file names React or React DOM as a module. Only `import type` and `export type`
+ * are type-only: an `import { type X } from 'react'` still loads the module once the types are
+ * stripped, and so does a bare `import 'react'`, a dynamic `import('react')` or a `require`.
+ */
+function reactImportsOf(source: string): ReactImport[] {
+  const code = codeOf(source, true);
+  const found: ReactImport[] = [];
+  for (const match of code.matchAll(/\bfrom\s*(['"])([^'"\n]+)\1/g)) {
+    if (!REACT.test(match[2]!)) continue;
+    const before = code.slice(0, match.index);
+    const keyword = [...before.matchAll(/\b(?:import|export)\b/g)].at(-1);
+    assert.ok(keyword, `a from clause at line ${lineOf(source, match.index)} with no import or export before it`);
+    const typeOnly = /^(?:import|export)\s+type\b(?!\s*,)(?!\s+from\b)/.test(code.slice(keyword.index));
+    found.push({ line: lineOf(source, match.index), specifier: match[2]!, typeOnly });
+  }
+  for (const match of code.matchAll(/\b(?:import|require)\s*\(?\s*(['"])([^'"\n]+)\1/g)) {
+    if (REACT.test(match[2]!)) found.push({ line: lineOf(source, match.index), specifier: match[2]!, typeOnly: false });
+  }
+  return found;
+}
+
+describe('React stays with the components and hooks', () => {
+  test('every .tsx file is under src/react/ or src/vanilla/', () => {
+    const tsx = srcFiles.filter((file) => file.endsWith('.tsx'));
+    assert.ok(tsx.length > 0, 'the scan finds the components');
+    assert.deepEqual(tsx.filter((file) => !file.startsWith('react/') && !file.startsWith('vanilla/')), []);
+  });
+
+  test('the scan tells a value import from a type-only one', () => {
+    assert.deepEqual(reactImportsOf("import type { ComponentType } from 'react';"), [{ line: 1, specifier: 'react', typeOnly: true }]);
+    assert.deepEqual(reactImportsOf("export type { ReactNode } from 'react';"), [{ line: 1, specifier: 'react', typeOnly: true }]);
+    for (const statement of [
+      "import { useState } from 'react';",
+      "import { type ReactNode } from 'react';",
+      "import React from 'react';",
+      "import * as ReactDom from 'react-dom/client';",
+      "import 'react';",
+      "const lazy = import('react-dom');",
+      "export { useState } from 'react';",
+      "import {\n  useEffect,\n  type ReactNode,\n} from 'react';",
+    ]) {
+      assert.deepEqual(reactImportsOf(statement).map((found) => found.typeOnly), [false], statement);
+    }
+    assert.deepEqual(reactImportsOf("import { sameValue } from './equality.ts'; // from 'react'"), []);
+    const desk = srcFiles.find((file) => file === 'react/Desk.tsx');
+    assert.ok(desk, 'the desk component is there to scan');
+    assert.ok(reactImportsOf(readFileSync(path.join(srcDir, desk), 'utf8')).some((found) => !found.typeOnly), 'the desk loads React');
+  });
+
+  test('no file but the components and hooks loads React or React DOM; a type-only import is fine', () => {
+    const offenders: string[] = [];
+    let typeOnly = 0;
+    for (const file of srcFiles) {
+      for (const found of reactImportsOf(readFileSync(path.join(srcDir, file), 'utf8'))) {
+        if (found.typeOnly) typeOnly += 1;
+        else if (!mayLoadReact(file)) offenders.push(`src/${file}:${found.line} imports a value from ${found.specifier}`);
+      }
+    }
+    assert.deepEqual(offenders, []);
+    assert.ok(typeOnly > 0, 'the scan sees the type-only imports, react/types.ts among them');
+    for (const file of PLAIN_REACT_MODULES) assert.ok(srcFiles.includes(file), `${file} is there to be held to the rule`);
+  });
+
+  test('loaded, the core, the locales and the plain React modules resolve neither React nor React DOM', async () => {
+    for (const module of ['core/index.ts', 'locales/index.ts', ...PLAIN_REACT_MODULES]) {
+      await import(pathToFileURL(path.join(srcDir, module)).href);
+    }
+    assert.ok(resolved.some((specifier) => specifier.endsWith('/react/types.ts')), 'the hook saw the modules load');
+    assert.deepEqual(resolved.filter((specifier) => REACT.test(specifier)), []);
   });
 });

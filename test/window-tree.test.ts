@@ -204,6 +204,14 @@ describe('resizeSplit', () => {
     assert.doesNotMatch(JSON.stringify(resizeSplit(resized, splitId, Number.NaN)), /null/, 'what is stored survives JSON');
   });
 
+  test('an infinite ratio is a number: plus Infinity is clamped to 0.9 and minus Infinity to 0.1', () => {
+    const { root } = twoWindowTree();
+    const splitId = splitOf(root).id;
+    assert.equal(splitOf(resizeSplit(root, splitId, Number.POSITIVE_INFINITY)).ratio, 0.9);
+    assert.equal(splitOf(resizeSplit(root, splitId, Number.NEGATIVE_INFINITY)).ratio, 0.1);
+    assert.equal(splitOf(resizeSplit(root, splitId, 1 / 0)).ratio, 0.9);
+  });
+
   test('resizing a split to the ratio it already has, or to one that clamps to it, changes nothing: the same reference', () => {
     const { root } = twoWindowTree();
     const splitId = splitOf(root).id;

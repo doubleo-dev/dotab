@@ -1,0 +1,198 @@
+/**
+ * The plain helpers of the React layer (`src/react/types.ts`): a type's glyph, a link group's
+ * palette slot, the launcher's groups and the name a tab shows. No JSX and no React at run time,
+ * so they are exercised directly.
+ */
+
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  defineTabType,
+  launcherGroups,
+  paletteSlot,
+  tabGlyph,
+  tabNameOf,
+  type LauncherGroup,
+  type TabTypeDefinition,
+} from '../src/react/types.ts';
+import type { TabRecord } from '../src/core/session.ts';
+
+const record = (state: unknown = null): TabRecord => ({ id: 'tab-1', typeId: 'viewer', title: null, state });
+
+describe('tabGlyph', () => {
+  test('a type with an icon of its own shows that icon, as given', () => {
+    assert.equal(tabGlyph({ icon: 'Nt', title: 'Notes' }), 'Nt');
+    assert.equal(tabGlyph({ icon: '✉', title: 'Mail' }), '✉');
+  });
+
+  test('an empty icon counts as none: the glyph is made from the title', () => {
+    assert.equal(tabGlyph({ icon: '', title: 'Link groups' }), 'LG');
+  });
+
+  test('a title of two words or more gives the initials of its first two, in capitals', () => {
+    assert.equal(tabGlyph({ title: 'Link groups' }), 'LG');
+    assert.equal(tabGlyph({ title: 'event monitor log' }), 'EM');
+    assert.equal(tabGlyph({ title: '  Link \t  groups  ' }), 'LG', 'whatever the spaces between and around');
+  });
+
+  test('a one-word title gives its first two letters, in capitals', () => {
+    assert.equal(tabGlyph({ title: 'Reports' }), 'RE');
+    assert.equal(tabGlyph({ title: 'X' }), 'X');
+    assert.equal(tabGlyph({ title: 'ärger' }), 'ÄR');
+    assert.equal(tabGlyph({ title: '보고서' }), '보고');
+  });
+
+  test('an initial is a whole character, never half of one', () => {
+    assert.equal(tabGlyph({ title: '📁 files' }), '📁F');
+    assert.equal(tabGlyph({ title: '𝒜𝒷𝒸' }), '𝒜𝒷');
+  });
+
+  test('an empty or blank title, or no type at all, shows two question marks', () => {
+    assert.equal(tabGlyph({ title: '' }), '??');
+    assert.equal(tabGlyph({ title: '   ' }), '??');
+    assert.equal(tabGlyph(null), '??');
+    assert.equal(tabGlyph(undefined), '??');
+  });
+});
+
+describe('paletteSlot', () => {
+  test('an index within the eight tints is its own slot', () => {
+    for (let index = 0; index < 8; index += 1) assert.equal(paletteSlot(index), index);
+  });
+
+  test('past the eighth, the tints come round again', () => {
+    assert.equal(paletteSlot(8), 0);
+    assert.equal(paletteSlot(9), 1);
+    assert.equal(paletteSlot(23), 7);
+  });
+
+  test('a negative index comes round from the end', () => {
+    assert.equal(paletteSlot(-1), 7);
+    assert.equal(paletteSlot(-8), 0);
+    assert.equal(paletteSlot(-9), 7);
+  });
+
+  test('a fraction holds the integer it carries', () => {
+    assert.equal(paletteSlot(2.7), 2);
+    assert.equal(paletteSlot(9.99), 1);
+    assert.equal(paletteSlot(-1.5), 7);
+  });
+
+  test('a value that is no finite number is the first tint', () => {
+    assert.equal(paletteSlot(Number.NaN), 0);
+    assert.equal(paletteSlot(Number.POSITIVE_INFINITY), 0);
+    assert.equal(paletteSlot(Number.NEGATIVE_INFINITY), 0);
+  });
+
+  test('whatever it is handed, the slot is one of the eight', () => {
+    for (const value of [0, -0, 7, 8, -3, 1e9 + 0.5, -1e9, Number.NaN, 0.1]) {
+      const slot = paletteSlot(value);
+      assert.ok(Number.isInteger(slot) && slot >= 0 && slot <= 7, `${value} gave ${slot}`);
+    }
+  });
+});
+
+describe('launcherGroups', () => {
+  const type = (id: string, category?: string): TabTypeDefinition => (category === undefined ? { id, title: id } : { id, title: id, category });
+  const shape = (groups: readonly LauncherGroup[]) => groups.map((group) => [group.id, group.title, group.entries.map((entry) => entry.id)]);
+
+  test('the uncategorised come first, then the given categories in their order, each with its types in theirs', () => {
+    const types = [type('reports', 'work'), type('notes'), type('mail', 'people'), type('tasks', 'work'), type('calendar')];
+    const groups = launcherGroups(types, [{ id: 'people', title: 'People' }, { id: 'work', title: 'Work' }]);
+    assert.deepEqual(shape(groups), [
+      [null, null, ['notes', 'calendar']],
+      ['people', 'People', ['mail']],
+      ['work', 'Work', ['reports', 'tasks']],
+    ]);
+  });
+
+  test('a given category no type names is left out, and so is an empty uncategorised group', () => {
+    const types = [type('reports', 'work')];
+    assert.deepEqual(shape(launcherGroups(types, [{ id: 'people', title: 'People' }, { id: 'work', title: 'Work' }])), [
+      ['work', 'Work', ['reports']],
+    ]);
+  });
+
+  test('a category given twice is listed once, under its first title', () => {
+    const types = [type('reports', 'work'), type('tasks', 'work')];
+    const groups = launcherGroups(types, [{ id: 'work', title: 'Work' }, { id: 'work', title: 'Work again' }]);
+    assert.deepEqual(shape(groups), [['work', 'Work', ['reports', 'tasks']]]);
+  });
+
+  test('a category nobody gave follows the given ones, in order of first appearance, under its own id', () => {
+    const types = [type('a', 'zeta'), type('b', 'work'), type('c', 'alpha'), type('d', 'zeta'), type('e')];
+    const groups = launcherGroups(types, [{ id: 'work', title: 'Work' }]);
+    assert.deepEqual(shape(groups), [
+      [null, null, ['e']],
+      ['work', 'Work', ['b']],
+      ['zeta', 'zeta', ['a', 'd']],
+      ['alpha', 'alpha', ['c']],
+    ]);
+  });
+
+  test('with no categories given, every category is listed under its own id', () => {
+    const groups = launcherGroups([type('a', 'one'), type('b'), type('c', 'one')]);
+    assert.deepEqual(shape(groups), [[null, null, ['b']], ['one', 'one', ['a', 'c']]]);
+  });
+
+  test('every type is listed exactly once, and no types make no groups', () => {
+    const types = [type('a', 'x'), type('b'), type('c', 'y'), type('d', 'x')];
+    const listed = launcherGroups(types, [{ id: 'y', title: 'Y' }, { id: 'y', title: 'Y' }]).flatMap((group) => group.entries);
+    assert.deepEqual([...listed].sort((left, right) => left.id.localeCompare(right.id)), types);
+    assert.deepEqual(launcherGroups([], [{ id: 'work', title: 'Work' }]), []);
+  });
+});
+
+describe('tabNameOf', () => {
+  test('a type without nameOf, or no type at all, names nothing', () => {
+    assert.equal(tabNameOf({ id: 'viewer', title: 'Viewer' }, record()), null);
+    assert.equal(tabNameOf(null, record()), null);
+    assert.equal(tabNameOf(undefined, record()), null);
+  });
+
+  test('the name the type gives is the name, read from the tab handed to it', () => {
+    const seen: TabRecord[] = [];
+    const type: TabTypeDefinition = {
+      id: 'viewer',
+      title: 'Viewer',
+      nameOf: (tab) => {
+        seen.push(tab);
+        return (tab.state as { name: string }).name;
+      },
+    };
+    const tab = record({ name: 'IMG_0042.JPG' });
+    assert.equal(tabNameOf(type, tab), 'IMG_0042.JPG');
+    assert.deepEqual(seen, [tab]);
+    assert.equal(seen[0], tab);
+  });
+
+  test('a nameOf that answers null names nothing', () => {
+    assert.equal(tabNameOf({ id: 'viewer', title: 'Viewer', nameOf: () => null }, record()), null);
+  });
+
+  test('a nameOf that answers something that is no string names nothing', () => {
+    for (const answer of [42, undefined, { name: 'x' }, ['x'], true]) {
+      const type = { id: 'viewer', title: 'Viewer', nameOf: () => answer } as unknown as TabTypeDefinition;
+      assert.equal(tabNameOf(type, record()), null, JSON.stringify(answer) ?? 'undefined');
+    }
+  });
+
+  test('a nameOf that throws costs the tab its name, and nothing else: no throw reaches the caller', () => {
+    const type: TabTypeDefinition = {
+      id: 'viewer',
+      title: 'Viewer',
+      nameOf: (tab) => (tab.state as { file: { name: string } }).file.name,
+    };
+    assert.doesNotThrow(() => tabNameOf(type, record(null)));
+    assert.equal(tabNameOf(type, record(null)), null);
+    assert.equal(tabNameOf(type, record({ file: { name: 'a.bin' } })), 'a.bin');
+  });
+});
+
+describe('defineTabType', () => {
+  test('a definition comes back as it was handed in', () => {
+    const definition = { id: 'notes', title: 'Notes', initialState: () => ({ folder: 'inbox' }) };
+    assert.equal(defineTabType<{ folder: string }>(definition), definition);
+  });
+});
