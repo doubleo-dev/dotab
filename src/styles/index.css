@@ -1,0 +1,8 @@
+/*
+ * dotab: everything but the page rules. The tokens, the desk with its chrome, and the controls.
+ * `base.css` is left out on purpose: it styles elements (body, headings, links), which only a
+ * page that is wholly the program's own should take.
+ */
+@import './tokens.css';
+@import './shell.css';
+@import './controls.css';

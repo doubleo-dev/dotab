@@ -1,0 +1,421 @@
+/*
+ * dotab: the controls. What the surface inside a tab is built from, so that a program's own
+ * pages look like the desk they sit in: pages and panels, forms and buttons, tables, badges,
+ * banners, a progress bar, a dialog. Every class is under `dotab-` and every value a token.
+ */
+
+/* ── Pages and panels ─────────────────────────────────────────────────────────────────────── */
+
+/* A surface of prose and forms: a column no wider than is comfortable to read. Inside a tab the
+   body supplies the padding. */
+.dotab-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1100px;
+}
+.dotab-tab-body .dotab-page {
+  padding: 12px 16px;
+}
+/* A surface that wants the whole width of its window: a grid, a canvas, a wide table. */
+.dotab-page--full-width {
+  max-width: none;
+}
+
+.dotab-page-header__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.dotab-page-header__subtitle {
+  margin: 6px 0 0;
+  color: var(--dotab-text-muted);
+  font-size: 13px;
+}
+/* Inside a tab the header is a strapline: the tab strip already names the surface. */
+.dotab-page-header--tab .dotab-page-header__title {
+  font-size: 14px;
+  color: var(--dotab-text-muted);
+}
+.dotab-page-header--tab .dotab-page-header__subtitle {
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.dotab-panel {
+  background: var(--dotab-bg-panel);
+  border: 1px solid var(--dotab-border);
+  border-radius: var(--dotab-radius);
+  padding: 16px;
+  /* Wide content (data tables especially) scrolls within the panel in a narrow window rather
+     than forcing the whole surface to scroll sideways. */
+  max-width: 100%;
+  overflow-x: auto;
+}
+.dotab-panel--muted {
+  background: var(--dotab-bg-panel-muted);
+  border-style: dashed;
+}
+.dotab-panel__title {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dotab-panel__subtitle {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 14px 0 8px;
+  color: var(--dotab-text-muted);
+}
+.dotab-panel__hint {
+  color: var(--dotab-text-muted);
+  font-size: 12.5px;
+  margin: 6px 0 10px;
+}
+.dotab-panel__header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.dotab-panel__header-row .dotab-panel__title {
+  margin-bottom: 0;
+}
+
+/* ── Forms ────────────────────────────────────────────────────────────────────────────────── */
+
+.dotab-form-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+.dotab-form-grid--compact .dotab-field {
+  min-width: 140px;
+}
+.dotab-form-grid--tight {
+  gap: 6px;
+}
+.dotab-form-grid--panel-inset {
+  border: 1px solid var(--dotab-border);
+  border-radius: var(--dotab-radius);
+  background: var(--dotab-bg-panel-muted);
+  padding: 12px;
+  margin-bottom: 4px;
+}
+
+.dotab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 200px;
+}
+.dotab-field__label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--dotab-text-faint);
+}
+.dotab-field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dotab-field--inline .dotab-field__label {
+  white-space: nowrap;
+}
+.dotab-field--checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dotab-field input,
+.dotab-field select,
+.dotab-field textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border-strong);
+  border-radius: var(--dotab-radius);
+  padding: 7px 9px;
+}
+.dotab-field input:disabled,
+.dotab-field select:disabled,
+.dotab-field textarea:disabled {
+  opacity: 0.55;
+}
+
+.dotab-radio-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 3px 0;
+}
+
+.dotab-button {
+  font-family: inherit;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border-strong);
+  color: var(--dotab-text);
+  border-radius: var(--dotab-radius);
+  padding: 7px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.dotab-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.dotab-button--primary {
+  background: var(--dotab-accent);
+  border-color: var(--dotab-accent);
+  color: var(--dotab-on-accent);
+  font-weight: 600;
+}
+.dotab-button--danger {
+  background: transparent;
+  border-color: var(--dotab-danger);
+  color: var(--dotab-danger);
+}
+.dotab-button--small {
+  padding: 0.1rem 0.45rem;
+  font-size: 0.78rem;
+}
+/* A toggle that is on. */
+.dotab-button--active {
+  border-color: var(--dotab-accent);
+  color: var(--dotab-accent);
+}
+
+/* ── Tables ───────────────────────────────────────────────────────────────────────────────── */
+
+.dotab-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.dotab-table th {
+  text-align: left;
+  color: var(--dotab-text-faint);
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--dotab-border-strong);
+}
+.dotab-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--dotab-border);
+  vertical-align: top;
+  /* A long unbroken value (a name, a serial, a commit) wraps inside its cell instead of widening
+     the table past its panel in a split window. */
+  overflow-wrap: anywhere;
+}
+.dotab-table__mono {
+  font-family: var(--dotab-font-mono);
+}
+.dotab-table__empty {
+  color: var(--dotab-text-faint);
+  text-align: center;
+  padding: 18px 8px;
+}
+/* A column of row actions: exactly as wide as its widest button, so the other columns keep the
+   room, and the buttons whole, one under another, so a label never wraps letter by letter when
+   the window is narrow. */
+.dotab-table__actions {
+  width: 1%;
+}
+.dotab-table__action-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.dotab-table__action-stack .dotab-button {
+  white-space: nowrap;
+}
+/* A short fixed-form value (a date, a path, a version): kept on one line and given no more width
+   than it needs, so the squeeze of a narrow window lands on the columns that can wrap. */
+.dotab-table__fit {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* ── Badges ───────────────────────────────────────────────────────────────────────────────── */
+
+.dotab-badge {
+  display: inline-block;
+  font-family: var(--dotab-font-mono);
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border-strong);
+  color: var(--dotab-text-muted);
+  white-space: nowrap;
+}
+.dotab-badge--ok {
+  border-color: var(--dotab-ok);
+  color: var(--dotab-ok);
+}
+.dotab-badge--info {
+  border-color: var(--dotab-info);
+  color: var(--dotab-info);
+}
+.dotab-badge--warn {
+  border-color: var(--dotab-warn);
+  color: var(--dotab-warn);
+}
+.dotab-badge--danger {
+  border-color: var(--dotab-danger);
+  color: var(--dotab-danger);
+}
+.dotab-badge--muted {
+  color: var(--dotab-text-faint);
+}
+
+/* ── Progress ─────────────────────────────────────────────────────────────────────────────── */
+
+.dotab-progress {
+  height: 8px;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.dotab-progress__fill {
+  height: 100%;
+  background: var(--dotab-accent);
+  transition: width 0.2s ease;
+}
+.dotab-progress__fill--failed {
+  background: var(--dotab-danger);
+}
+.dotab-progress__fill--paused {
+  background: var(--dotab-text-faint);
+}
+
+/* ── Banners and notices ──────────────────────────────────────────────────────────────────── */
+
+.dotab-banner {
+  border-radius: var(--dotab-radius);
+  padding: 10px 14px;
+  font-size: 13px;
+  border: 1px solid var(--dotab-border-strong);
+}
+.dotab-banner--warn {
+  background: var(--dotab-warn-soft);
+  border-color: var(--dotab-warn);
+  color: var(--dotab-warn);
+}
+.dotab-banner--danger {
+  background: var(--dotab-danger-soft);
+  border-color: var(--dotab-danger);
+  color: var(--dotab-danger);
+}
+.dotab-banner--ok {
+  background: var(--dotab-ok-soft);
+  border-color: var(--dotab-ok);
+  color: var(--dotab-ok);
+}
+.dotab-banner--info {
+  background: var(--dotab-info-soft);
+  border-color: var(--dotab-info);
+  color: var(--dotab-info);
+}
+
+/* A notice above the desk that a person dismisses: what could not be restored, what changed. */
+.dotab-notice {
+  border: 1px solid var(--dotab-warn);
+  background: var(--dotab-bg-raised);
+  border-radius: var(--dotab-radius);
+  padding: 10px 12px;
+}
+.dotab-notice__title {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.dotab-notice__list {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  color: var(--dotab-text-muted);
+}
+.dotab-notice__dismiss {
+  background: var(--dotab-bg-panel);
+  border: 1px solid var(--dotab-border);
+  color: var(--dotab-text);
+  border-radius: var(--dotab-radius);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+/* ── A dialog ─────────────────────────────────────────────────────────────────────────────── */
+
+.dotab-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--dotab-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+.dotab-dialog {
+  background: var(--dotab-bg-panel);
+  color: inherit;
+  border: 1px solid var(--dotab-border);
+  border-radius: 10px;
+  padding: 1.75rem 2rem;
+  max-width: 30rem;
+  box-shadow: var(--dotab-shadow-dialog);
+}
+.dotab-dialog__title {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.dotab-dialog__body {
+  margin: 0 0 1.25rem;
+  opacity: 0.85;
+  line-height: 1.5;
+}
+.dotab-dialog__actions {
+  display: flex;
+  gap: 0.75rem;
+}
+.dotab-dialog__hint {
+  margin: 0.9rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
+
+/* ── A surface's own drag bar ─────────────────────────────────────────────────────────────── */
+
+/* The bar between a surface's side column and its main area: a 6px grid column of its own, drawn
+   as the desk's divider is. The surface sets the dragged width as a custom property on its grid
+   root. */
+.dotab-pane-resizer {
+  cursor: col-resize;
+  background: var(--dotab-border);
+  align-self: stretch;
+  min-height: 0;
+  touch-action: none;
+}
+.dotab-pane-resizer:hover,
+.dotab-pane-resizer:active {
+  background: var(--dotab-accent);
+}
+/* The bar between stacked rows (a top bar, a footer bar) resizes a height, not a width. */
+.dotab-pane-resizer--horizontal {
+  cursor: row-resize;
+  width: 100%;
+  height: 6px;
+  flex: 0 0 6px;
+  min-height: 6px;
+}

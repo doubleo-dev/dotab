@@ -1,0 +1,95 @@
+/*
+ * dotab: the tokens. Every colour, font, radius and measure the desk, the top bar and the
+ * controls are drawn with, so that a program takes the whole look by using these and nothing of
+ * its own, or changes it in one place by setting them again.
+ *
+ * Dark is the default theme and matches bare `:root`; the light values live in the
+ * `[data-theme="light"]` block. The attribute alone decides (`useTheme` sets it): no token
+ * follows the system's `prefers-color-scheme`, which would draw half of one theme under the
+ * other's name. `color-scheme` makes native controls (scrollbars, date pickers, form widgets)
+ * match.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, from the page behind everything to a panel on it. */
+  --dotab-bg: #0a0d11;
+  --dotab-bg-raised: #10141a;
+  --dotab-bg-panel: #141920;
+  --dotab-bg-panel-muted: #10141a;
+  --dotab-border: #232a33;
+  --dotab-border-strong: #2f3947;
+
+  /* Text, from what is read to what merely labels. */
+  --dotab-text: #e6eaf0;
+  --dotab-text-muted: #93a0b0;
+  --dotab-text-faint: #5c6773;
+
+  /* The one accent: focus, selection, the active tab, a primary button. */
+  --dotab-accent: #4fd1c5;
+  --dotab-accent-strong: #6ee7db;
+  --dotab-accent-soft: rgba(79, 209, 197, 0.18);
+  /* Text set on the accent itself. */
+  --dotab-on-accent: #04231f;
+  --dotab-overlay: rgba(0, 0, 0, 0.55);
+
+  /* States. Never the only sign of one: a word or a shape says it too. */
+  --dotab-ok: #3ecf8e;
+  --dotab-warn: #e8b93f;
+  --dotab-danger: #e85f5f;
+  --dotab-info: #5b9cf6;
+  --dotab-ok-soft: rgba(62, 207, 142, 0.1);
+  --dotab-warn-soft: rgba(232, 185, 63, 0.1);
+  --dotab-danger-soft: rgba(232, 95, 95, 0.1);
+  --dotab-info-soft: rgba(91, 156, 246, 0.1);
+
+  --dotab-font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  --dotab-font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --dotab-font-size: 14px;
+  --dotab-line-height: 1.5;
+  --dotab-radius: 4px;
+
+  --dotab-shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --dotab-shadow-dialog: 0 12px 48px rgba(0, 0, 0, 0.4);
+
+  --dotab-topbar-height: 48px;
+  /* The desk's plane geometry: the divider (and so the gap) between two windows, and a window
+     header's height. The tab-body layer starts this far below a window's top until the window
+     reports its rendered header. */
+  --dotab-divider-thickness: 6px;
+  --dotab-window-header-height: 29px;
+
+  /* The link-group tints a person reads without reading: eight, in the order of the palette's
+     names (Amber, Cyan, Violet, Lime, Rose, Slate, Teal, Coral). The same in both themes. */
+  --dotab-link-0: #d97706;
+  --dotab-link-1: #0891b2;
+  --dotab-link-2: #7c3aed;
+  --dotab-link-3: #65a30d;
+  --dotab-link-4: #e11d48;
+  --dotab-link-5: #64748b;
+  --dotab-link-6: #0d9488;
+  --dotab-link-7: #f97316;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --dotab-bg: #f5f7f9;
+  --dotab-bg-raised: #ffffff;
+  --dotab-bg-panel: #ffffff;
+  --dotab-bg-panel-muted: #eef1f4;
+  --dotab-border: #dce1e7;
+  --dotab-border-strong: #c3ccd6;
+  --dotab-text: #16202b;
+  --dotab-text-muted: #55636f;
+  --dotab-text-faint: #8994a1;
+  --dotab-accent: #0d9488;
+  --dotab-accent-strong: #0f766e;
+  --dotab-accent-soft: rgba(13, 148, 136, 0.14);
+  --dotab-overlay: rgba(15, 23, 32, 0.35);
+  --dotab-ok: #1a9d63;
+  --dotab-warn: #b07d0a;
+  --dotab-danger: #cf3d3d;
+  --dotab-info: #2f6fd6;
+}

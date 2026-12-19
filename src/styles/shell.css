@@ -1,0 +1,644 @@
+/*
+ * dotab: the desk and its chrome. A dense working instrument, dark first: one top bar above a
+ * desk of tiled windows, each with a tab strip. Plain CSS, no framework, every value a token
+ * (`tokens.css`).
+ *
+ * Everything here is under a `dotab-` class, so the sheet changes nothing of a page that merely
+ * loads it. The roots set the font and the text colour, which the content of a tab inherits; a
+ * program that wants the same look for its own pages takes `controls.css` and `base.css` too.
+ */
+
+/* ── What every part of the chrome shares ─────────────────────────────────────────────────── */
+
+[class^='dotab-'],
+[class*=' dotab-'] {
+  box-sizing: border-box;
+}
+
+.dotab-frame,
+.dotab-topbar,
+.dotab-desk,
+.dotab-launcher__menu {
+  font-family: var(--dotab-font-sans);
+  font-size: var(--dotab-font-size);
+  line-height: var(--dotab-line-height);
+  color: var(--dotab-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Native controls take the font and the colour of the chrome they sit in, never the browser's. */
+:where(button, input, select)[class^='dotab-'],
+:where(button, input, select)[class*=' dotab-'],
+.dotab-topbar :where(button, input, select),
+.dotab-link-control :where(input, select) {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* ── The frame ────────────────────────────────────────────────────────────────────────────── */
+
+/* One column: a fixed top bar above the content. There is no sidebar and no bottom navigation:
+   surfaces are tabs and the launcher is the navigation. The column is a definite 100vh so the
+   window panes below inherit a real height. */
+.dotab-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--dotab-bg);
+}
+
+.dotab-frame__skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  background: var(--dotab-accent);
+  color: var(--dotab-on-accent);
+  padding: 8px 12px;
+  z-index: 100;
+}
+.dotab-frame__skip-link:focus {
+  left: 8px;
+  top: 8px;
+}
+
+/* The content fills the column outright; the desk then flex-fills the content, under whatever
+   notice the program puts above it. */
+.dotab-frame__content {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── The top bar ──────────────────────────────────────────────────────────────────────────── */
+
+.dotab-topbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  height: var(--dotab-topbar-height);
+  padding: 0 12px;
+  background: var(--dotab-bg-raised);
+  border-bottom: 1px solid var(--dotab-border);
+}
+
+.dotab-topbar__spacer {
+  flex: 1;
+}
+
+.dotab-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dotab-brand__mark {
+  font-family: var(--dotab-font-mono);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--dotab-on-accent);
+  background: var(--dotab-accent);
+  border-radius: var(--dotab-radius);
+  padding: 4px 6px;
+}
+.dotab-brand__name {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-size: 15px;
+}
+.dotab-brand__logo {
+  height: 22px;
+  width: auto;
+  display: block;
+}
+
+.dotab-topbar__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--dotab-text-muted);
+}
+.dotab-topbar__item--none {
+  color: var(--dotab-text-faint);
+}
+.dotab-topbar__item select {
+  background: var(--dotab-bg-panel);
+  border: 1px solid var(--dotab-border);
+  color: var(--dotab-text);
+  border-radius: var(--dotab-radius);
+  padding: 4px 6px;
+}
+.dotab-topbar__label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dotab-text-faint);
+}
+.dotab-topbar__identity {
+  font-size: 13px;
+  color: var(--dotab-text-muted);
+  border-left: 1px solid var(--dotab-border);
+  padding-left: 10px;
+}
+
+/* The square buttons of the bar's right end: the theme toggle, the refresh. */
+.dotab-topbar__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--dotab-border);
+  border-radius: var(--dotab-radius);
+  background: var(--dotab-bg-panel);
+  color: var(--dotab-text-muted);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+.dotab-topbar__button:hover {
+  color: var(--dotab-text);
+  border-color: var(--dotab-border-strong);
+}
+
+.dotab-locale-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 8px;
+}
+.dotab-locale-switch__label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dotab-text-faint);
+}
+.dotab-locale-switch select {
+  background: var(--dotab-bg-panel);
+  border: 1px solid var(--dotab-border);
+  color: var(--dotab-text);
+  border-radius: var(--dotab-radius);
+  padding: 4px 6px;
+}
+.dotab-locale-switch--compact {
+  flex-direction: row;
+  align-items: center;
+  padding: 0;
+}
+.dotab-locale-switch--compact .dotab-locale-switch__label {
+  display: none;
+}
+
+/* ── The desk ─────────────────────────────────────────────────────────────────────────────── */
+
+/* The window panes need a DEFINITE height: flex panes inside an auto-height container collapse
+   to nothing. In an `AppFrame` the 100vh column hands the content a definite height and the desk
+   flex-fills it; anywhere else, give the desk's parent a height. */
+.dotab-desk {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--dotab-border);
+  border-radius: var(--dotab-radius);
+  background: var(--dotab-bg-panel-muted);
+  overflow: hidden;
+  display: flex;
+}
+.dotab-desk > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The plane every window, divider and tab body is placed on, by percentages of its own box.
+   Flat on purpose: one keyed element per window and per tab, however the split tree nests, so
+   restructuring the tree moves elements instead of remounting them. */
+.dotab-plane {
+  position: relative;
+  overflow: hidden;
+}
+.dotab-plane__window {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+}
+.dotab-plane__window > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dotab-divider {
+  position: absolute;
+  background: var(--dotab-border);
+  touch-action: none;
+}
+.dotab-divider--row {
+  cursor: col-resize;
+}
+.dotab-divider--column {
+  cursor: row-resize;
+}
+.dotab-divider:hover,
+.dotab-divider:active {
+  background: var(--dotab-accent);
+}
+
+/* ── A window ─────────────────────────────────────────────────────────────────────────────── */
+
+.dotab-window {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--dotab-bg-panel);
+}
+.dotab-window--focused .dotab-window__header {
+  box-shadow: inset 0 1px 0 var(--dotab-accent);
+}
+.dotab-window__header {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-height: var(--dotab-window-header-height);
+  background: var(--dotab-bg-raised);
+  border-bottom: 1px solid var(--dotab-border);
+}
+.dotab-window__controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+}
+.dotab-window__control {
+  background: none;
+  border: none;
+  color: var(--dotab-text-faint);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 4px 5px;
+  border-radius: var(--dotab-radius);
+}
+.dotab-window__control:hover {
+  color: var(--dotab-text);
+  background: var(--dotab-bg-panel);
+}
+.dotab-window__drag-handle {
+  cursor: grab;
+}
+/* The window's body AREA: the drop target and the empty-window state. The tab bodies are not
+   inside it: the flat tab-body layer lays them over it (`.dotab-tab-body`). */
+.dotab-window__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  /* The drop-zone overlay below positions against the body. */
+  position: relative;
+}
+/* The zone a dragged tab is over: an edge half (the window splits there) or the middle (the tab
+   joins this strip). Painted over the surface (above the tab-body layer), never in its way:
+   pointer events pass through so the body underneath keeps receiving the drag. */
+.dotab-window__drop-zone {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--dotab-accent-soft);
+  border: 2px dashed var(--dotab-accent);
+  border-radius: var(--dotab-radius);
+}
+.dotab-window__drop-zone--left {
+  right: 50%;
+}
+.dotab-window__drop-zone--right {
+  left: 50%;
+}
+.dotab-window__drop-zone--top {
+  bottom: 50%;
+}
+.dotab-window__drop-zone--bottom {
+  top: 50%;
+}
+.dotab-window__drop-zone--centre {
+  inset: 15%;
+}
+.dotab-window__drop-zone-label {
+  padding: 4px 10px;
+  border-radius: var(--dotab-radius);
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-accent);
+  color: var(--dotab-text);
+  font-size: 12px;
+}
+.dotab-window__empty {
+  height: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+}
+.dotab-window__empty-hint {
+  color: var(--dotab-text-faint);
+}
+
+/* ── A tab's body ─────────────────────────────────────────────────────────────────────────── */
+
+/* One mounted body per open tab, laid over its window's body area by the flat tab-body layer;
+   the box is the scroll container, and its pane fills it. `hidden` must beat the flex display,
+   or an inactive tab would still paint over the active one. While a tab or a window is dragged
+   the bodies let the pointer through, so the window body beneath lights its drop zones and takes
+   the drop. */
+.dotab-tab-body {
+  position: absolute;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.dotab-tab-body[hidden] {
+  display: none;
+}
+.dotab-plane--dragging .dotab-tab-body {
+  pointer-events: none;
+}
+.dotab-tab-body__pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dotab-tab-loading {
+  padding: 24px;
+  color: var(--dotab-text-muted);
+}
+
+.dotab-tab-unknown {
+  padding: 16px;
+  color: var(--dotab-text-faint);
+  font-family: var(--dotab-font-mono);
+}
+
+.dotab-tab-failed {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.dotab-tab-failed__title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--dotab-danger);
+}
+.dotab-tab-failed__detail {
+  margin: 0;
+  color: var(--dotab-text-muted);
+  font-family: var(--dotab-font-mono);
+  font-size: 12px;
+}
+.dotab-tab-failed__retry {
+  background: var(--dotab-bg-panel);
+  border: 1px solid var(--dotab-border);
+  color: var(--dotab-text);
+  border-radius: var(--dotab-radius);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+/* ── The tab strip ────────────────────────────────────────────────────────────────────────── */
+
+.dotab-tab-strip {
+  display: flex;
+  align-items: stretch;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.dotab-tab-strip__tab {
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--dotab-border);
+  flex: 0 0 auto;
+}
+.dotab-tab-strip__tab--active {
+  background: var(--dotab-bg-panel);
+  box-shadow: inset 0 2px 0 var(--dotab-accent);
+}
+.dotab-tab-strip__tab--drop-target {
+  outline: 1px dashed var(--dotab-accent);
+  outline-offset: -1px;
+}
+.dotab-tab-strip__select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  color: var(--dotab-text-muted);
+  cursor: pointer;
+  padding: 6px 4px 6px 8px;
+  white-space: nowrap;
+}
+.dotab-tab-strip__tab--active .dotab-tab-strip__select {
+  color: var(--dotab-text);
+}
+/* A tab named after what it shows (a file): a long name is shortened on the strip, and whole in the tooltip. */
+.dotab-tab-strip__title--name {
+  display: inline-block;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.dotab-tab-strip__glyph {
+  font-family: var(--dotab-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 1px 4px;
+  border-radius: var(--dotab-radius);
+  background: var(--dotab-bg-panel-muted);
+  border: 1px solid var(--dotab-border);
+}
+.dotab-tab-strip__close {
+  background: none;
+  border: none;
+  color: var(--dotab-text-faint);
+  cursor: pointer;
+  padding: 6px 8px 6px 2px;
+}
+.dotab-tab-strip__close:hover {
+  color: var(--dotab-danger);
+}
+
+/* ── Link groups ──────────────────────────────────────────────────────────────────────────── */
+
+/* The link-group tint a person reads without reading: the fixed eight-entry palette. */
+.dotab-link-badge {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: 0 0 auto;
+}
+.dotab-link-badge--0 { background: var(--dotab-link-0); } /* Amber */
+.dotab-link-badge--1 { background: var(--dotab-link-1); } /* Cyan */
+.dotab-link-badge--2 { background: var(--dotab-link-2); } /* Violet */
+.dotab-link-badge--3 { background: var(--dotab-link-3); } /* Lime */
+.dotab-link-badge--4 { background: var(--dotab-link-4); } /* Rose */
+.dotab-link-badge--5 { background: var(--dotab-link-5); } /* Slate */
+.dotab-link-badge--6 { background: var(--dotab-link-6); } /* Teal */
+.dotab-link-badge--7 { background: var(--dotab-link-7); } /* Coral */
+
+.dotab-link-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dotab-link-control__current {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dotab-link-control__rename {
+  width: 110px;
+  background: var(--dotab-bg-panel);
+  border: 1px solid var(--dotab-border);
+  color: var(--dotab-text);
+  border-radius: var(--dotab-radius);
+  padding: 3px 6px;
+  font-size: 12.5px;
+}
+
+/* ── The launcher ─────────────────────────────────────────────────────────────────────────── */
+
+.dotab-launcher {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.dotab-launcher__toggle {
+  background: none;
+  border: none;
+  color: var(--dotab-text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px 10px;
+}
+.dotab-launcher__toggle:hover {
+  color: var(--dotab-accent);
+}
+/* Portalled to document.body: fixed against the viewport (top and left come from the toggle's
+   rect), so the tab strip's overflow-x scroll container can never clip it. */
+.dotab-launcher__menu {
+  position: fixed;
+  z-index: 40;
+  min-width: 240px;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border-strong);
+  border-radius: var(--dotab-radius);
+  padding: 4px 8px 8px;
+  box-shadow: var(--dotab-shadow-menu);
+}
+.dotab-launcher--inline {
+  position: static;
+}
+/* Inline, the menu is page content: a flex item keeps a z-index even when static, so the
+   dropdown's 40 would lift the empty desk's launcher above whatever floats over the desk. */
+.dotab-launcher--inline .dotab-launcher__menu {
+  position: static;
+  z-index: auto;
+  min-width: 0;
+  box-shadow: none;
+  border: none;
+  background: none;
+}
+.dotab-launcher__category-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dotab-text-faint);
+  margin: 8px 0 4px;
+}
+.dotab-launcher__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dotab-launcher__entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--dotab-text);
+  cursor: pointer;
+  padding: 5px 6px;
+  border-radius: var(--dotab-radius);
+  text-align: left;
+}
+.dotab-launcher__entry:hover {
+  background: var(--dotab-bg-panel);
+}
+.dotab-launcher__glyph {
+  font-family: var(--dotab-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: var(--dotab-radius);
+  background: var(--dotab-bg-panel-muted);
+  border: 1px solid var(--dotab-border);
+}
+
+/* ── Narrow viewports ─────────────────────────────────────────────────────────────────────── */
+
+@media (max-width: 767px) {
+  /* The same breakpoint `useViewportCollapsed` reads: below it the desk's projection gathers
+     every window into one strip. The chrome itself only tightens. */
+  /* What a smaller brand does not make room for (a long name, a long language's words) goes onto
+     a second line, at the right, instead of squeezing the buttons or running past the window;
+     the frame's column gives the content what is left below it. */
+  .dotab-topbar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    height: auto;
+    min-height: var(--dotab-topbar-height);
+    padding: 6px 8px;
+    gap: 4px 6px;
+  }
+  .dotab-topbar .dotab-brand__logo {
+    height: 17px;
+  }
+  .dotab-topbar__identity {
+    display: none;
+  }
+  /* A picker's label would push the bar past the window: it goes from sight only, so the select
+     keeps its name for a screen reader. */
+  .dotab-topbar__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

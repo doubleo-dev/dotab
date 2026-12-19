@@ -1,0 +1,48 @@
+/*
+ * dotab: the page. For a program that is the desk and nothing else: the document itself takes the
+ * desk's background, text and font, and plain headings, tables, links and native controls take
+ * the house look. It styles elements, not classes, so load it only where the whole page is yours;
+ * `shell.css` and `controls.css` change nothing they are not asked to by a `dotab-` class.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--dotab-bg);
+  color: var(--dotab-text);
+}
+
+body {
+  font-family: var(--dotab-font-sans);
+  font-size: var(--dotab-font-size);
+  line-height: var(--dotab-line-height);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--dotab-accent-strong);
+}
