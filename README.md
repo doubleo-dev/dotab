@@ -1,0 +1,330 @@
+# dotab
+
+A desk of tiled windows and tabs for web applications. Every surface a program offers opens as a
+tab; windows split, resize and swap; tabs move between them, link into groups that move together,
+and follow each other's changes. One top bar sits above it all, and one set of styles gives every
+program that uses dotab the same look.
+
+dotab began as the window system of the CELLTRACE application and was taken out of it so that
+other programs can share it. It is a library with no run-time dependency but React.
+
+![The desk in the dark theme: three windows, a viewer and an outline linked in one group](docs/images/desk-dark.png)
+
+## What you get
+
+- **Windows.** The desk is a tree of tiled windows. A window splits right or down from its own
+  controls, resizes by dragging the divider, trades places with another by its drag handle, and
+  closes into its neighbour. It is a tiling, not a floating-window manager.
+- **Tabs.** Each window has a tab strip ending in a "+" launcher that lists the surfaces on offer.
+  Tabs reorder within a strip, move between windows, and split a window when dropped on one of its
+  edges. A tab type opens once or many times, as it declares. Every open tab stays mounted, so
+  nothing a person set up is lost by looking at another tab, and one tab that fails shows a panel
+  with a retry while every other goes on working.
+- **Linked tabs.** Tabs join named, colour-coded link groups. The members of a group share one
+  state (a cursor, a selection): any member drives it and the others follow. The group and what it
+  shares survive a reload.
+- **Tabs that follow each other at once.** Members of a group can also share state that lasts as
+  long as the page (a scroll position, a zoom), so scrolling one scrolls the others immediately.
+  Tabs that are not linked at all, but show the same data, read it again when another tab
+  announces that it changed.
+- **A top bar.** A frame that fills the viewport, a 48-pixel bar with the brand, the program's own
+  items, a theme toggle, a language switch and a refresh that makes every tab read again.
+- **The whole arrangement is kept.** The window tree with its ratios, every tab with its state,
+  the link groups and the focus come back after a reload.
+- **A narrow viewport collapses, never removes.** Under 767 pixels every tab gathers into one
+  strip; widened again, every window is back where it was.
+- **One look.** Dark and light themes from one set of tokens, the desk's chrome, and the controls
+  a surface is built from (panels, forms, buttons, tables, badges, banners, a dialog).
+- **Five languages** for the desk's own words: English, Korean, Vietnamese, Uzbek and Kazakh.
+
+## Getting started
+
+dotab is installed from its Git repository; it is not published to a registry. It needs Node 24
+or later to build, and React 18 or 19 in the program that uses it.
+
+```sh
+npm install git+ssh://git@<host>/<owner>/dotab.git#<tag or commit>
+```
+
+The package builds itself on installation (`prepare`), so the program imports compiled modules
+with their type declarations.
+
+### A first desk
+
+```tsx
+import { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+
+import {
+  AppFrame,
+  Brand,
+  Desk,
+  DotabProvider,
+  RefreshButton,
+  ThemeToggle,
+  TopBar,
+  applyTheme,
+  defineTabType,
+  readStoredTheme,
+  useTab,
+  useTheme,
+} from 'dotab';
+import 'dotab/styles.css';
+import 'dotab/styles/base.css';
+
+/** What a Notes tab keeps. It comes back with the tab after a reload. */
+interface NotesState {
+  readonly text: string;
+}
+
+function Notes() {
+  const tab = useTab<NotesState>();
+  return (
+    <div className="dotab-page">
+      <label className="dotab-field">
+        <span className="dotab-field__label">Notes</span>
+        <textarea value={tab.tab.state.text} onChange={(event) => tab.setState({ text: event.target.value })} />
+      </label>
+    </div>
+  );
+}
+
+function Counter() {
+  const [count, setCount] = useState(0);
+  return (
+    <div className="dotab-page">
+      <button type="button" className="dotab-button dotab-button--primary" onClick={() => setCount(count + 1)}>
+        Pressed {count} times
+      </button>
+    </div>
+  );
+}
+
+// The registry: every surface the program offers, declared once, outside any component.
+const TYPES = [
+  defineTabType<NotesState>({ id: 'notes', title: 'Notes', icon: 'NT', initialState: () => ({ text: '' }), component: Notes }),
+  defineTabType({ id: 'counter', title: 'Counter', icon: 'CN', multiInstance: true, component: Counter }),
+];
+
+function Bar() {
+  const { theme, toggle } = useTheme();
+  return (
+    <TopBar brand={<Brand name="MY PROGRAM" mark="MP" theme={theme} />}>
+      <ThemeToggle theme={theme} onToggle={toggle} />
+      <RefreshButton />
+    </TopBar>
+  );
+}
+
+function App() {
+  return (
+    <DotabProvider types={TYPES} storageKey="my-program.desk.v1">
+      <AppFrame topBar={<Bar />}>
+        <Desk />
+      </AppFrame>
+    </DotabProvider>
+  );
+}
+
+applyTheme(readStoredTheme());
+createRoot(document.getElementById('root')!).render(<App />);
+```
+
+That is a whole program: a top bar, a desk whose launcher offers Notes (one tab) and Counter (as
+many as wanted), windows that split and resize, and an arrangement that survives a reload. The
+same file is `examples/first-desk.tsx`, which is type-checked with the library.
+
+### See it run
+
+```sh
+npm install
+npm run demo          # the demo at http://127.0.0.1:5290, reading the library's own sources
+```
+
+The demo (`demo/`) shows every part: a viewer and an outline that move together, a task list
+that follows the task tabs, tabs that rest while hidden, fail alone and load on demand, a
+launcher that offers by role, a URL that opens a tab, and every control of the look. A second
+page, `/vanilla.html`, is the same desk in a page with no React of its own.
+
+## How it is put together
+
+| Entry | What it holds |
+|---|---|
+| `dotab` | Everything a React program needs: the model, the components and the hooks. |
+| `dotab/core` | The model alone: plain data and pure functions, no React and no DOM. |
+| `dotab/react` | The components and hooks alone. |
+| `dotab/vanilla` | The desk mounted into an element for a page that is not a React program, and the theme as plain functions. |
+| `dotab/locales` | The desk's words in five languages. |
+| `dotab/styles.css` | The tokens, the desk's chrome and the controls, as one file. |
+| `dotab/styles/base.css` | The page rules (body, headings, links): for a page that is wholly the program's own. |
+| `dotab/styles/tokens.css`, `shell.css`, `controls.css` | The parts of `styles.css`, one by one. |
+
+**The model is pure and the renderer is thin.** Everything the desk *is* lives in one immutable
+value, the session: the window tree, the open tab records, the link groups and the focused tab.
+Every change is a pure `(session, args) => session` function, tested without a browser. The
+components only draw the session and dispatch those functions. A program can compose gestures of
+its own from them and dispatch the whole as one step:
+
+```ts
+const { actions } = useDotab();
+actions.dispatch((session) => openLinkedPair(session, documentId, types)); // a function of the program's own
+```
+
+`docs/concepts.md` explains the design; `docs/api.md` lists every export.
+
+### A tab's state
+
+A tab record carries a `state` that is the program's own plain data: what the tab is bound to and
+how it shows it. The surface reads and writes it through `useTab()`:
+
+```tsx
+const tab = useTab<{ documentId: string; line: number }>();
+tab.setState({ ...tab.tab.state, line: 42 }); // persisted with the desk; an equal value changes nothing
+```
+
+Keep it free of secrets (it is written to `localStorage`) and keyed on what survives a reload: an
+address or an identifier, never an id minted for one page load. Give the provider a guard for it
+(`decode={{ isTabState }}`), so that a stored desk the program can no longer read gives way to a
+fresh one instead of a broken surface.
+
+### Linked tabs
+
+```tsx
+function Viewer() {
+  const tab = useTab<ViewerState, { line: number }>();
+  const line = tab.linkGroup ? tab.linkGroup.shared.line : tab.tab.state.line; // the group's while linked
+  const [scrollTop, setScrollTop] = useLinkedState('scrollTop', 0);            // shared at once, never stored
+  return (
+    <>
+      <TabLinkGroupControl scope={`doc:${tab.tab.state.documentId}`} shared={() => ({ line })} />
+      {/* … a click on a line: */}
+      {/* tab.linkGroup ? tab.driveLinkGroup({ line: clicked }) : tab.setState({ ...tab.tab.state, line: clicked }) */}
+    </>
+  );
+}
+```
+
+- `tab.linkGroup.shared` is the state the group's members hold in common. `tab.driveLinkGroup`
+  changes it and every other member follows. It is part of the session, so it survives a reload.
+- `useLinkedState(key, initial)` is `useState` shared by the members of the tab's group while the
+  page lives: for what should follow at once and should *not* be stored (scroll, zoom). A tab in
+  no group holds its own value, and a tab that leaves a group keeps what it last showed.
+- `TabLinkGroupControl` is the control a surface puts in its toolbar: join a group, leave it,
+  start a new one, rename it. A group may be scoped to one thing (`scope`); only groups over the
+  same thing are offered.
+- Groups are named from a palette (Amber, Cyan, Violet, Lime, Rose, Slate, Teal, Coral) whose
+  tint marks the members' tabs, renamed by a person, and gone when their last member closes.
+
+### Tabs that read again
+
+Two tabs that show the same data, without being linked, stay in step through topics:
+
+```tsx
+const version = useTopicVersion(`task:${id}`); // a reason to read again
+const { generation } = useRefresh();           // raised by the top bar's refresh button
+useEffect(() => { void load(id); }, [id, version, generation]);
+
+const announce = useAnnounce();
+await save(task);
+announce(`task:${task.id}`, 'tasks');          // every tab reading either topic reads again
+```
+
+Only what is announced in the page is seen. A change made elsewhere reaches the tabs when the
+program announces it too, from a server event for instance.
+
+### Without React
+
+A page that is not a React program mounts the desk into an element and draws its surfaces with
+the DOM (React still does the drawing underneath, so `react` and `react-dom` must be installed):
+
+```ts
+import { mountDesk, toggleTheme } from 'dotab/vanilla';
+
+const desk = mountDesk(document.getElementById('desk')!, {
+  storageKey: 'my-page.desk.v1',
+  types: [{
+    id: 'notes',
+    title: 'Notes',
+    mount(element, { tab }) {
+      element.textContent = 'Drawn with the DOM.';
+      return { update(next) { /* the tab changed */ }, unmount() { /* it closed */ } };
+    },
+  }],
+});
+desk.actions.openTab({ typeId: 'notes' });
+```
+
+A page rendered on a server that wants only the look needs no script at all: the stylesheets give
+it the top bar, the panels and the controls under `dotab-` classes (`docs/look.md` has the markup).
+
+## The look
+
+Every colour, font and measure is a custom property (`--dotab-bg`, `--dotab-accent`,
+`--dotab-radius` …) with a dark and a light value. The theme is the `data-theme` attribute on the
+document element, set by `useTheme()` or the plain `applyTheme()`; nothing follows the system's
+colour scheme by itself. A program changes the look in one place by setting tokens again:
+
+```css
+:root { --dotab-accent: #7aa2f7; --dotab-accent-strong: #9bb8ff; --dotab-accent-soft: rgba(122, 162, 247, 0.18); }
+```
+
+`docs/look.md` lists the tokens and the classes.
+
+| Dark | Light | Under 767 pixels |
+|---|---|---|
+| ![dark](docs/images/desk-dark.png) | ![light](docs/images/desk-light.png) | ![narrow](docs/images/desk-narrow.png) |
+
+## Developing dotab
+
+```sh
+npm install            # development dependencies, and a first build
+npm run typecheck      # the sources, the tests, the demo and the example
+npm test               # the unit tests of the model and of the plain helpers (node --test)
+npm run build          # dist/: compiled modules, declarations, and the stylesheets
+npm run demo:build     # the demo, built for the browser checks
+npm run test:browser   # the demo driven in headless Chrome (needs Chrome or Chromium)
+npm run docs           # docs/api.md, written again from the sources
+npm run check          # the type check, the unit tests, the build and the reference's check
+```
+
+| Path | What it is |
+|---|---|
+| `src/core/` | The model: window tree, session, link groups, collapse, drop zones, persistence, open intents, topics. Imports nothing. |
+| `src/react/` | The provider, the desk and its parts, the top bar, the hooks. |
+| `src/vanilla/` | The desk for a page without React. |
+| `src/locales/` | The label sets. |
+| `src/styles/` | The stylesheets. |
+| `src/theme.ts` | The theme as plain functions. |
+| `test/` | Unit tests (`*.test.ts`), and `test/browser/`, the browser checks. |
+| `demo/` | The demo program, in both forms. |
+| `examples/` | The README's example, type-checked. |
+| `docs/` | The concepts, the look, how to adopt dotab, and the generated reference. |
+
+Rules the code keeps, each held by a test:
+
+- `src/core/` imports nothing but itself and names no DOM global, so it runs under `node --test`.
+- An operation that changes nothing returns the very session it was given.
+- A component applies no session operation itself: it calls what the session hook hands down.
+- The tests run the TypeScript sources as they are (Node strips the types), so the sources use no
+  `enum`, no `namespace` and no parameter properties, and every relative import ends in `.ts`.
+
+The browser checks write their results and pictures to `test/browser/out/`. `CHROME` names the
+browser to use when it is not in a usual place, and `DOTAB_SCRATCH` the directory for its
+temporary profile.
+
+## Limits
+
+- **A tiling, not floating windows.** Every window is a slot of the tree.
+- **Drags are the browser's own drag-and-drop**, so tabs and windows are moved with a mouse or a
+  trackpad. There is no touch drag and no keyboard gesture for moving a tab; every other control
+  is a button.
+- **One desk's tabs stay in that desk.** A tab cannot be dragged into another program or another
+  browser window.
+- **Topics reach the page they are announced in**, not other browser tabs or other people.
+- **The browser checks run in Chrome.** Other browsers are not checked.
+- **A surface must not measure itself once at mount.** A tab behind another has no size; measure
+  in handlers or observers, and use `useTabVisible()` to rest while hidden.
+
+## Ownership
+
+dotab is the property of doubleO Co., Ltd. and is not licensed for use outside it.

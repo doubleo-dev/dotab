@@ -42,7 +42,8 @@
     "src",
     "test",
     "demo",
-    "scripts"
+    "scripts",
+    "examples"
   ],
   "exclude": [
     "node_modules",

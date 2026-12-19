@@ -1,0 +1,217 @@
+# How dotab works
+
+This document explains the design: what the desk is made of, which rules it keeps and why. The
+reference (`docs/api.md`) lists every export; the look has its own document (`docs/look.md`).
+
+## 1. The desk, as a person sees it
+
+Opening a program shows one window filling the content area, with a tab strip along its top.
+Every tab strip ends with a **"+" launcher** listing the surfaces on offer, under the program's
+headings. The same menu is drawn inside a window in exactly two places: the lone window of an
+empty desk, and a window just split open and not yet given a tab.
+
+Windows split right or down from their own controls, resize by dragging the divider between two
+of them, swap by dragging one window's drag handle onto another, and close from their controls;
+closing a window returns its room to its neighbour. A window whose last tab closes, or is dragged
+away, leaves the desk the same way when it has a neighbour; only the last window of the desk
+stays, empty, with the launcher.
+
+Tabs reorder by dragging within a strip and move between windows by dragging across strips.
+Dragging a tab onto a window's **body** lights one of five zones: the left, right, top or bottom
+quarter splits that window with the tab alone in the new half on that side, and the middle moves
+the tab into that window's strip.
+
+None of these moves resets a tab. Splitting, resizing, swapping, closing a neighbour or moving a
+tab to another window leaves every surface exactly as it was, scroll position included. A tab
+that throws shows a failed-tab panel with a retry inside its own error boundary; it never blanks
+the rest of the desk.
+
+The whole arrangement survives a reload: the window tree with its split ratios, every window's
+tab list, each tab's state, the link groups with what they share, and the focused tab.
+
+## 2. A pure model and a thin renderer
+
+Everything the desk *is* lives in one immutable value, the **session** (`src/core/session.ts`):
+
+```ts
+interface Session<S, G> {
+  version: 1;
+  tree: WindowNode;              // the window tree
+  tabs: TabRecord<S>[];          // the open tabs, each with its state
+  linkGroups: LinkGroup<G>[];    // named groups of tabs and what each shares
+  focusedTabId: string | null;
+}
+```
+
+Every change is a pure `(session, args) => Session` operation: `openTab`, `closeTab`, `moveTab`,
+`moveTabIntoSplit`, `splitWindowEmpty`, `swapWindows`, `closeWindow`, `resizeWindow`,
+`setTabState`, `createLinkGroupWithTab`, `driveLinkGroup` and the rest. They are tested directly
+under `node --test`, with no DOM and no test framework.
+
+The rendering layer only draws the session and dispatches those operations. One hook owns the
+value (`useDotabSession`, mounted once by `DotabProvider`); a component never applies an
+operation itself, it calls what that hook hands down. This is what keeps the part that needs a
+browser to test as small as it can be.
+
+Three rules of the model are easy to miss from the operations' names:
+
+- **An operation that changes nothing returns the very session it was given.** A surface may
+  write the state it already holds on every render; nothing renders again and nothing is written
+  to storage. Payloads are compared structurally (`sameValue`), so they must be plain data.
+- **Ids are minted clear of the session they join.** The id counters restart at 1 on every page
+  load while a stored session carries ids from earlier loads, so every fresh `tab-N`, `window-N`
+  or `split-N` is checked against the session before it is used.
+- **An emptied window with a neighbour leaves the desk.** `closeTab`, `moveTab` and
+  `moveTabIntoSplit` collapse the split whose window they emptied. The tree-level operations in
+  `windowTree.ts` keep an empty window; the session decides.
+
+### The window tree
+
+A binary split tree (`src/core/windowTree.ts`). A leaf is a window: an ordered list of tab ids
+and the one in front. A split holds two nodes side by side (`row`) or one above the other
+(`column`) and the share of the room the first takes, clamped to [0.1, 0.9].
+
+### What a tab holds
+
+```ts
+interface TabRecord<S> { id: string; typeId: string; title: string | null; state: S }
+```
+
+`typeId` names a **tab type** of the program's registry. `title` is a title a person gave the
+tab, `null` meaning the type's own. `state` is the program's own plain data: what the tab is
+bound to and how it shows it. The model never looks into it. A program declares its shape with
+the `S` type parameter, usually a union over its tab types, and guards it on load.
+
+A tab type is single-instance unless it says `multiInstance: true`: opening it again brings its
+one tab forward (and hands it the state asked for, so an intent that names a subject does not
+land on whatever the tab happened to show). A multi-instance type opens another tab each time.
+
+## 3. The renderer is flat
+
+`layoutWindowTree` turns the tree into one rectangle per window and per split, as fractions of
+the desk. The desk draws every window as an absolutely positioned slot in one list keyed by the
+window's id, every divider in one list keyed by the split's id, and every open tab's body in a
+layer of its own keyed by the tab's id, laid over the body area of the window that holds it.
+
+Flat, not nested, because React remounts an element whose place in the tree changes. With the
+windows nested inside the splits that hold them, splitting a window or lifting a neighbour after
+a close would reset every tab below that point. Flat, a split, a divider drag, a swap, a tab
+moved between windows or the collapse to one strip only changes rectangles.
+
+**Every tab in every window stays mounted; the inactive ones are hidden.** Rendering only the
+active tab would unmount the others, and an unmounted subtree's state is gone. Two things follow
+for a surface:
+
+- It must not measure itself once at mount: a hidden tab has no size. Measure in handlers and
+  observers.
+- It should rest while hidden. `useTabVisible()` is true while the tab is its window's shown one
+  and the browser tab itself is showing; a surface that polls reads it and pauses.
+
+A tab's surface renders again when its own record, the link groups or the window holding it
+change, and not otherwise: a divider dragged or a tab opened elsewhere renders no surface.
+
+While a tab or a window is being dragged the bodies let the pointer through, so the window body
+beneath still lights its drop zones and takes the drop. A drag carries a payload type of the
+desk's own, so another desk on the page, or another program in the next browser window, neither
+lights a zone for it nor takes it.
+
+## 4. Link groups: tabs that move together
+
+A **link group** is a named set of tabs with one state they share:
+
+```ts
+interface LinkGroup<G> { id; name; paletteIndex; scope: string | null; members: string[]; shared: G }
+```
+
+**The group is the single source of truth.** Any member may drive `shared` (`driveLinkGroup`); a
+change from one tab updates the group, and every other member follows by deriving what it shows
+from the group. A tab that is not a member cannot drive it. A surface therefore reads one value:
+the group's while it is linked, its own state otherwise.
+
+Groups are made on demand, named from an ordered palette (Amber, Cyan, Violet, Lime, Rose, Slate,
+Teal, Coral, then "Amber 2" …), renamed by a person and pruned when their last member leaves. The
+palette entry tints the members' strip badges, so a person sees which tabs move together without
+reading. A group may be scoped to one thing (a document, a dataset); a tab's link control offers
+only groups over the same thing, and two groups over the same thing are permitted, because a
+person comparing two regions of one document wants two independent cursors. `rescopeLinkGroup`
+turns a whole group to another thing at once.
+
+There are two kinds of shared state, on purpose:
+
+| | Kept where | Survives a reload | For |
+|---|---|---|---|
+| `linkGroup.shared`, driven by `driveLinkGroup` | the session | yes | a cursor, a selection: what a person would expect back |
+| `useLinkedState(key, initial)` | memory, per group | no | a scroll position, a zoom: what should follow at once and not be stored on every tick |
+
+## 5. Topics: tabs that read again
+
+Tabs that are not linked may still show the same data. Each holds its own copy, so a change made
+in one stands unseen in the other until something tells it. A tab that changes a thing announces
+its **topic** (any string the program chooses); every tab that shows it holds the topic's version
+as a reason to read again. A version is a counter and nothing more: no payload travels, so the
+reader always fetches the truth itself.
+
+The top bar's refresh button announces one reserved topic, and `useRefresh().generation` is its
+version: a page that missed an event comes back current without a reload of the browser.
+
+Only what is announced in the page is seen. Carrying a change made elsewhere is the program's
+part: announce the topic when its server says so.
+
+## 6. Persistence
+
+The session is JSON (`encodeSession`, `decodeSession`) and a **store** keeps it between visits
+(`createLocalStorageStore(key)`; any object with `load`, `save` and `clear` will do). The decoder
+never throws: anything that is not a session in exactly this schema decodes to `null`, and the
+desk starts from `initialSession` (a first visit's arrangement, or what an older format of the
+program's own is migrated to) or from one empty window.
+
+What decodes is repaired before use (`repairSession`): tab ids unique, every id on a strip backed
+by a record, a window's active tab one of its strip, no record without a window, link groups
+naming only open tabs, the focus on an open tab.
+
+Three things are the program's to decide:
+
+- **The key.** Give each program its own and put a version in it.
+- **The guards.** `isTabState` and `isShared` say whether a stored payload is one the program can
+  still read. A session holding one that is refused does not decode at all: a desk half
+  understood is worse than a fresh one.
+- **Renames.** `renamedTabTypes` opens a tab stored under a type's old id as the type it became.
+
+A stored tab whose type the program no longer registers stays on the desk and shows its type's id
+in place of a surface. Nothing a person arranged is dropped silently.
+
+The stored value names what was open, never who is signed in. Keep tokens, passwords and keys out
+of a tab's state.
+
+## 7. A narrow viewport
+
+Under 767 pixels the desk renders every open tab in ONE strip, in the windows' depth-first order,
+with the focused tab in front. This is a projection (`projectSession`): the session's tree is not
+touched, so widening the viewport restores every split and ratio.
+
+The strip stands for every window at once and shows none of them, so it offers no control that
+acts on a window: no split, no close-window, and no edge of its body splits. A tab opened from
+its launcher joins the window of the tab in front, and a tab dropped on another tab of the strip
+takes that tab's place in that tab's window.
+
+## 8. URLs
+
+The session is never in the URL. A URL may carry an **intent** to open and focus one tab:
+`resolveOpenIntent(pathname, search, options)` resolves a program's fixed paths and the generic
+`/open/<tab type id>` form to a type id and the query's parameters, or `null`. The program turns
+the parameters into a tab's state, opens the tab and navigates back to the desk's own address.
+Only a registered type resolves.
+
+## 9. What is tested, and how
+
+- **The model** (`test/*.test.ts`, `npm test`): every operation over nested trees and stored
+  sessions, the same-reference promises, the collapse projection, the drop-zone geometry, the
+  decoder over malformed input of every kind, link-group semantics, topics, the plain helpers.
+- **The structure** (`test/structure.test.ts`): the core imports nothing but itself and names no
+  DOM global; nothing outside the rendering layer imports a value from React.
+- **The browser** (`test/browser/`, `npm run test:browser`): the demo driven in headless Chrome
+  for what only a browser can show: pointer drags and drop zones, the launcher's place, tabs kept
+  mounted and their scroll kept, linked tabs following each other, what a reload brings back, the
+  collapse as the viewport narrows, both themes and the five languages.
+- **The example** (`examples/first-desk.tsx`) is type-checked, and a test holds the README's copy
+  of it to the file.

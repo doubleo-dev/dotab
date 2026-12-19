@@ -1,0 +1,182 @@
+# The look
+
+dotab's look is three stylesheets over one set of tokens. A program takes the whole look by
+loading them and using their classes, and changes it in one place by setting tokens again.
+
+| Sheet | Import | What it styles |
+|---|---|---|
+| `tokens.css` | in `dotab/styles.css` | Nothing by itself: the custom properties everything else is drawn with. |
+| `shell.css` | in `dotab/styles.css` | The frame, the top bar, the desk, windows, tab strips, the launcher, link badges. |
+| `controls.css` | in `dotab/styles.css` | What a surface is built from: pages, panels, forms, buttons, tables, badges, banners, a dialog. |
+| `base.css` | `dotab/styles/base.css` | The page itself: `body`, headings, tables, links, native controls. |
+
+`dotab/styles.css` is the first three as one file. `base.css` is separate because it styles
+elements rather than classes: load it where the whole page is the program's own. Without it the
+desk and the top bar still set their own font and colours, and the content of a tab inherits them.
+
+Every class is prefixed `dotab-`, so loading the sheets changes nothing of a page that does not
+use them.
+
+## Themes
+
+Dark is the default and matches bare `:root`. Light is `data-theme="light"` on the document
+element. The attribute alone decides: nothing follows the system's colour scheme by itself.
+
+```ts
+import { applyTheme, readStoredTheme, toggleTheme } from 'dotab'; // or 'dotab/vanilla'
+
+applyTheme(readStoredTheme()); // before the first paint: no dark flash for a person who chose light
+toggleTheme();                 // the other theme, kept for the next visit
+```
+
+In a React program `useTheme()` holds the theme as state; call it once, where the top bar is
+drawn. The choice is kept in `localStorage` under `dotab.theme` unless another key is given, so
+programs on one origin that keep the default share the choice.
+
+## Tokens
+
+| Token | Dark | Light | For |
+|---|---|---|---|
+| `--dotab-bg` | `#0a0d11` | `#f5f7f9` | the page behind everything |
+| `--dotab-bg-raised` | `#10141a` | `#ffffff` | the top bar, a window's header, inputs |
+| `--dotab-bg-panel` | `#141920` | `#ffffff` | a window, a panel |
+| `--dotab-bg-panel-muted` | `#10141a` | `#eef1f4` | the desk between windows, a muted panel |
+| `--dotab-border` | `#232a33` | `#dce1e7` | lines |
+| `--dotab-border-strong` | `#2f3947` | `#c3ccd6` | the edge of a control |
+| `--dotab-text` | `#e6eaf0` | `#16202b` | what is read |
+| `--dotab-text-muted` | `#93a0b0` | `#55636f` | what accompanies it |
+| `--dotab-text-faint` | `#5c6773` | `#8994a1` | labels, glyphs at rest |
+| `--dotab-accent` | `#4fd1c5` | `#0d9488` | focus, the active tab, a primary button |
+| `--dotab-accent-strong` | `#6ee7db` | `#0f766e` | links |
+| `--dotab-accent-soft` | 18 % of the accent | 14 % | a drop zone, a selection |
+| `--dotab-on-accent` | `#04231f` | the same | text set on the accent |
+| `--dotab-overlay` | 55 % black | 35 % ink | behind a dialog |
+| `--dotab-ok`, `--dotab-warn`, `--dotab-danger`, `--dotab-info` | `#3ecf8e`, `#e8b93f`, `#e85f5f`, `#5b9cf6` | `#1a9d63`, `#b07d0a`, `#cf3d3d`, `#2f6fd6` | states |
+| `--dotab-ok-soft`, `--dotab-warn-soft`, `--dotab-danger-soft`, `--dotab-info-soft` | 10 % of each dark state colour | the same | a banner's ground |
+| `--dotab-font-sans`, `--dotab-font-mono` | the system's interface and monospaced fonts | | text; glyphs, codes and badges |
+| `--dotab-font-size`, `--dotab-line-height` | `14px`, `1.5` | | the base text |
+| `--dotab-radius` | `4px` | | every corner |
+| `--dotab-topbar-height` | `48px` | | the top bar |
+| `--dotab-divider-thickness` | `6px` | | the divider, and so the gap, between two windows |
+| `--dotab-window-header-height` | `29px` | | a window's header until it is measured |
+| `--dotab-link-0` … `--dotab-link-7` | amber, cyan, violet, lime, rose, slate, teal, coral | the same | link-group tints |
+| `--dotab-shadow-menu`, `--dotab-shadow-dialog` | | | what floats |
+
+A state is never shown by colour alone: a word or a shape says it too.
+
+To change the look, set tokens after the sheet:
+
+```css
+:root {
+  --dotab-accent: #7aa2f7;
+  --dotab-accent-strong: #9bb8ff;
+  --dotab-accent-soft: rgba(122, 162, 247, 0.18);
+  --dotab-radius: 2px;
+}
+:root[data-theme="light"] {
+  --dotab-accent: #2f5fd0;
+  --dotab-accent-strong: #2449a8;
+  --dotab-accent-soft: rgba(47, 95, 208, 0.14);
+}
+```
+
+## The chrome, as markup
+
+The React components draw this. A page rendered on a server writes it by hand and needs no
+script but the theme's:
+
+```html
+<div class="dotab-frame">
+  <a class="dotab-frame__skip-link" href="#content">Skip to content</a>
+  <header class="dotab-topbar">
+    <span class="dotab-brand">
+      <span class="dotab-brand__mark" aria-hidden="true">MP</span>
+      <span class="dotab-brand__name">MY PROGRAM</span>
+    </span>
+    <!-- or: <img class="dotab-brand__logo" src="logo.svg" alt="My program"> -->
+    <div class="dotab-topbar__spacer"></div>
+    <label class="dotab-topbar__item">
+      <span class="dotab-topbar__label">Site</span>
+      <select><option>North</option><option>South</option></select>
+    </label>
+    <span class="dotab-badge dotab-badge--muted">test</span>
+    <span class="dotab-topbar__identity">kim · operator</span>
+    <button type="button" class="dotab-topbar__button" aria-label="Toggle light or dark theme">☀</button>
+  </header>
+  <main id="content" class="dotab-frame__content">
+    <!-- the page: panels and controls, or the element a desk is mounted into -->
+  </main>
+</div>
+```
+
+The bar is 48 pixels high. Under 767 pixels it wraps what does not fit onto a second line at the
+right, drops `dotab-topbar__identity`, and hides a `dotab-topbar__label` from sight while keeping
+it for a screen reader. By custom the bar ends with the theme toggle, the language switch and,
+last, the refresh.
+
+| Class | What it is |
+|---|---|
+| `dotab-frame`, `__skip-link`, `__content` | The column that fills the viewport, its first link, and the content under the bar. |
+| `dotab-topbar`, `__spacer`, `__item`, `__item--none`, `__label`, `__identity`, `__button` | The bar; what pushes the items to the right; a plain item (fainter with `--none`, when there is nothing to name); a small label before a select; who is signed in; a square button. |
+| `dotab-brand`, `__mark`, `__name`, `__logo` | The program's mark: a short mark in a filled box and its name, or a logo 22 pixels high. |
+| `dotab-locale-switch`, `--compact`, `__label` | The language switch; on the bar the compact form, the select alone. |
+
+## The controls
+
+| Class | What it is |
+|---|---|
+| `dotab-page`, `dotab-page--full-width` | A surface's column: at most 1100 pixels wide, or the whole window. Inside a tab it is padded. |
+| `dotab-page-header__title`, `__subtitle`, `dotab-page-header--tab` | A surface's heading; the `--tab` form is a strapline, since the strip already names the tab. |
+| `dotab-panel`, `--muted`, `__title`, `__subtitle`, `__hint`, `__header-row`, `__title-row` | A bordered box of content and its headings. Wide content scrolls inside it. |
+| `dotab-form-grid`, `--compact`, `--tight`, `--panel-inset` | Fields in a wrapping row, aligned at their base. |
+| `dotab-field`, `--inline`, `--checkbox`, `__label` | A label over (or beside) an `input`, a `select` or a `textarea`. |
+| `dotab-radio-option` | One radio button with its words. |
+| `dotab-button`, `--primary`, `--danger`, `--small`, `--active` | A button; the primary action, a destructive one, a small one, a toggle that is on. |
+| `dotab-table`, `--compact`, `__mono`, `__empty`, `__actions`, `__action-stack`, `__fit` | A data table. Row actions go in an action stack inside the actions cell, so a label never wraps letter by letter. |
+| `dotab-badge`, `--ok`, `--info`, `--warn`, `--danger`, `--muted`, `--live` | A small state label; `--live` carries a dot for something happening now. |
+| `dotab-progress`, `__fill`, `__fill--failed`, `__fill--paused` | A progress bar; set the fill's width. |
+| `dotab-banner`, `--ok`, `--info`, `--warn`, `--danger` | A message across a surface. |
+| `dotab-notice`, `__title`, `__list`, `__dismiss` | A notice above the desk that a person dismisses. |
+| `dotab-dialog__backdrop`, `dotab-dialog`, `__title`, `__body`, `__actions`, `__hint` | A dialog that asks one thing and waits. |
+| `dotab-pane-resizer`, `--horizontal` | A surface's own drag bar between a side column and its main area, drawn as the desk's divider is. |
+
+```html
+<div class="dotab-page">
+  <section class="dotab-panel">
+    <div class="dotab-panel__header-row">
+      <h2 class="dotab-panel__title">Stock</h2>
+      <span class="dotab-badge dotab-badge--ok">in step</span>
+    </div>
+    <div class="dotab-form-grid">
+      <label class="dotab-field">
+        <span class="dotab-field__label">Item</span>
+        <input value="Pallet wrap">
+      </label>
+      <button type="button" class="dotab-button dotab-button--primary">Save</button>
+    </div>
+  </section>
+</div>
+```
+
+## The desk's own classes
+
+A program rarely writes these, but its own styles and its tests may name them.
+
+| Class | What it is |
+|---|---|
+| `dotab-desk` | The desk: it fills its parent, which must have a height. |
+| `dotab-plane`, `dotab-plane--dragging`, `dotab-plane__window` | The plane windows are placed on; `--dragging` while a tab or a window of this desk is dragged. |
+| `dotab-divider`, `--row`, `--column` | The bar between two windows. |
+| `dotab-window`, `--focused`, `__header`, `__controls`, `__control`, `__drag-handle`, `__body`, `__empty`, `__empty-hint` | A window and its parts; the hint is what an empty window says when it has no launcher to show. Its element carries `data-window-id`. |
+| `dotab-window__drop-zone`, `--left`, `--right`, `--top`, `--bottom`, `--centre`, `__drop-zone-label` | The zone a dragged tab is over. |
+| `dotab-tab-strip`, `__tab`, `__tab--active`, `__tab--drop-target`, `__select`, `__glyph`, `__title`, `__title--name`, `__close` | A tab strip and a tab on it. A tab's element carries `data-tab-id`. |
+| `dotab-tab-body`, `__pane` | A tab's body, mounted whether shown or not (`hidden` when not). It carries `data-tab-id`. |
+| `dotab-tab-loading`, `dotab-tab-unknown`, `dotab-tab-failed`, `__title`, `__detail`, `__retry` | What a tab shows while its surface arrives, for a type nobody registered, and after a failure. |
+| `dotab-launcher`, `--inline`, `__toggle`, `__menu`, `__category`, `__category-title`, `__list`, `__entry`, `__glyph`, `__label` | The "+" and its menu. An entry carries `data-tab-type`. |
+| `dotab-link-badge`, `--0`, `--1`, `--2`, `--3`, `--4`, `--5`, `--6`, `--7` | A link group's tint on a tab, by its palette entry. |
+| `dotab-link-control`, `__current`, `__rename` | The control a surface joins, leaves, makes and renames groups with. |
+| `dotab-surface` | The element a surface drawn without React is given. |
+
+The glyphs on a tab and in the launcher are two letters in the monospaced font, dense information
+rather than a decorative icon set. A type gives its own (`icon: 'NT'`) or gets the initials of its
+title.

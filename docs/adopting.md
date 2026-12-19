@@ -1,0 +1,150 @@
+# Adopting dotab
+
+How a program takes dotab on, and, for the program dotab came out of, how the names and the
+behaviour map.
+
+## In a new program
+
+1. **Install** the package from its repository and import the styles once, in the entry module:
+   `import 'dotab/styles.css'`, and `import 'dotab/styles/base.css'` when the whole page is the
+   program's own.
+2. **Declare the registry**: one `defineTabType` per surface, in a module of its own, outside any
+   component. Decide for each type whether one tab of it is enough (`multiInstance` left out) or
+   several make sense (`multiInstance: true`), and what a new tab starts with (`initialState`).
+3. **Mount the provider** once, above the router if there is one: the registry, a storage key of
+   the program's own with a version in it (`'my-program.desk.v1'`), guards for the stored state
+   (`decode`), and what a first visit shows (`initialSession`), if not an empty desk.
+4. **Draw the frame**: `AppFrame` with a `TopBar` and the `Desk`. The desk needs a parent with a
+   definite height; the frame gives it one.
+5. **Write the surfaces.** A surface reads its tab through `useTab()` and keeps in the tab's
+   state what should come back after a reload. It rests while `useTabVisible()` is false, and it
+   never measures itself once at mount.
+6. **Link what moves together**: put a `TabLinkGroupControl` in the toolbar of each surface that
+   can be linked, read `tab.linkGroup.shared` while linked and the tab's own state otherwise, and
+   use `useLinkedState` for what should follow at once without being stored.
+7. **Announce changes**: after a save, `announce` the topics of what changed; a surface that
+   shows them depends on `useTopicVersion` and on `useRefresh().generation`.
+8. **Give the words**: `labels={labelsFor(locale)}` from `dotab/locales`, or a set of the
+   program's own for a language dotab does not hold.
+9. **Test the program's own gestures** as pure functions over a session, importing the model from
+   `dotab/core`: no browser is needed for them.
+
+Three things are easy to get wrong:
+
+- **A registry built inside a component** has a new identity on every render, and every open
+  surface then renders with it. Build it outside, or with `useMemo`.
+- **A state that names something by an id of the page** (a connection number, an index into a
+  list fetched this visit) means nothing after a reload. Name things by what the server calls
+  them.
+- **What the launcher offers is presentation.** `offers` hides a type from the menu; it does not
+  stop a stored tab, a URL or another tab from opening it. What a person may not see must be
+  refused where the data is.
+
+### Values of the program's own beside the session's
+
+The operations spread the session they are given, so a field a program adds beside `tree`, `tabs`,
+`linkGroups` and `focusedTabId` is carried along untouched by every operation, written by the
+store and read back by the decoder. That is the place for a value that belongs to the desk as a
+whole (the geometry of a floating panel, say). A rule tying such a value to the tabs (a panel that
+is docked exactly when its tab is open) goes in the provider's `reconcile`, which runs after every
+operation.
+
+## Coming from the CELLTRACE application's shell
+
+dotab is that shell made generic. What follows is for the day the application takes dotab in
+place of its own copy.
+
+### What became what
+
+| The application (`gui/src/`) | dotab |
+|---|---|
+| `shell/windowTree.ts`, `shell/dropZone.ts`, `shell/collapse.ts` | `core/windowTree.ts`, `core/dropZone.ts`, `core/collapse.ts`, the same operations |
+| `shell/session.ts`: `ShellSession`, `TabRecord { binding, viewer }` | `core/session.ts`: `Session<S, G>`, `TabRecord<S> { state }` |
+| `setTabBinding`, `setTabViewer`, `rebindServerBaseUrl` | `setTabState`, `updateTabState`, `mapTabStates` |
+| `openTab(session, args)` over the module's registry | `openTab(session, args, types)`: the registry is handed in |
+| `shell/linkGroups.ts` over `workbench/linkGroup.ts`: `ShellLinkGroup { dumpArtifactId, cursor, scrollTopPage, selection }` | `core/linkGroups.ts`: `LinkGroup<G> { scope, shared }` |
+| `driveGroupCursor`, `driveGroupScroll`, `driveGroupSelection` | `driveLinkGroup`, `updateLinkGroup` over the one shared value |
+| `repointGroupArtifact` | `rescopeLinkGroup` with `memberState` |
+| `renameSessionGroup`, `pruneEmptyGroups` | `renameLinkGroup`, `pruneEmptyLinkGroups` |
+| `shared/palette.ts` | `core/palette.ts` |
+| `shell/sessionPersistence.ts` | `core/persistence.ts`: `decodeSession(raw, options)`, stores |
+| `shell/openIntent.ts` with its fixed paths and bindings | `core/openIntent.ts`: paths and prefix are options, the query comes back as `params` |
+| `shell/tabTitle.ts` | `core/tabTitle.ts`; a type's `nameOf` gives the name |
+| `state/caseChanges.ts` | `core/topics.ts`, `useTopicVersion`, `useAnnounce` |
+| `state/refresh.tsx` | `useRefresh`, `RefreshButton` |
+| `state/useShellSession.ts`, `state/shellSession.tsx` | `useDotabSession`, `DotabProvider`, `useDotab` |
+| `state/shellTab.tsx`: `useShellTab` | `useTab`; the group viewport and view options are `useLinkedState` |
+| `state/tabVisibility.tsx`, `state/useViewportCollapsed.ts`, `state/theme.ts` | `useTabVisible`, `useViewportCollapsed`, `useTheme` and the plain theme functions |
+| `pages/ShellPage.tsx` | `Desk` |
+| `components/shell/ShellWindow.tsx`, `WindowTree.tsx`, `TabStrip.tsx`, `TabLauncher.tsx`, `TabBodyLayer.tsx`, `TabErrorBoundary.tsx`, `LinkGroupControl.tsx` | `DeskWindow`, `WindowPlane`, `TabStrip`, `TabLauncher`, `TabBodyLayer`, `TabErrorBoundary`, `LinkGroupControl` |
+| `components/AppShell.tsx` | `AppFrame`, `TopBar`, `Brand`, `ThemeToggle`, `LocaleSwitch`, `RefreshButton` and the bar's items |
+| the `shell.*` and `nav.*` words of `i18n/*.ts` | `dotab/locales` |
+
+Classes take the prefix `dotab-` and tokens `--dotab-`:
+
+| The application | dotab |
+|---|---|
+| `.shell`, `.shell__skip-link`, `.shell__content` | `.dotab-frame`, `.dotab-frame__skip-link`, `.dotab-frame__content` |
+| `.shell__topbar`, `-spacer`, `-server`, `-label`, `-identity` | `.dotab-topbar`, `__spacer`, `__item`, `__label`, `__identity` |
+| `.shell__brand-mark`, `-name`, `-logo` | `.dotab-brand__mark`, `__name`, `__logo` |
+| `.theme-toggle`, `.locale-switch` | `.dotab-topbar__button`, `.dotab-locale-switch` |
+| `.shell-desk`, `.shell-plane`, `.shell-divider`, `.shell-window`, `.shell-tab-body` | `.dotab-desk`, `.dotab-plane`, `.dotab-divider`, `.dotab-window`, `.dotab-tab-body` |
+| `.tab-strip`, `.tab-launcher`, `.link-badge`, `.link-group-control` | `.dotab-tab-strip`, `.dotab-launcher`, `.dotab-link-badge`, `.dotab-link-control` |
+| `.shell-tab-failed`, `.shell-tab-unknown`, `.page-loading`, `.shell-notice` | `.dotab-tab-failed`, `.dotab-tab-unknown`, `.dotab-tab-loading`, `.dotab-notice` |
+| `.page`, `.panel`, `.form-grid`, `.field`, `.button`, `.data-table`, `.badge`, `.banner`, `.progress-bar`, `.no-servers-dialog`, `.pane-resizer` | `.dotab-page`, `.dotab-panel`, `.dotab-form-grid`, `.dotab-field`, `.dotab-button`, `.dotab-table`, `.dotab-badge`, `.dotab-banner`, `.dotab-progress`, `.dotab-dialog`, `.dotab-pane-resizer` |
+| `--bg`, `--text`, `--accent`, `--border`, `--radius` … | `--dotab-bg`, `--dotab-text`, `--dotab-accent`, `--dotab-border`, `--dotab-radius` … |
+| `--shell-topbar-height`, `--shell-divider-thickness`, `--shell-window-header-height` | `--dotab-topbar-height`, `--dotab-divider-thickness`, `--dotab-window-header-height` |
+
+Every declaration of the application's rules for these classes stands in dotab under the mapped
+name; the values are the same in both themes.
+
+### What dotab does differently
+
+Each of these is deliberate.
+
+- **Closing the focused tab** whose emptied window collapses falls to the first tab shown
+  anywhere when the neighbour shows none, as closing a window does; the application left the desk
+  without a focus there.
+- **Resizing a split** to the ratio it already has returns the same tree, and a ratio that is not
+  a number moves nothing.
+- **A link-group operation refuses a tab that is not open**, so no group can hold a member that
+  does not exist.
+- **A tab's state is compared by value** before it is replaced, whatever its shape.
+- **A decoded session is repaired**: beside tab ids made unique, a strip id without a record, a
+  record without a window, a group member that is not open and a focus that names no open tab are
+  put right. A tree nested more than 64 deep is refused.
+- **A surface renders again only for what it can see**: its own record, the link groups, the
+  window holding it. Dragging a divider renders none.
+- **A drag carries a payload type of the desk's own**, so two desks do not take each other's tabs.
+- **The launcher's headings are the program's**, and what it offers is a predicate (`offers`) in
+  place of a permission list. To keep the launcher fail-closed, the predicate answers `false` for
+  a gated type until the permissions have loaded.
+- **The words are a prop**, and the theme toggle is told the theme rather than holding it.
+- **The theme is kept under `dotab.theme`** unless a key is given; the application's is
+  `celltrace.theme`.
+- **The session knows nothing of the assistant panel**: its state is a field of the application's
+  own beside the session's (see above), and the rule that docks it with its tab is a `reconcile`.
+
+### What stays the application's own
+
+The registry with its permissions and what each type tells the assistant; the shapes of a tab's
+binding and viewer state and their guards; the gestures over artifacts (the linked bitmap and hex
+pair, a viewer on a job's stage, a file's viewer); the fixed paths of its bookmarks; the one-shot
+import of the two older stores; the assistant panel; the queues button, the server picker and its
+badges on the top bar.
+
+### The order of work
+
+1. Add dotab as a dependency and to the list of run-time dependencies the application allows.
+2. Load a stored `celltrace.shell.session.v1` into a `Session`: each record's `binding` and
+   `viewer` become its `state`, each group's artifact its `scope` and its cursor, scroll and
+   selection its `shared`. Keep reading the old key and write a new one, so a build from before
+   the change still finds its own.
+3. Replace the model modules by imports from `dotab/core`, keeping the application's gestures as
+   functions over the new session; port their tests.
+4. Replace the components and the hooks; give the desk the application's registry, its headings,
+   an `offers` over the active server's permissions, and its words.
+5. Rename the classes in the application's own stylesheet and in its browser checks by the table
+   above, and remove the rules dotab now carries.
+6. Run the application's own tests and browser checks, then compare the desk before and after on
+   a stored session of some size.
