@@ -71,9 +71,8 @@ export default function ViewerTab() {
           ref={scroller}
           className="demo-document__lines"
           data-testid="viewer-lines"
-          onScroll={(event) => {
-            if (linked) setScrollTop(event.currentTarget.scrollTop);
-          }}
+          // Kept whether linked or not: a tab that makes or joins a group gives it the place it is at.
+          onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
         >
           {cursor.document.lines.map((text, index) => (
             <button
