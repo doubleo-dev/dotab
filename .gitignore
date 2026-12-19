@@ -1,0 +1,19 @@
+# Dependencies and build output
+node_modules/
+dist/
+demo/dist/
+*.tsbuildinfo
+
+# What the browser checks write
+test/browser/out/
+
+# Local tooling state, never on main
+.omc/
+.claude/
+.vscode/
+CLAUDE.md
+AGENTS.md
+
+# Editor and OS noise
+*.swp
+.DS_Store
