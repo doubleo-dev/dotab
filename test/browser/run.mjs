@@ -539,15 +539,19 @@ const suites = {
 
     // The registry is built anew when the language changes; the surface, loaded by the same function, stays.
     await page.evaluate(`${inTab(lateId, '[data-testid="late-arrived"]')}.__mark = 'the same element'`);
+    // A surface loaded again shows its fallback meanwhile and then takes up the same element, so
+    // the element alone does not tell: every "Loading…" that appears in the tab is counted.
+    await page.evaluate(`(() => { window.__loadings = 0; new MutationObserver((records) => { for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1 && (node.matches('.dotab-tab-loading') || node.querySelector('.dotab-tab-loading'))) window.__loadings += 1; }).observe(dt.body(${JSON.stringify(lateId)}), { childList: true, subtree: true }); return true; })()`);
     await page.evaluate(`dt.setValue(document.querySelector('.dotab-locale-switch select'), 'ko')`);
     await page.frames();
     const retitled = await page.evaluate(`dt.tab(${JSON.stringify(lateId)}).querySelector('.dotab-tab-strip__title').textContent`);
-    // Longer than the surface takes to load: one mounted afresh keeps its old element, hidden, until the new one has come.
+    // Longer than the surface takes to load, so a load begun by the change would have shown by now.
     await sleep(900);
     const keptThrough = await page.evaluate(`${inTab(lateId, '[data-testid="late-arrived"]')}?.__mark ?? null`);
     await page.evaluate(`dt.setValue(document.querySelector('.dotab-locale-switch select'), 'en')`);
     await page.frames();
-    rec.check('resilience.language-keeps', 'a change of language gives the tab its new title and mounts no surface afresh', retitled === '필요할 때 불러오기' && keptThrough === 'the same element', { retitled, keptThrough });
+    const loadings = await page.evaluate('window.__loadings');
+    rec.check('resilience.language-keeps', 'a change of language gives the tab its new title and loads no surface again', retitled === '필요할 때 불러오기' && keptThrough === 'the same element' && loadings === 0, { retitled, keptThrough, loadings });
 
     const faultId = await openIn(top.id, 'fault');
     page.forget();
