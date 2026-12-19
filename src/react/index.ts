@@ -40,8 +40,9 @@ export {
   TopBarSelect,
 } from './TopBar.tsx';
 export type { AppFrameProps, BrandProps, LocaleSwitchProps, TopBarProps, TopBarSelectProps } from './TopBar.tsx';
-export { THEME_STORAGE_KEY, applyTheme, readStoredTheme, useTheme } from './theme.ts';
-export type { Theme, ThemeOptions } from './theme.ts';
+export { useTheme } from './theme.ts';
+export { THEME_STORAGE_KEY, applyTheme, currentTheme, readStoredTheme, storeTheme, toggleTheme } from '../theme.ts';
+export type { Theme, ThemeOptions } from '../theme.ts';
 export { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 
 export { defineTabType, launcherGroups, paletteSlot, tabGlyph, tabNameOf } from './types.ts';

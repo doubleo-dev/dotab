@@ -2,10 +2,11 @@ import { useState, type ReactNode } from 'react';
 
 import { useDotabLabels } from './context.tsx';
 import { useRefresh } from './tab.tsx';
-import type { Theme } from './theme.ts';
+import type { Theme } from '../theme.ts';
 
 /* ── The frame ───────────────────────────────────────────────────────────────────────────────── */
 
+/** What the frame takes: the bar, the content under it, and what floats over both. */
 export interface AppFrameProps {
   /** The bar above the desk: a `TopBar`. */
   readonly topBar?: ReactNode;
@@ -42,6 +43,7 @@ export function AppFrame({ topBar, children, overlay, contentId = 'dotab-content
 
 /* ── The bar and what goes on it ─────────────────────────────────────────────────────────────── */
 
+/** What the top bar takes: the brand at its left and the items at its right. */
 export interface TopBarProps {
   /** The program's mark at the left: a `Brand`, or an image of its own. */
   readonly brand?: ReactNode;
@@ -68,6 +70,7 @@ export function TopBar({ brand, children, className }: TopBarProps) {
   );
 }
 
+/** What the brand takes: the program's name, and a mark or a logo. */
 export interface BrandProps {
   /** The program's name: the text beside the mark, and the logo's alternative text. */
   readonly name: string;
@@ -116,6 +119,7 @@ export function TopBarIdentity({ children, title }: { readonly children: ReactNo
   );
 }
 
+/** What a select on the bar takes: its label, its options and the one chosen. */
 export interface TopBarSelectProps {
   /** What is chosen here; shown small before the select, and only read out where the bar is narrow. */
   readonly label: string;
@@ -187,6 +191,7 @@ export function ThemeToggle({ theme, onToggle }: { readonly theme: Theme; readon
   );
 }
 
+/** What the language switch takes: the languages on offer and the one in use. */
 export interface LocaleSwitchProps {
   readonly locale: string;
   /** The languages on offer, each named in itself (`dotab/locales` has `LOCALE_NAMES`). */
