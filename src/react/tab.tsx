@@ -10,7 +10,7 @@ import {
 
 import type { CreateLinkGroupArgs, RescopeLinkGroupArgs } from '../core/linkGroups.ts';
 import type { LinkGroup, OpenTabArgs, SplitWindowWithTabArgs, TabRecord } from '../core/session.ts';
-import { useDotabEnvironment } from './context.tsx';
+import { useDotabEnvironment, useTopics } from './context.tsx';
 import type { TabTypeDefinition } from './types.ts';
 import type { Update } from './useDotabSession.ts';
 
@@ -174,14 +174,14 @@ export function useLinkedState<T>(key: string, initial: T): readonly [T, (value:
  * other tab (or the program) announces the topic. `null` names no topic and stays 0.
  */
 export function useTopicVersion(topic: string | null): number {
-  const { topics } = useDotabEnvironment();
+  const topics = useTopics();
   const read = useCallback(() => (topic === null ? 0 : topics.version(topic)), [topics, topic]);
   return useSyncExternalStore(topics.subscribe, read, read);
 }
 
 /** The way to say "these changed": every tab reading one of the topics reads again. */
 export function useAnnounce(): (...topics: readonly string[]) => void {
-  return useDotabEnvironment().topics.announce;
+  return useTopics().announce;
 }
 
 /** The topic the top bar's refresh button announces. */
@@ -194,7 +194,7 @@ export const REFRESH_TOPIC = 'dotab:refresh';
  * reload of the browser, which would drop whatever the desk holds unsaved.
  */
 export function useRefresh(): { readonly generation: number; readonly refresh: () => void } {
-  const { topics } = useDotabEnvironment();
+  const topics = useTopics();
   const generation = useTopicVersion(REFRESH_TOPIC);
   const refresh = useCallback(() => topics.announce(REFRESH_TOPIC), [topics]);
   return { generation, refresh };
