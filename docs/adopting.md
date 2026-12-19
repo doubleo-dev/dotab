@@ -33,9 +33,11 @@ behaviour map.
 
 Three things are easy to get wrong:
 
-- **A registry built inside a component** has a new identity on every render. Every open surface
-  then renders with it, and a surface that is loaded on demand is mounted afresh and loses what
-  it held. Build the registry outside, or with `useMemo`.
+- **A registry built inside a component** has a new identity on every render, and every open
+  surface then renders with it. Build it outside, or with `useMemo`. Where it must be built anew
+  now and then (the titles in another language), keep each type's `load` the same function, a
+  thunk of the module: a surface loaded on demand is kept by that function, and one handed a new
+  function on a rebuild is mounted afresh and loses what it held.
 - **A state that names something by an id of the page** (a connection number, an index into a
   list fetched this visit) means nothing after a reload. Name things by what the server calls
   them.

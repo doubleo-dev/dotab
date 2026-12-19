@@ -204,26 +204,29 @@ export function Desk(props: DeskProps) {
 /* ── One tab's body ──────────────────────────────────────────────────────────────────────────── */
 
 /**
- * The surfaces loaded on demand, one lazy component per definition for the life of the page:
+ * The surfaces loaded on demand, one lazy component per `load` function for the life of the page:
  * calling `lazy()` during render would hand React a new component each time and remount the tab.
+ * Kept by the function and not by the definition that names it, so a registry built anew (for
+ * another language, say) with the same functions mounts no surface afresh.
  */
-const LAZY_SURFACES = new WeakMap<TabTypeDefinition, LazyExoticComponent<ComponentType>>();
+type Loader = NonNullable<TabTypeDefinition['load']>;
+const LAZY_SURFACES = new WeakMap<Loader, LazyExoticComponent<ComponentType>>();
 
 function surfaceOf(type: TabTypeDefinition): ComponentType | null {
   if (type.component) return type.component;
   const { load } = type;
   if (!load) return null;
-  let surface = LAZY_SURFACES.get(type);
+  let surface = LAZY_SURFACES.get(load);
   if (!surface) {
     // A load that failed is forgotten: React keeps a rejected lazy component rejected for good,
     // so Retry, or the next tab of the type, must be given a new one to load again.
     surface = lazy(() =>
       load().catch((error: unknown) => {
-        LAZY_SURFACES.delete(type);
+        LAZY_SURFACES.delete(load);
         throw error;
       }),
     );
-    LAZY_SURFACES.set(type, surface);
+    LAZY_SURFACES.set(load, surface);
   }
   return surface;
 }
