@@ -98,6 +98,12 @@ describe('the renderer is thin', () => {
     assert.deepEqual(modules.flatMap((file) => wholeImports(file).map((from) => `${file}: * from ${from}`)), []);
   });
 
+  test("nor anything from the package's root entry, which hands out the whole model", () => {
+    const offending = renderingModules().filter((file) => /\bfrom\s+'(?:\.\.\/)+index\.ts'/.test(readFileSync(join(root, file), 'utf8')));
+    assert.deepEqual(offending, []);
+    assert.match("import { closeTab } from '../index.ts';", /\bfrom\s+'(?:\.\.\/)+index\.ts'/, 'the scan sees such an import');
+  });
+
   test('the scan sees what it must: an operation through the index, under its other name, and a whole module', () => {
     const through = "import { closeTab, closeTreeWindow as shut, type Session } from '../core/index.ts';\nimport * as model from '../core/session.ts';\n";
     const names = [...through.matchAll(new RegExp(String.raw`^import\s+(type\s+)?\{([^}]*)\}\s+from\s+${FROM_THE_MODEL};`, 'gm'))]

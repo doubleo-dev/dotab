@@ -157,7 +157,9 @@ version: a page that missed an event comes back current without a reload of the 
 Only what is announced in the page is seen. Carrying a change made elsewhere is the program's
 part: announce the topic when its server says so, from wherever that is heard
 (`pageTopics().announce('tasks')` needs no component). The page has one bus, which every
-provider uses unless it is handed its own.
+provider uses unless it is handed its own: two desks on one page hear each other's topics, and a
+provider handed a bus of its own hears only that. The bus belongs to the page, so a program that
+renders on a server announces nothing there.
 
 ## 6. Persistence
 
