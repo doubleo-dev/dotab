@@ -26,10 +26,15 @@ export default function ViewerTab() {
     if (Math.abs(element.scrollTop - scrollTop) > 1) element.scrollTop = scrollTop;
   }, [scrollTop, linked, visible]);
 
-  // A cursor moved from elsewhere (the outline, the other viewer) is brought into view.
+  // A cursor moved from elsewhere (the outline, the other viewer) is brought into view: once per
+  // move, and for a move made while this tab was hidden, when it is next shown. Coming back to a
+  // tab whose cursor did not move leaves its place alone.
   const { line } = cursor;
+  const shown = useRef<string | null>(null);
   useEffect(() => {
-    if (!visible) return;
+    const place = `${cursor.docId}:${line}`;
+    if (!visible || shown.current === place) return;
+    shown.current = place;
     scroller.current?.querySelector(`[data-line="${line}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [line, visible, cursor.docId]);
 

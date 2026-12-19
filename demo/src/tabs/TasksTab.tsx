@@ -14,11 +14,14 @@ export default function TasksTab() {
   const changed = useTopicVersion('tasks');
   const { generation } = useRefresh();
   const [tasks, setTasks] = useState<readonly Task[] | null>(null);
+  const [reads, setReads] = useState(0);
 
   useEffect(() => {
     let current = true;
     void fetchTasks().then((read) => {
-      if (current) setTasks(read);
+      if (!current) return;
+      setTasks(read);
+      setReads(taskReads.list);
     });
     return () => {
       current = false;
@@ -30,7 +33,7 @@ export default function TasksTab() {
       <section className="dotab-panel">
         <div className="dotab-panel__header-row">
           <h2 className="dotab-panel__title">Tasks</h2>
-          <span className="dotab-badge" data-testid="tasks-reads">read {taskReads.list} times</span>
+          <span className="dotab-badge" data-testid="tasks-reads">read {reads} times</span>
         </div>
         <p className="dotab-panel__hint">
           Open a task, change it there, and this list follows without being asked.
