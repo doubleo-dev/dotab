@@ -7,7 +7,7 @@ export { DotabProvider } from './DotabProvider.tsx';
 export type { DotabProviderProps } from './DotabProvider.tsx';
 export { useDotabSession } from './useDotabSession.ts';
 export type { DotabActions, DotabHandle, Update, UseDotabSessionOptions } from './useDotabSession.ts';
-export { dragTypes, useDotab, useDotabEnvironment, useDotabLabels } from './context.tsx';
+export { dragTypes, useDotab, useDotabEnvironment, useDotabLabels, useTopics } from './context.tsx';
 export type { DotabEnvironment } from './context.tsx';
 
 export { Desk } from './Desk.tsx';
@@ -51,7 +51,7 @@ export type { LauncherCategory, LauncherGroup, TabTypeDefinition } from './types
 /* The parts the desk is composed of, for a program that composes one of its own. */
 export { DeskWindow } from './DeskWindow.tsx';
 export type { DeskWindowProps } from './DeskWindow.tsx';
-export { TabStrip, readTabDrag } from './TabStrip.tsx';
+export { TabStrip, readTabDrag, tabDragPayload } from './TabStrip.tsx';
 export type { TabStripProps } from './TabStrip.tsx';
 export { TabLauncher } from './TabLauncher.tsx';
 export type { TabLauncherProps } from './TabLauncher.tsx';

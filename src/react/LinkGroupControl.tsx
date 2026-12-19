@@ -44,17 +44,20 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
     <div className="dotab-link-control">
       <label className="dotab-field dotab-field--inline">
         <span className="dotab-field__label">{labels.linkGroup}</span>
+        {/* A group's option carries its id behind a prefix, so no id a stored session holds can
+            be taken for "none" or for "new". */}
         <select
-          value={current?.id ?? ''}
+          value={current ? `g:${current.id}` : ''}
           onChange={(event) => {
-            if (event.target.value === '+new') props.onCreateGroup();
-            else props.onSetGroup(event.target.value || null);
+            const chosen = event.target.value;
+            if (chosen === '+new') props.onCreateGroup();
+            else props.onSetGroup(chosen.startsWith('g:') ? chosen.slice(2) : null);
           }}
           title={labels.linkGroup}
         >
           <option value="">{labels.noLinkGroup}</option>
           {props.linkGroups.map((group) => (
-            <option key={group.id} value={group.id}>{group.name}</option>
+            <option key={group.id} value={`g:${group.id}`}>{group.name}</option>
           ))}
           <option value="+new">{labels.newLinkGroup}</option>
         </select>

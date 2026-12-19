@@ -16,9 +16,19 @@ export function readTabDrag(
 ): { readonly tabId: string; readonly fromWindowId: string } | null {
   const raw = dataTransfer.getData(type);
   if (!raw) return null;
-  const separator = raw.indexOf(':');
-  if (separator <= 0) return null;
-  return { fromWindowId: raw.slice(0, separator), tabId: raw.slice(separator + 1) };
+  try {
+    const payload: unknown = JSON.parse(raw);
+    if (!Array.isArray(payload) || payload.length !== 2) return null;
+    const [fromWindowId, tabId] = payload as readonly unknown[];
+    return typeof fromWindowId === 'string' && typeof tabId === 'string' ? { fromWindowId, tabId } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A dragged tab's payload: the window it leaves and its id, as JSON, so an id may hold any character. */
+export function tabDragPayload(fromWindowId: string, tabId: string): string {
+  return JSON.stringify([fromWindowId, tabId]);
 }
 
 /**
@@ -57,7 +67,7 @@ export function TabStrip(props: TabStripProps) {
   const [dropIndex, setDropIndex] = useState<number | null>(null);
 
   function handleDragStart(event: ReactDragEvent, tabId: string) {
-    event.dataTransfer.setData(dragType, `${props.windowId}:${tabId}`);
+    event.dataTransfer.setData(dragType, tabDragPayload(props.windowId, tabId));
     event.dataTransfer.effectAllowed = 'move';
   }
 
