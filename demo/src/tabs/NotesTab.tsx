@@ -31,6 +31,15 @@ export default function NotesTab() {
   });
   return (
     <div className="dotab-page dotab-page--full-width demo-notes" data-testid="notes" ref={root}>
+      <label className="dotab-field dotab-field--inline">
+        <span className="dotab-field__label">This tab's title</span>
+        <input
+          value={tab.tab.title ?? ''}
+          placeholder={tab.type?.title}
+          onChange={(event) => tab.setTitle(event.target.value === '' ? null : event.target.value)}
+          data-testid="notes-title"
+        />
+      </label>
       <label className="dotab-field demo-notes__field">
         <span className="dotab-field__label">Notes, kept with the desk</span>
         <textarea

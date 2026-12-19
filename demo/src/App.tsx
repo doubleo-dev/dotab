@@ -18,6 +18,7 @@ import {
   useDotab,
   useTheme,
   type LauncherCategory,
+  type Session,
   type TabTypeDefinition,
 } from 'dotab';
 import { DOTAB_LOCALES, LOCALE_NAMES, labelsFor, type DotabLocale } from 'dotab/locales';
@@ -38,6 +39,33 @@ import ViewerTab from './tabs/ViewerTab.tsx';
 /** Everything a tab of the demo may hold. */
 type DemoState = DocumentState | NotesState | TaskState | null;
 
+/**
+ * The desk as the demo keeps it: the session, and one value of the demo's own beside it, whether
+ * the About tab is open. `followAbout` is the rule that ties the one to the other; the provider
+ * applies it after every operation, and the top bar's button reads the value.
+ */
+type DemoSession = Session<DemoState, SharedCursor> & { readonly aboutOpen?: boolean };
+
+function followAbout(session: Session<DemoState, SharedCursor>): Session<DemoState, SharedCursor> {
+  const open = session.tabs.some((tab) => tab.typeId === 'about');
+  if ((session as DemoSession).aboutOpen === open) return session;
+  const next: DemoSession = { ...session, aboutOpen: open };
+  return next;
+}
+
+/** What the demo's checks read: the failures the desk told the program of, and the refreshes. */
+const demoLog: { errors: { tab: string; message: string }[]; refreshes: number } = { errors: [], refreshes: 0 };
+Object.assign(window, { demoLog });
+
+/** How often the type that fails its first load has been asked for. */
+let flakyLoads = 0;
+
+/** The brand as a picture, one per theme: the mark, and the name in that theme's ink. */
+const logo = (ink: string): string => `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="22" viewBox="0 0 112 22"><rect width="30" height="22" rx="4" fill="#4fd1c5"/><text x="15" y="16" text-anchor="middle" font-family="monospace" font-weight="700" font-size="13" fill="#04231f">DO</text><text x="38" y="16" font-family="sans-serif" font-weight="700" font-size="15" letter-spacing="1" fill="${ink}">DOTAB</text></svg>`,
+)}`;
+const LOGOS = { dark: logo('#e6eaf0'), light: logo('#16202b') };
+
 const THEME_KEY = 'dotab.demo.theme';
 const LOCALE_KEY = 'dotab.demo.locale';
 const DESK_KEY = 'dotab.demo.desk.v1';
@@ -46,13 +74,13 @@ const DESK_KEY = 'dotab.demo.desk.v1';
 const WORDS = {
   en: {
     notes: 'Notes', tasks: 'Tasks', task: 'Task', viewer: 'Viewer', outline: 'Outline', pulse: 'Pulse',
-    fault: 'Fault', late: 'Loaded on demand', controls: 'Controls', about: 'About',
+    fault: 'Fault', late: 'Loaded on demand', flaky: 'Loads at the second try', controls: 'Controls', about: 'About',
     work: 'Work', linked: 'Linked', checks: 'Checks', role: 'Role', engineer: 'Engineer', visitor: 'Visitor',
     pair: 'Linked pair', aboutThis: 'About this desk',
   },
   ko: {
     notes: '메모', tasks: '작업', task: '작업', viewer: '보기', outline: '개요', pulse: '맥박',
-    fault: '오류', late: '필요할 때 불러오기', controls: '컨트롤', about: '정보',
+    fault: '오류', late: '필요할 때 불러오기', flaky: '두 번째에 불러오기', controls: '컨트롤', about: '정보',
     work: '업무', linked: '링크', checks: '점검', role: '역할', engineer: '엔지니어', visitor: '방문자',
     pair: '링크된 쌍', aboutThis: '이 데스크 정보',
   },
@@ -90,6 +118,14 @@ function makeTypes(words: Words): readonly TabTypeDefinition[] {
       id: 'late', title: words.late, icon: 'LD', category: 'checks',
       // Held back for a moment so the "Loading…" a slow network would show can be seen.
       load: () => new Promise((resolve) => setTimeout(resolve, 400)).then(() => import('./tabs/LateTab.tsx')),
+    }),
+    defineTabType({
+      id: 'flaky', title: words.flaky, icon: 'FL', category: 'checks',
+      // Fails the first time it is asked for, as a load over a network may; Retry loads it again.
+      load: () => {
+        flakyLoads += 1;
+        return flakyLoads === 1 ? Promise.reject(new Error('The demo failed this load on purpose.')) : import('./tabs/LateTab.tsx');
+      },
     }),
     defineTabType({ id: 'about', title: words.about, icon: 'AB', launchable: false, component: AboutTab }),
   ];
@@ -146,15 +182,37 @@ export default function App() {
       storageKey={DESK_KEY}
       decode={{ isTabState: isDemoState, isShared: isSharedCursor }}
       initialSession={() => firstVisit<DemoState>(lookup)}
+      reconcile={followAbout}
       labels={labelsFor(locale)}
     >
       <OpenIntents />
       <AppFrame
         topBar={<DemoTopBar words={words} locale={locale} onLocale={setLocale} role={role} onRole={setRole} />}
       >
-        <Desk categories={categories} offers={offers} />
+        <DemoDesk categories={categories} offers={offers} />
       </AppFrame>
     </DotabProvider>
+  );
+}
+
+/**
+ * The desk as a program might well write it: under a component that reads the session, and so
+ * renders with every change of it, and handed a `loading` and an `onTabError` written in place.
+ * Neither makes a surface render again. `?collapse=never` keeps the windows at any width.
+ */
+function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; readonly offers: (type: TabTypeDefinition) => boolean }) {
+  const { session } = useDotab<DemoState, SharedCursor>();
+  const never = new URLSearchParams(window.location.search).get('collapse') === 'never';
+  return (
+    <Desk
+      categories={props.categories}
+      offers={props.offers}
+      collapseQuery={never ? null : undefined}
+      loading={<div className="dotab-tab-loading" data-open-tabs={session.tabs.length}>Loading…</div>}
+      onTabError={(error, _info, tab) => {
+        demoLog.errors.push({ tab: tab.id, message: error.message });
+      }}
+    />
   );
 }
 
@@ -191,9 +249,10 @@ function DemoTopBar(props: {
 }) {
   const { words } = props;
   const { theme, toggle } = useTheme({ storageKey: THEME_KEY });
-  const { actions, types } = useDotab<DemoState, SharedCursor>();
+  const { actions, types, session } = useDotab<DemoState, SharedCursor>();
+  const aboutOpen = (session as DemoSession).aboutOpen === true;
   return (
-    <TopBar brand={<Brand name="DOTAB" mark="DO" theme={theme} />}>
+    <TopBar brand={<Brand name="DOTAB" logo={LOGOS} theme={theme} />}>
       <button
         type="button"
         className="dotab-button dotab-button--small"
@@ -210,14 +269,18 @@ function DemoTopBar(props: {
       />
       <span className="dotab-badge dotab-badge--muted">demo</span>
       <TopBarIdentity>demo · {props.role === 'engineer' ? words.engineer : words.visitor}</TopBarIdentity>
-      <TopBarButton glyph="?" label={words.aboutThis} onClick={() => actions.openTab({ typeId: 'about' })} testId="demo-about" />
+      <TopBarButton glyph="?" label={words.aboutThis} pressed={aboutOpen} onClick={() => actions.openTab({ typeId: 'about' })} testId="demo-about" />
       <ThemeToggle theme={theme} onToggle={toggle} />
       <LocaleSwitch
         locale={props.locale}
         locales={DOTAB_LOCALES.map((value) => ({ value, label: LOCALE_NAMES[value] }))}
         onChange={(value) => props.onLocale(value as DotabLocale)}
       />
-      <RefreshButton />
+      <RefreshButton
+        onRefresh={() => {
+          demoLog.refreshes += 1;
+        }}
+      />
     </TopBar>
   );
 }
