@@ -508,6 +508,11 @@ const suites = {
     rec.check('topics.refresh', 'the top bar\'s refresh makes the list read again, and the button rests for a moment and comes back', readAgain && rested && back, { readsBefore, rested, back });
     rec.check('topics.refresh-told', 'and the program is told of the press, once', await page.evaluate('demoLog.refreshes') === 1, await page.evaluate('demoLog.refreshes'));
 
+    const readsNow = await page.evaluate(`${inTab(tasksId, '[data-testid="tasks-reads"]')}.textContent`);
+    await page.evaluate(`demoTopics.announce('tasks')`);
+    const heard = await page.settles(`${inTab(tasksId, '[data-testid="tasks-reads"]')}.textContent !== ${JSON.stringify(readsNow)}`);
+    rec.check('topics.from-outside', 'a topic announced on the page\'s bus by what is no component reaches the desk\'s tabs', heard, readsNow);
+
     quiet(page, 'topics');
     await page.close();
   },
