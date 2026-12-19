@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
@@ -16,8 +20,33 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "jsx": "react-jsx",
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "dotab": [
+        "./src/index.ts"
+      ],
+      "dotab/core": [
+        "./src/core/index.ts"
+      ],
+      "dotab/locales": [
+        "./src/locales/index.ts"
+      ],
+      "dotab/vanilla": [
+        "./src/vanilla/index.ts"
+      ]
+    }
   },
-  "include": ["src", "test", "demo", "scripts"],
-  "exclude": ["node_modules", "dist", "demo/dist"]
+  "include": [
+    "src",
+    "test",
+    "demo",
+    "scripts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "demo/dist"
+  ]
 }

@@ -9,8 +9,14 @@
     "sourceMap": true,
     "rootDir": "src",
     "outDir": "dist",
-    "types": []
+    "types": [],
+    "paths": {}
   },
-  "include": ["src"],
-  "exclude": ["node_modules", "dist"]
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
 }

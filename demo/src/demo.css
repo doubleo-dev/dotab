@@ -1,0 +1,123 @@
+/* The demo's own surfaces, drawn with the library's tokens and nothing else. */
+
+.demo-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--dotab-border);
+  background: var(--dotab-bg-panel);
+}
+
+.demo-document {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.demo-document__lines {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 0;
+  font-family: var(--dotab-font-mono);
+  font-size: 12px;
+}
+.demo-document__line {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 1px 12px;
+  background: none;
+  border: none;
+  color: var(--dotab-text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.demo-document__line:hover {
+  background: var(--dotab-bg-panel-muted);
+}
+.demo-document__line--heading {
+  color: var(--dotab-text);
+  font-weight: 700;
+}
+.demo-document__line--cursor {
+  background: var(--dotab-accent-soft);
+  color: var(--dotab-text);
+  box-shadow: inset 2px 0 0 var(--dotab-accent);
+}
+.demo-document__number {
+  flex: 0 0 4ch;
+  text-align: right;
+  color: var(--dotab-text-faint);
+}
+
+.demo-outline {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+}
+.demo-outline__heading {
+  width: 100%;
+  padding: 4px 8px;
+  background: none;
+  border: none;
+  border-radius: var(--dotab-radius);
+  color: var(--dotab-text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.demo-outline__heading:hover {
+  background: var(--dotab-bg-panel-muted);
+}
+.demo-outline__heading--current {
+  background: var(--dotab-accent-soft);
+  color: var(--dotab-text);
+}
+
+.demo-empty {
+  margin: 0;
+  padding: 24px;
+  color: var(--dotab-text-muted);
+}
+
+.demo-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.demo-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.demo-pulse {
+  margin: 0 0 10px;
+  font-family: var(--dotab-font-mono);
+  font-size: 32px;
+}
+
+.demo-notes {
+  height: 100%;
+}
+.demo-notes__field {
+  flex: 1;
+  min-height: 0;
+}
+.demo-notes__field textarea {
+  flex: 1;
+  min-height: 120px;
+  resize: none;
+  font-family: var(--dotab-font-mono);
+}
