@@ -1002,6 +1002,9 @@ const asked = process.argv.slice(2);
 const unknownSuites = asked.filter((name) => !(name in suites));
 if (unknownSuites.length > 0) {
   console.error(`no such suite: ${unknownSuites.join(', ')} (there are: ${Object.keys(suites).join(', ')})`);
+  // The browser and the demo's server are up by now: left running they would keep this process alive for good.
+  await chrome.stop();
+  await demo.stop();
   process.exitCode = 2;
 } else {
   const started = Date.now();
