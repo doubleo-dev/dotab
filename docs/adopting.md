@@ -112,6 +112,9 @@ Each of these is deliberate.
   without a focus there.
 - **Resizing a split** to the ratio it already has returns the same tree, and a ratio that is not
   a number moves nothing.
+- **A divider states `touch-action: none`**: a drag by touch on it resizes the windows, where the
+  application's divider left a touch to the browser's own panning, which takes the pointer from
+  the divider and so ends the resize.
 - **A link-group operation refuses a tab that is not open**, so no group can hold a member that
   does not exist.
 - **A tab's state is compared by value** before it is replaced, whatever its shape.
@@ -141,6 +144,10 @@ Each of these is deliberate.
   place of a permission list. To keep the launcher fail-closed, the predicate answers `false` for
   a gated type until the permissions have loaded.
 - **The words are a prop**, and the theme toggle is told the theme rather than holding it.
+- **The language select is named by a label**: it carries `aria-label` with the word for
+  "Language", so a screen reader calls it the language switch. The application's compact label
+  was `display: none`, which left its select with no name at all: a screen reader read out only
+  the language it showed.
 - **The theme is kept under `dotab.theme`** unless a key is given; the application's is
   `celltrace.theme`.
 - **The session knows nothing of the assistant panel**: its state is a field of the application's
