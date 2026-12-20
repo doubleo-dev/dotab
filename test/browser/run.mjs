@@ -57,6 +57,13 @@ const suites = {
     rec.check('first.tooltip', "a tab named after what it shows has its kind and the whole name for a tooltip, and a tab under its type's title has none",
       same(tips, [['Warehouse handbook', 'Viewer: Warehouse handbook'], ['Notes', null], ['Outline', null], ['Tasks', null]]), tips);
 
+    const strips = await page.evaluate(`dt.windows().map((w) => { const strip = document.querySelector('.dotab-window[data-window-id="' + w.id + '"] .dotab-tab-strip'); return { role: strip.getAttribute('role'), tabs: dt.all('.dotab-tab-strip__tab', strip).map((t) => ({ role: t.getAttribute('role'), child: t.parentElement === strip, selected: t.getAttribute('aria-selected'), front: t.dataset.tabId === w.active })) }; })`);
+    rec.check('first.strip-roles', 'every strip is a tab list holding its tabs, and the tab in front of its window is the one selected',
+      strips.length === 3 && strips.every((s) => s.role === 'tablist' && s.tabs.length > 0 && s.tabs.every((t) => t.role === 'tab' && t.child && t.selected === String(t.front))), strips);
+    const dividers = await page.evaluate(`dt.all('.dotab-divider').map((d) => ({ role: d.getAttribute('role'), orientation: d.getAttribute('aria-orientation'), focusable: d.tabIndex >= 0, ...dt.box(d) }))`);
+    rec.check('first.divider-roles', 'every divider is a separator that says which way it runs, upright between windows side by side, and takes no focus',
+      dividers.length === 2 && dividers.every((d) => d.role === 'separator' && !d.focusable && d.orientation === (d.h > d.w ? 'vertical' : 'horizontal')), dividers);
+
     const bodies = await page.evaluate(`dt.all('.dotab-tab-body').map((b) => ({ id: b.dataset.tabId, hidden: b.hidden, drawn: getComputedStyle(b).display !== 'none', ...dt.box(b), header: dt.box(dt.windowOf(b.dataset.tabId).querySelector('.dotab-window__header')), window: dt.box(dt.windowOf(b.dataset.tabId)) }))`);
     rec.check('first.bodies-mounted', 'every open tab has a body, and only the tab in front of each window is shown and drawn',
       bodies.length === 4 && same(bodies.filter((b) => !b.hidden).map((b) => b.id), [left.active, top.active, bottom.active]) && bodies.every((b) => b.drawn === !b.hidden), bodies.map((b) => [b.id, b.hidden, b.drawn]));
