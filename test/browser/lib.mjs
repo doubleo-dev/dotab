@@ -292,7 +292,10 @@ export const TOOLKIT = `(() => {
     choose: (typeId) => { document.querySelector('.dotab-launcher__menu .dotab-launcher__entry[data-tab-type="' + typeId + '"]').click(); return true; },
     /**
      * A tab or a window handle dragged and dropped, as the browser tells the page: the events
-     * carry one DataTransfer. Answers the words of the zone lit under the pointer, if any.
+     * carry one DataTransfer. Answers the words of the zone lit under the pointer, if any, and
+     * what the browser finds under the pointer meanwhile (\`under\`, 'the target' when it is the
+     * target itself): the events are dispatched on the target, so only this says whether a real
+     * drag would reach it.
      */
     drag: async (source, target, at = 'centre') => {
       if (!source || !target) return 'missing ' + (!source ? 'source' : 'target');
@@ -308,9 +311,11 @@ export const TOOLKIT = `(() => {
       fire(target, 'dragover');
       const zone = document.querySelector('.dotab-window__drop-zone-label')?.textContent ?? null;
       const dragging = !!document.querySelector('.dotab-plane--dragging');
+      const hit = document.elementFromPoint(x, y);
+      const under = hit === target ? 'the target' : hit === null ? null : hit.getAttribute('class') ?? hit.nodeName;
       fire(target, 'drop'); fire(source.isConnected ? source : document.body, 'dragend');
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      return { zone, types, dragging };
+      return { zone, types, dragging, under };
     },
     /** What the browser keeps for the page under a key, parsed. */
     stored: (key) => { const raw = localStorage.getItem(key); return raw === null ? null : JSON.parse(raw); },

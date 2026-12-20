@@ -275,6 +275,9 @@ const suites = {
     const beside = seen.find((w) => w.id === bottom.id);
     rec.check('tabs.drop-edge', 'a tab dropped on the right edge of a window splits it and takes the new half, focused',
       zone.zone === 'Split right' && seen.length === 4 && same(split.tabs, [notesId]) && split.focused && split.x === beside.x + beside.w + 6 && split.y === beside.y, { zone, split, beside });
+    // The drop point lies over the tab in front of that window, and inside the zone lit for it.
+    rec.check('tabs.drag-reaches-body', 'while a tab is dragged the browser finds the window body under the pointer: neither the tab body over it nor the lit zone takes the drag',
+      zone.under === 'the target', zone);
 
     zone = await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(notesId)}), document.querySelector('.dotab-window[data-window-id="${left.id}"] .dotab-window__body'), 'centre')`);
     seen = await windows(page);
