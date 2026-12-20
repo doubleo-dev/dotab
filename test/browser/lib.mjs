@@ -210,6 +210,13 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
     async type(text) {
       await send('Input.insertText', { text });
     },
+    /** What a screen reader is told an element is called: its name in the browser's accessibility tree. */
+    async accessibleName(expression) {
+      const { result } = await send('Runtime.evaluate', { expression });
+      if (result.objectId === undefined) return null;
+      const { nodes } = await send('Accessibility.getPartialAXTree', { objectId: result.objectId, fetchRelatives: false });
+      return nodes[0]?.name?.value ?? null;
+    },
     /**
      * The browser's own tab hidden, or shown again, as the page is told of it:
      * `document.visibilityState` answers so and `visibilitychange` is fired. Headless Chrome

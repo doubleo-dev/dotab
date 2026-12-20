@@ -731,6 +731,29 @@ const suites = {
       seen.length === wide.length && seen.every((w, index) => same([w.x, w.y, w.w, w.h], [wide[index].x, wide[index].y, wide[index].w, wide[index].h])) && home !== undefined && home.tabs.includes(focusedTab),
       { wide: wide.map((w) => [w.x, w.y, w.w, w.h, w.tabs]), now: seen.map((w) => [w.x, w.y, w.w, w.h, w.tabs]) });
 
+    // At 480 pixels the demo's bar does not fit on one line.
+    const roleSelect = `document.querySelector('.dotab-topbar__item select')`;
+    const languageSelect = `document.querySelector('.dotab-locale-switch select')`;
+    await page.viewport(1440, 900);
+    const wideNames = { role: await page.accessibleName(roleSelect), language: await page.accessibleName(languageSelect) };
+    await page.viewport(480, 900);
+    const bar = await page.evaluate(`(() => {
+      const bar = document.querySelector('.dotab-topbar');
+      const items = [...bar.children].filter((child) => !child.classList.contains('dotab-topbar__spacer') && getComputedStyle(child).display !== 'none');
+      return { bar: dt.box(bar), items: items.map((item) => dt.box(item)), content: dt.box(document.querySelector('.dotab-frame__content')), inner: [innerWidth, innerHeight], scroll: [document.documentElement.scrollWidth, document.documentElement.scrollHeight] };
+    })()`);
+    const [brand] = bar.items;
+    const inside = (item) => item.x >= bar.bar.x && item.x + item.w <= bar.bar.x + bar.bar.w && item.y >= bar.bar.y && item.y + item.h <= bar.bar.y + bar.bar.h;
+    rec.check('collapse.bar-wraps', 'a bar too long for the window wraps onto a second line that it holds, and the content starts under it and ends at the foot of the window',
+      bar.items.some((item) => item.y >= brand.y + brand.h) && bar.items.every(inside) && bar.bar.x + bar.bar.w <= bar.inner[0]
+        && bar.content.y === bar.bar.y + bar.bar.h && bar.content.y + bar.content.h === bar.inner[1] && bar.scroll[0] <= bar.inner[0] && bar.scroll[1] <= bar.inner[1], bar);
+    const label = await page.evaluate(`(() => { const label = document.querySelector('.dotab-topbar__item .dotab-topbar__label'); return { ...dt.box(label), display: getComputedStyle(label).display }; })()`);
+    const narrowNames = { role: await page.accessibleName(roleSelect), language: await page.accessibleName(languageSelect) };
+    rec.check('collapse.labels-named', "where the bar is narrow a picker's label goes from sight but not from a screen reader: its select keeps the name it has where the bar is wide, and the language select is named Language at both widths",
+      label.display !== 'none' && label.w <= 1 && label.h <= 1 && wideNames.role?.toLowerCase() === 'role' && narrowNames.role === wideNames.role
+        && wideNames.language === 'Language' && narrowNames.language === 'Language', { label, wideNames, narrowNames });
+    await page.viewport(1440, 900);
+
     quiet(page, 'collapse');
     await page.close();
 
