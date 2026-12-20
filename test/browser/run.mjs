@@ -82,12 +82,29 @@ const suites = {
   async launcher() {
     const page = await open();
     const [left, top, bottom] = await windows(page);
+    const toggleOf = (windowId) => `document.querySelector('.dotab-window[data-window-id="${windowId}"] .dotab-launcher__toggle')`;
 
-    await page.evaluate(`dt.openLauncher(${JSON.stringify(top.id)})`);
+    // Where the menu stands the first moment it is in the page: an observer of the document is
+    // called before the browser paints again.
+    await page.evaluate(`(() => {
+      window.__firstMenu = null;
+      const observer = new MutationObserver(() => {
+        const menu = document.querySelector('body > .dotab-launcher__menu');
+        if (menu === null) return;
+        observer.disconnect();
+        const toggle = ${toggleOf(top.id)}.getBoundingClientRect();
+        window.__firstMenu = { menu: [dt.box(menu).x, dt.box(menu).y], toggle: [Math.round(toggle.left), Math.round(toggle.bottom)] };
+      });
+      observer.observe(document.body, { childList: true });
+      return dt.openLauncher(${JSON.stringify(top.id)});
+    })()`);
     await page.waitFor('the menu', 'dt.menu() !== null');
-    const placed = await page.evaluate(`({ menu: dt.menu(), toggle: document.querySelector('.dotab-window[data-window-id="${top.id}"] .dotab-launcher__toggle').getBoundingClientRect().toJSON() })`);
+    const placed = await page.evaluate(`({ menu: dt.menu(), toggle: ${toggleOf(top.id)}.getBoundingClientRect().toJSON() })`);
     rec.check('launcher.anchored', 'the menu opens under the "+" it was opened from',
       near(placed.menu.x, placed.toggle.left) && near(placed.menu.y, placed.toggle.bottom), { menu: [placed.menu.x, placed.menu.y], toggle: [placed.toggle.left, placed.toggle.bottom] });
+    const firstSeen = await page.evaluate('window.__firstMenu');
+    rec.check('launcher.placed-before-paint', 'and is there from the moment it is in the page, before it is first painted',
+      firstSeen !== null && near(firstSeen.menu[0], firstSeen.toggle[0]) && near(firstSeen.menu[1], firstSeen.toggle[1]), firstSeen);
     rec.check('launcher.groups', 'the menu lists the types under their headings in the given order, without the two kept off it',
       same(placed.menu.groups, [
         { title: 'Work', entries: ['notes', 'tasks', 'controls'] },
@@ -151,6 +168,34 @@ const suites = {
     rec.check('launcher.inline-opens', 'a type chosen there opens in that window',
       same(seen.find((w) => w.id === fresh.id)?.titles, ['Controls']), seen.map((w) => w.titles));
     await page.shot('controls-dark');
+
+    // The menu follows its "+" when the strip it sits in scrolls and when the window is resized:
+    // tabs enough for the strip to scroll, the strip scrolled to its end, and the menu opened there.
+    const strip = `document.querySelector('.dotab-window[data-window-id="${top.id}"] .dotab-tab-strip')`;
+    for (let opened = 0; opened < 12 && await page.evaluate(`${strip}.scrollWidth < ${strip}.clientWidth + 120`); opened += 1) {
+      await page.evaluate(`dt.openLauncher(${JSON.stringify(top.id)})`);
+      await page.waitFor('the menu', 'dt.menu() !== null');
+      await page.evaluate(`dt.choose('pulse')`);
+      await page.frames();
+    }
+    await page.evaluate(`${strip}.scrollLeft = ${strip}.scrollWidth`);
+    await page.frames();
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(top.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    const anchor = () => page.evaluate(`(() => { const toggle = ${toggleOf(top.id)}.getBoundingClientRect(); return { toggle: [Math.round(toggle.left), Math.round(toggle.bottom)], menu: [dt.menu().x, dt.menu().y] }; })()`);
+    const under = `(() => { const toggle = ${toggleOf(top.id)}.getBoundingClientRect(); const menu = dt.menu(); return Math.abs(menu.x - toggle.left) <= 1 && Math.abs(menu.y - toggle.bottom) <= 1; })()`;
+    const atOpen = await anchor();
+    await page.evaluate(`${strip}.scrollLeft -= 80`);
+    await page.settles(under, 1000);
+    const scrolled = await anchor();
+    await page.viewport(1200, 900);
+    await page.settles(under, 1000);
+    const resized = await anchor();
+    await page.press('Escape');
+    await page.viewport(1440, 900);
+    const follows = (seen) => near(seen.menu[0], seen.toggle[0]) && near(seen.menu[1], seen.toggle[1]);
+    rec.check('launcher.follows', 'the menu follows its "+" when the strip it sits in scrolls and when the window is resized',
+      follows(scrolled) && follows(resized) && Math.abs(scrolled.toggle[0] - atOpen.toggle[0]) >= 40 && Math.abs(resized.toggle[0] - scrolled.toggle[0]) >= 40, { atOpen, scrolled, resized });
 
     quiet(page, 'launcher');
     await page.close();
