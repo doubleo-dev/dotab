@@ -53,6 +53,9 @@ const suites = {
     const badges = await page.evaluate(`[...document.querySelectorAll('.dotab-tab-strip__tab')].map((t) => dt.badge(t.dataset.tabId))`);
     rec.check('first.badges', 'the viewer and the outline carry the badge of one link group, named Amber, and the other tabs none',
       same(badges, [{ slot: 0, name: 'Amber' }, null, { slot: 0, name: 'Amber' }, null]), badges);
+    const tips = await page.evaluate(`dt.all('.dotab-tab-strip__tab').map((t) => [t.querySelector('.dotab-tab-strip__title').textContent, t.querySelector('.dotab-tab-strip__select').getAttribute('title')])`);
+    rec.check('first.tooltip', "a tab named after what it shows has its kind and the whole name for a tooltip, and a tab under its type's title has none",
+      same(tips, [['Warehouse handbook', 'Viewer: Warehouse handbook'], ['Notes', null], ['Outline', null], ['Tasks', null]]), tips);
 
     const bodies = await page.evaluate(`dt.all('.dotab-tab-body').map((b) => ({ id: b.dataset.tabId, hidden: b.hidden, drawn: getComputedStyle(b).display !== 'none', ...dt.box(b), header: dt.box(dt.windowOf(b.dataset.tabId).querySelector('.dotab-window__header')), window: dt.box(dt.windowOf(b.dataset.tabId)) }))`);
     rec.check('first.bodies-mounted', 'every open tab has a body, and only the tab in front of each window is shown and drawn',
@@ -499,6 +502,26 @@ const suites = {
     await page.evaluate(`${inTab(secondTask, '[data-testid="task-toggle"]')}.click()`);
     const done = await page.settles(`${inTab(firstTask, '[data-testid="task-state"]')}.textContent === 'done' && dt.body(${JSON.stringify(tasksId)}).querySelector('tr[data-task="t1"]').cells[1].textContent === 'done'`);
     rec.check('topics.mutual', 'a change made in the second tab reaches the first and the list as well', done, await rows());
+
+    const long = 'Count aisle 5, then every shelf of the cold store, twice over';
+    await page.evaluate(`dt.setValue(${inTab(firstTask, '[data-testid="task-title"]')}, ${JSON.stringify(long)})`);
+    await page.evaluate(`${inTab(firstTask, '[data-testid="task-save"]')}.click()`);
+    await page.waitFor('the long name on the strip', `dt.tab(${JSON.stringify(firstTask)}).querySelector('.dotab-tab-strip__title').textContent === ${JSON.stringify(long)}`);
+    await page.frames();
+    // The width of 28 characters in the title's own face, measured beside it.
+    const cut = await page.evaluate(`(() => {
+      const title = dt.tab(${JSON.stringify(firstTask)}).querySelector('.dotab-tab-strip__title');
+      const style = getComputedStyle(title);
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position: absolute; visibility: hidden; display: inline-block; width: 28ch';
+      for (const name of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle']) probe.style[name] = style[name];
+      document.body.append(probe);
+      const width28 = probe.getBoundingClientRect().width;
+      probe.remove();
+      return { width: title.getBoundingClientRect().width, width28, cut: title.scrollWidth > title.clientWidth, overflow: style.textOverflow, tip: title.closest('.dotab-tab-strip__select').getAttribute('title') };
+    })()`);
+    rec.check('topics.strip-long-name', 'a long name is cut with an ellipsis at the width of 28 characters, and its tooltip holds the kind and the whole name',
+      near(cut.width, cut.width28) && cut.cut && cut.overflow === 'ellipsis' && cut.tip === `Task: ${long}`, cut);
 
     const readsBefore = await page.evaluate(`${inTab(tasksId, '[data-testid="tasks-reads"]')}.textContent`);
     await page.evaluate(`document.querySelector('[data-testid="dotab-refresh"]').click()`);
