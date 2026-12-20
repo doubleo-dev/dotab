@@ -462,6 +462,9 @@ const suites = {
     const afterNew = await page.evaluate(`[${inTab(secondId, '[data-testid="viewer-lines"]')}.scrollTop, ${inTab(viewerId, '[data-testid="viewer-lines"]')}.scrollTop]`);
     rec.check('links.new-group-still', 'making a group moves nothing: the tab that left a group kept the place it last showed, and gives it to the group it makes',
       Math.abs(afterNew[0] - 900) <= 1 && Math.abs(afterNew[1] - 900) > 1, afterNew);
+    const tints = await page.evaluate(`(() => { const tint = (badge) => (badge ? getComputedStyle(badge).backgroundColor : null); return { control: tint(${inTab(secondId, '.dotab-link-control__current .dotab-link-badge')}), strip: tint(dt.tab(${JSON.stringify(secondId)}).querySelector('.dotab-link-badge')), amber: tint(dt.tab(${JSON.stringify(viewerId)}).querySelector('.dotab-link-badge')) }; })()`);
+    rec.check('links.control-badge', "the link control wears its group's tint beside the name: the strip badge's, not another group's",
+      tints.control !== null && tints.control === tints.strip && tints.control !== tints.amber, tints);
 
     // A name typed in the control and Enter pressed: the field keeps the focus, nothing blurs it.
     const rename = inTab(secondId, '.dotab-link-control__rename');
