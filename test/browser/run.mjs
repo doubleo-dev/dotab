@@ -802,12 +802,14 @@ const suites = {
     // The hook and the sheet hold one breakpoint: the desk and the bar change at the same width.
     const form = async (width) => {
       await page.viewport(width, 900);
-      return page.evaluate(`({ windows: dt.windows().length, wrap: getComputedStyle(document.querySelector('.dotab-topbar')).flexWrap, identity: getComputedStyle(document.querySelector('.dotab-topbar__identity')).display })`);
+      return page.evaluate(`({ windows: dt.windows().length, wrap: getComputedStyle(document.querySelector('.dotab-topbar')).flexWrap, identity: getComputedStyle(document.querySelector('.dotab-topbar__identity')).display, logo: Math.round(document.querySelector('.dotab-topbar img.dotab-brand__logo').getBoundingClientRect().height) })`);
     };
     const edge = { at767: await form(767), at768: await form(768) };
     rec.check('collapse.one-breakpoint', 'the desk collapses and the bar takes its narrow form at the same width: both at 767 pixels, neither at 768',
       edge.at767.windows === 1 && edge.at767.wrap === 'wrap' && edge.at767.identity === 'none'
         && edge.at768.windows === wide.length && edge.at768.wrap === 'nowrap' && edge.at768.identity !== 'none', edge);
+    rec.check('collapse.brand-shrinks', "the narrow bar draws the brand's logo smaller, 17 pixels high where the wide bar draws it 22",
+      edge.at767.logo === 17 && edge.at768.logo === 22, { narrow: edge.at767.logo, wide: edge.at768.logo });
 
     // At 480 pixels the demo's bar does not fit on one line.
     const roleSelect = `document.querySelector('.dotab-topbar__item select')`;
