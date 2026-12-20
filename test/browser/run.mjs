@@ -619,6 +619,16 @@ const suites = {
     rec.check('resilience.rests-hidden', 'a tab behind another stays mounted, rests while hidden and goes on from where it was',
       hidden && stillAt === hiddenAt && resumed, { hiddenAt, stillAt, resumed });
 
+    // The tab is in front again; now the browser's own tab is hidden.
+    await page.pageHidden(true);
+    const pageHiddenAt = await seconds();
+    await sleep(2300);
+    const pageStillAt = await seconds();
+    await page.pageHidden(false);
+    const pageResumed = await page.settles(`Number(${inTab(pulseId, '[data-testid="pulse-seconds"]')}.textContent) > ${pageStillAt}`, 3000);
+    rec.check('resilience.rests-page-hidden', "the tab in front of its window rests too while the browser's own tab is hidden, and goes on when it is shown again",
+      pageStillAt === pageHiddenAt && pageResumed, { pageHiddenAt, pageStillAt, pageResumed });
+
     const session = await stored(page);
     session.tabs.push({ id: 'tab-900', typeId: 'retired', title: null, state: null });
     const firstLeaf = (node) => (node.type === 'leaf' ? node : firstLeaf(node.first));

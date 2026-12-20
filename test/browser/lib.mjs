@@ -210,6 +210,26 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
     async type(text) {
       await send('Input.insertText', { text });
     },
+    /**
+     * The browser's own tab hidden, or shown again, as the page is told of it:
+     * `document.visibilityState` answers so and `visibilitychange` is fired. Headless Chrome
+     * shows every tab, one opened in front of it and a minimised window included, so the change
+     * is made where the page reads it.
+     */
+    async pageHidden(hidden) {
+      await page.evaluate(`(() => {
+        if (${hidden}) {
+          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+          Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        } else {
+          delete document.visibilityState;
+          delete document.hidden;
+        }
+        document.dispatchEvent(new Event('visibilitychange'));
+        return document.visibilityState;
+      })()`);
+      await page.frames();
+    },
     async shot(name) {
       mkdirSync(OUT, { recursive: true });
       await send('Page.bringToFront');
