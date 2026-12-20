@@ -418,6 +418,16 @@ const suites = {
     rec.check('links.new-group-still', 'making a group moves nothing: the tab that left a group kept the place it last showed, and gives it to the group it makes',
       Math.abs(afterNew[0] - 900) <= 1 && Math.abs(afterNew[1] - 900) > 1, afterNew);
 
+    // A name typed in the control and Enter pressed: the field keeps the focus, nothing blurs it.
+    const rename = inTab(secondId, '.dotab-link-control__rename');
+    await page.evaluate(`(() => { const input = ${rename}; input.focus(); input.select(); return true; })()`);
+    await page.type('Second glance');
+    await page.press('Enter');
+    await page.frames();
+    const entered = { badge: await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`), focused: await page.evaluate(`document.activeElement === ${rename}`), stored: (await stored(page)).linkGroups.map((group) => group.name) };
+    rec.check('links.rename-enter', 'Enter commits the name typed in the control, with the field still in hand',
+      entered.badge?.name === 'Second glance' && entered.focused && entered.stored.includes('Second glance'), entered);
+
     await page.evaluate(`(() => { const input = ${inTab(secondId, '.dotab-link-control__rename')}; input.focus(); dt.setValue(input, 'Second look'); input.blur(); return true; })()`);
     await page.frames();
     session = await stored(page);
