@@ -1532,6 +1532,31 @@ const suites = {
       after[1].front && same(after.map((t) => t.w), before.map((t) => t.w)), { before: before.map((t) => t.w), after: after.map((t) => t.w) });
     await page.evaluate(`dt.select(${JSON.stringify(front.id)})`);
 
+    // The brand and who is signed in written as links (as a page rendered on a server writes them).
+    const links = await page.evaluate(`(() => {
+      const bar = document.querySelector('.dotab-topbar');
+      const span = bar.querySelector('span.dotab-topbar__identity');
+      const brand = document.createElement('a');
+      brand.className = 'dotab-brand';
+      brand.href = '#brand';
+      brand.innerHTML = '<span class="dotab-brand__name">LINKED</span>';
+      const identity = document.createElement('a');
+      identity.className = 'dotab-topbar__identity';
+      identity.href = '#me';
+      identity.textContent = 'kim';
+      span.after(identity);
+      bar.prepend(brand);
+      const middle = (element) => { const range = document.createRange(); range.selectNodeContents(element); const r = range.getBoundingClientRect(); return Math.round((r.top + r.bottom) * 5) / 10; };
+      const seen = { bar: Math.round(bar.getBoundingClientRect().height), barMiddle: Math.round((bar.getBoundingClientRect().top + bar.getBoundingClientRect().bottom) * 5) / 10,
+        brand: Math.round(brand.getBoundingClientRect().height), identity: Math.round(identity.getBoundingClientRect().height),
+        identityText: middle(identity), spanText: middle(span), brandText: middle(brand), spanHeight: Math.round(span.getBoundingClientRect().height) };
+      brand.remove();
+      identity.remove();
+      return seen;
+    })()`);
+    rec.check('look.bar-links', 'the brand and who is signed in, written as links, are targets of at least 24 pixels, the bar stays 48 high, and their words stand where a plain item\'s do',
+      links.brand >= 24 && links.identity >= 24 && links.bar === 48 && Math.abs(links.identityText - links.spanText) <= 0.5 && Math.abs(links.brandText - links.barMiddle) <= 1, links);
+
     const heads = await page.evaluate(`dt.all('.dotab-window').map((w) => { const s = getComputedStyle(w.querySelector('.dotab-window__header')); return { focused: w.classList.contains('dotab-window--focused'), tint: s.backgroundImage, line: s.boxShadow }; })`);
     const focusedHead = heads.find((h) => h.focused);
     const otherHeads = heads.filter((h) => !h.focused);

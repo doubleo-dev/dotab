@@ -148,6 +148,15 @@
   border-left: 1px solid var(--dotab-border);
   padding-left: 10px;
 }
+/* The brand and who is signed in, written as links: targets of at least 24 pixels, their words
+   where they were (the bar centres each, and the line of a link is centred in it). */
+a.dotab-brand {
+  min-height: 24px;
+}
+a.dotab-topbar__identity {
+  min-height: 24px;
+  line-height: 24px;
+}
 
 /* The square buttons of the bar's right end: the theme toggle, the refresh. */
 .dotab-topbar__button {
