@@ -54,7 +54,7 @@ programs on one origin that keep the default share the choice.
 | `--dotab-overlay` | 55 % black | 35 % ink | behind a dialog |
 | `--dotab-ok`, `--dotab-warn`, `--dotab-danger`, `--dotab-info` | `#3ecf8e`, `#e8b93f`, `#e85f5f`, `#5b9cf6` | `#137a39`, `#a84d08`, `#b91c1c`, `#2563c9` | states, and the ink of their badges and banners |
 | `--dotab-ok-soft`, `--dotab-warn-soft`, `--dotab-danger-soft`, `--dotab-info-soft` | 10 % of each dark state colour | the same | a banner's ground |
-| `--dotab-font-sans`, `--dotab-font-mono` | the system's interface and monospaced fonts | | text; glyphs, codes and badges |
+| `--dotab-font-sans`, `--dotab-font-mono` | the system's interface faces, then a Korean face of each system (Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, Noto Sans CJK KR); the system's monospaced faces | | text, badges included; glyphs and codes |
 | `--dotab-font-size`, `--dotab-line-height` | `14px`, `1.5` | | the base text |
 | `--dotab-radius` | `4px` | | every corner |
 | `--dotab-topbar-height` | `48px` | | the top bar |
@@ -142,7 +142,7 @@ last, the refresh.
 | `dotab-radio-option` | One radio button with its words. |
 | `dotab-button`, `--primary`, `--danger`, `--small`, `--active` | A button; the primary action, a destructive one, a small one, a toggle that is on. |
 | `dotab-table`, `--compact`, `__mono`, `__empty`, `__actions`, `__action-stack`, `__fit` | A data table. Row actions go in an action stack inside the actions cell, so a label never wraps letter by letter. |
-| `dotab-badge`, `--ok`, `--info`, `--warn`, `--danger`, `--muted`, `--live` | A small state label; `--live` carries a dot for something happening now. |
+| `dotab-badge`, `--ok`, `--info`, `--warn`, `--danger`, `--muted`, `--live` | A small state label, in the interface's face; `--live` carries a dot for something happening now. |
 | `dotab-progress`, `__fill`, `__fill--failed`, `__fill--paused` | A progress bar; set the fill's width. |
 | `dotab-banner`, `--ok`, `--info`, `--warn`, `--danger` | A message across a surface. |
 | `dotab-notice`, `__title`, `__list`, `__dismiss` | A notice above the desk that a person dismisses. |

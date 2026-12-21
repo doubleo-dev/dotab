@@ -49,8 +49,11 @@
   --dotab-info-soft: rgba(91, 156, 246, 0.1);
 
   --dotab-font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  /* The system's interface faces first, then a Korean face of each system, so that Hangul is
+     drawn in a face chosen for it rather than whatever the browser substitutes. */
   --dotab-font-sans:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, 'Apple SD Gothic Neo',
+    'Malgun Gothic', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif;
   --dotab-font-size: 14px;
   --dotab-line-height: 1.5;
   --dotab-radius: 4px;

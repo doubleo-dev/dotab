@@ -275,10 +275,12 @@
 
 /* ── Badges ───────────────────────────────────────────────────────────────────────────────── */
 
+/* A badge carries a word, not a code: the interface's face, at the smallest size of the look. */
 .dotab-badge {
   display: inline-block;
-  font-family: var(--dotab-font-mono);
-  font-size: 10.5px;
+  font-family: var(--dotab-font-sans);
+  font-size: 12px;
+  line-height: 1.25;
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--dotab-bg-raised);
