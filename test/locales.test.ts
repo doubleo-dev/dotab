@@ -62,6 +62,14 @@ describe('the five label sets', () => {
     }
   });
 
+  test('a Korean word puts no particle that changes with the sound before it straight after a blank: a name may end either way', () => {
+    // 은/는, 이/가, 을/를, 와/과, (으)로 follow the last sound of the word before; 의 and 에 do not.
+    const variable = /\}(?:\(으\)로|으로|로|와|과|은|는|이|가|을|를)(?![가-힣])/u;
+    for (const [key, word] of Object.entries(ko)) {
+      if (typeof word === 'string') assert.doesNotMatch(word, variable, `ko.${key}: ${word}`);
+    }
+  });
+
   test('formatLabel fills each blank by its name and leaves one with no value as it stands', () => {
     assert.equal(formatLabel('All {count} tabs of {window}', { count: 16 }), 'All 16 tabs of {window}');
     assert.equal(formatLabel('{a}{a}', { a: 'x' }), 'xx');
