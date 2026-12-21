@@ -114,8 +114,9 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
       }
     });
 
-    test('the label set on the accent reads at 4.5:1: a primary button, the skip link', () => {
+    test('the label set on the accent and on the danger colour reads at 4.5:1: a primary button, the skip link, a destructive button', () => {
       holds('--dotab-on-accent', '--dotab-accent', colour('--dotab-accent'), 4.5);
+      holds('--dotab-on-danger', '--dotab-danger', colour('--dotab-danger'), 4.5);
     });
 
     test("the close marks and the window controls stand at 3:1 on every ground of a window's heading", () => {

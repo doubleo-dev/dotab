@@ -54,6 +54,7 @@ programs on one origin that keep the default share the choice.
 | `--dotab-on-accent` | `#011412` | the same | text set on the accent |
 | `--dotab-overlay` | 55 % black | 35 % ink | behind a dialog |
 | `--dotab-ok`, `--dotab-warn`, `--dotab-danger`, `--dotab-info` | `#3ecf8e`, `#e8b93f`, `#e85f5f`, `#5b9cf6` | `#137a39`, `#a84d08`, `#b91c1c`, `#2563c9` | states, and the ink of their badges and banners |
+| `--dotab-on-danger` | `#0a0d11` | `#ffffff` | text set on the danger colour: a destructive button |
 | `--dotab-ok-soft`, `--dotab-warn-soft`, `--dotab-danger-soft`, `--dotab-info-soft` | 10 % of each dark state colour | the same | a banner's ground |
 | `--dotab-font-sans`, `--dotab-font-mono` | the system's interface faces, then a Korean face of each system (Apple SD Gothic Neo, Malgun Gothic, Noto Sans KR, Noto Sans CJK KR); the system's monospaced faces | | text, badges included; glyphs and codes |
 | `--dotab-font-size`, `--dotab-line-height` | `14px`, `1.5` | | the base text |
@@ -69,7 +70,7 @@ A state is never shown by colour alone: a word or a shape says it too.
 Every colour is held to its contrast, in both themes, by `test/contrast.test.ts`, which computes
 the ratios from the tokens themselves. Text reads at 4.5:1 or more on every surface it is drawn on
 (the four `--dotab-bg…` tokens, a window's heading, focused or not, and a state's ink on its own
-soft ground); the label on the accent does too. What is not text but
+soft ground); the label on the accent and on the danger colour does too. What is not text but
 must be seen (a close mark, a window control, the divider's grip, a field's edge, the lines that
 mark the focused window and the tab in front) stands at 3:1 or more. A program that sets tokens
 again takes that care over.
@@ -153,7 +154,7 @@ last, the refresh.
 | `dotab-form-grid`, `--compact`, `--tight`, `--panel-inset` | Fields in a wrapping row, aligned at their base. |
 | `dotab-field`, `--inline`, `--checkbox`, `__label` | A label over (or beside) an `input` or a `select`. The control takes the field's face, size and colour at the weight of an element, so a class on the control itself (`dotab-table__mono` on an input that holds a code, say) has the last word. A `textarea` is the surface's own to draw. |
 | `dotab-radio-option` | One radio button with its words. |
-| `dotab-button`, `--primary`, `--danger`, `--small`, `--active` | A button; the primary action, a destructive one, a small one, a toggle that is on. |
+| `dotab-button`, `--primary`, `--danger`, `--small`, `--active` | A button; the primary action; a destructive confirmation, filled in the danger colour; a small one; a toggle that is on. |
 | `dotab-table`, `--compact`, `__mono`, `__empty`, `__actions`, `__action-stack`, `__fit` | A data table. Row actions go in an action stack inside the actions cell, so a label never wraps letter by letter. |
 | `dotab-badge`, `--ok`, `--info`, `--warn`, `--danger`, `--muted`, `--live` | A small state label, in the interface's face; `--live` carries a dot for something happening now. |
 | `dotab-progress`, `__fill`, `__fill--failed`, `__fill--paused` | A progress bar; set the fill's width. |

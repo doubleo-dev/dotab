@@ -175,3 +175,10 @@ describe('targets', () => {
     }
   });
 });
+
+describe('a destructive button', () => {
+  test('is filled in the danger colour and labelled in the ink set on it', () => {
+    assert.equal(declared(controls, '.dotab-button--danger', 'background'), 'var(--dotab-danger)');
+    assert.equal(declared(controls, '.dotab-button--danger', 'color'), 'var(--dotab-on-danger)');
+  });
+});

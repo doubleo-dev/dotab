@@ -45,6 +45,8 @@
   --dotab-warn: #e8b93f;
   --dotab-danger: #e85f5f;
   --dotab-info: #5b9cf6;
+  /* Text set on the danger colour itself: a destructive button. */
+  --dotab-on-danger: #0a0d11;
   --dotab-ok-soft: rgba(62, 207, 142, 0.1);
   --dotab-warn-soft: rgba(232, 185, 63, 0.1);
   --dotab-danger-soft: rgba(232, 95, 95, 0.1);
@@ -103,4 +105,5 @@
   --dotab-warn: #a84d08;
   --dotab-danger: #b91c1c;
   --dotab-info: #2563c9;
+  --dotab-on-danger: #ffffff;
 }
