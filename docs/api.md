@@ -166,7 +166,7 @@ The provider, the desk, the top bar and the hooks.
 
 ### `src/react/DeskMenu.tsx`
 
-- **`DeskMenu(props)`** (function): A menu of the desk: a tab's, a window's, the list of a window's tabs. Drawn over the page at the place `placeMenu` gives it, inside the viewport, and worked as a menu is: the focus on its first entry (or on the one in force), Up and Down to move, Home and End to the ends, Enter or Space to choose, Escape to close and give the keyboard back, Tab to close and go on. Presentation only: an entry's `onSelect` is a callback the desk hands down.
+- **`DeskMenu(props)`** (function): A menu of the desk: a tab's, a window's, the list of a window's tabs. Drawn over the page at the place `placeMenu` gives it, inside the viewport, and worked as a menu is: the focus on its first entry (or on the one in force, or on the menu when no entry may be chosen), Up and Down to move, Home and End to the ends, Enter or Space to choose, Escape to close and give the keyboard back, Tab to close and go on from where the menu was opened. Presentation only: an entry's `onSelect` is a callback the desk hands down.
 - **`DeskMenuItem`** (interface): One entry of a menu of the desk.
 - **`DeskMenuProps`** (interface): What a menu of the desk takes: its name, where it opens from, its entries, and how it closes.
 

@@ -39,8 +39,9 @@ export interface DeskMenuProps {
 /**
  * A menu of the desk: a tab's, a window's, the list of a window's tabs. Drawn over the page at the
  * place `placeMenu` gives it, inside the viewport, and worked as a menu is: the focus on its first
- * entry (or on the one in force), Up and Down to move, Home and End to the ends, Enter or Space to
- * choose, Escape to close and give the keyboard back, Tab to close and go on. Presentation only:
+ * entry (or on the one in force, or on the menu when no entry may be chosen), Up and Down to move,
+ * Home and End to the ends, Enter or Space to choose, Escape to close and give the keyboard back,
+ * Tab to close and go on from where the menu was opened. Presentation only:
  * an entry's `onSelect` is a callback the desk hands down.
  */
 export function DeskMenu({ label, anchor, items, onClose, kind, opener = null }: DeskMenuProps) {
@@ -104,7 +105,11 @@ export function DeskMenu({ label, anchor, items, onClose, kind, opener = null }:
       event.preventDefault();
       event.stopPropagation();
       onClose(true);
-    } else if (event.key === 'Tab') onClose(false);
+    } else if (event.key === 'Tab') {
+      // The keyboard goes back to where the menu was opened from, and Tab goes on from there: the
+      // menu, the last thing of the page, would otherwise send it out of the page.
+      onClose(true);
+    }
   }
 
   const style = placement === null

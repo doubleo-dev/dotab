@@ -114,7 +114,11 @@ export function TabLauncher(props: TabLauncherProps) {
     else if (event.key === 'ArrowUp') go(at < 0 ? -1 : at - 1);
     else if (event.key === 'Home') go(0);
     else if (event.key === 'End') go(-1);
-    else if (event.key === 'Tab' && !props.inline) setOpen(false);
+    else if (event.key === 'Tab' && !props.inline) {
+      // Back to the "+", and Tab goes on from there rather than out of the page.
+      toggleRef.current?.focus();
+      setOpen(false);
+    }
   }
 
   const menu = menuOpen ? (

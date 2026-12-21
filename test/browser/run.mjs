@@ -467,6 +467,27 @@ const suites = {
     rec.check('overflow.list-escape', 'Escape closes the list and gives the keyboard back to its button',
       await page.settles(`!document.querySelector('.dotab-menu') && document.activeElement === ${win}.querySelector('.dotab-tab-bar__list')`), null);
 
+    // Tab in a menu: it closes, and the keyboard goes on from where it was opened, not out of the page.
+    await page.press('Enter');
+    await page.waitFor('the list', `!!document.querySelector('.dotab-menu[data-menu="tabs"]')`);
+    await page.frames();
+    await page.press('Tab');
+    const fromList = await page.evaluate(`({ menu: !!document.querySelector('.dotab-menu'), plus: document.activeElement === ${win}.querySelector('.dotab-launcher__toggle') })`);
+    await page.evaluate(`${win}.querySelector('[role="tab"][tabindex="0"]').focus()`);
+    await page.press('F10', { shift: true });
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="tab"]')`);
+    await page.frames();
+    await page.press('Tab');
+    const fromTabMenu = await page.evaluate(`({ menu: !!document.querySelector('.dotab-menu'), list: document.activeElement === ${win}.querySelector('.dotab-tab-bar__list') })`);
+    await page.evaluate(`${win}.querySelector('.dotab-launcher__toggle').focus()`);
+    await page.press('Enter');
+    await page.waitFor('the launcher', 'dt.menu() !== null');
+    await page.frames();
+    await page.press('Tab');
+    const fromLauncher = await page.evaluate(`({ menu: dt.menu() !== null, control: !!document.activeElement?.closest('.dotab-window__controls') })`);
+    rec.check('overflow.tab-from-menus', 'Tab in the list, in a tab\'s menu or in the launcher closes it and goes on from its opener: to the "+", to the list button, to the window\'s controls',
+      same(fromList, { menu: false, plus: true }) && same(fromTabMenu, { menu: false, list: true }) && same(fromLauncher, { menu: false, control: true }), { fromList, fromTabMenu, fromLauncher });
+
     // A stored desk whose front tab is the last of an overflowing strip: after the first layout,
     // with the strip narrowed by its buttons, the tab lies wholly in view; and so after every change
     // of the strip's width, the window resized, a tab opened or closed.
