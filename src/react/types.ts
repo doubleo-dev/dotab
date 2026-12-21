@@ -122,7 +122,8 @@ export function tabGlyph(type: Pick<TabTypeDefinition, 'icon' | 'title'> | null 
  * id may hold any character; what an element id should not is written as its code.
  */
 export function tabElementIds(prefix: string, tabId: string): { readonly tab: string; readonly body: string } {
-  const safe = tabId.replace(/[^A-Za-z0-9_-]/g, (character) => `_${character.codePointAt(0)!.toString(16)}_`);
+  // The underscore that opens a code is itself written as one, so no two ids meet ("a.b", "a_2e_b").
+  const safe = tabId.replace(/[^A-Za-z0-9-]/g, (character) => `_${character.codePointAt(0)!.toString(16)}_`);
   return { tab: `${prefix}tab-${safe}`, body: `${prefix}body-${safe}` };
 }
 

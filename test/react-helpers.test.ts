@@ -212,4 +212,11 @@ describe('tabElementIds', () => {
     assert.equal(ids.tab, 'p-tab-a_20_b_2f_c');
     assert.notEqual(tabElementIds('p-', 'a.b').tab, tabElementIds('p-', 'a,b').tab);
   });
+
+  test('the underscore that opens a code is written as one too: an id that looks like a code meets no other', () => {
+    assert.notEqual(tabElementIds('p-', 'a.b').tab, tabElementIds('p-', 'a_2e_b').tab);
+    assert.equal(tabElementIds('p-', 'a_b').tab, 'p-tab-a_5f_b');
+    const tabIds = ['a.b', 'a_2e_b', 'a_2e__b', 'a__2e_b', 'tab-1', 'tab_1', 'tab 1'];
+    assert.equal(new Set(tabIds.map((id) => tabElementIds('p-', id).tab)).size, tabIds.length);
+  });
 });
