@@ -629,6 +629,11 @@
   cursor: pointer;
   padding: 0 4px;
 }
+/* On the tab in front, whose tinted ground the faint ink does not read on at 4.5:1, the close mark
+   takes the label's ink (the muted ink falls short on the dark theme's focused window). */
+.dotab-tab-strip__tab--active .dotab-tab-strip__close {
+  color: var(--dotab-text);
+}
 .dotab-tab-strip__close:hover {
   color: var(--dotab-danger);
 }

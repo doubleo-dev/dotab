@@ -68,6 +68,36 @@ function ratio(a: Colour, b: Colour): number {
 }
 
 const SURFACES = ['--dotab-bg', '--dotab-bg-raised', '--dotab-bg-panel', '--dotab-bg-panel-muted'];
+
+/** The shell's sheet, comments out: what colours a tab's text is drawn in. */
+const shell = readFileSync(join(root, 'src', 'styles', 'shell.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** The token a top-level rule of exactly this selector gives `color`, or `null` when it gives none. */
+function colourOf(selector: string): string | null {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rule = new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(shell);
+  const colour = rule === null ? null : /(?:^|;)\s*color:\s*var\((--dotab-[a-z-]+)\)/.exec(rule[1]!);
+  return colour === null ? null : colour[1]!;
+}
+
+/**
+ * The inks a tab's text is drawn in, as the sheet gives them: its label (and the glyph, which
+ * takes the label's), and its close mark, behind and in front. A rule of the tab in front that
+ * gives no colour leaves the one of every tab.
+ */
+const STRIP = (() => {
+  const label = colourOf('.dotab-tab-strip__select');
+  const close = colourOf('.dotab-tab-strip__close');
+  assert.ok(label !== null && close !== null, 'the strip gives its label and its close mark a colour');
+  assert.equal(colourOf('.dotab-tab-strip__glyph'), null, 'the glyph takes the label\'s colour');
+  return {
+    behind: { label, close },
+    front: {
+      label: colourOf('.dotab-tab-strip__tab--active .dotab-tab-strip__select') ?? label,
+      close: colourOf('.dotab-tab-strip__tab--active .dotab-tab-strip__close') ?? close,
+    },
+  };
+})();
 const TEXT = ['--dotab-text', '--dotab-text-muted', '--dotab-text-faint', '--dotab-accent-strong'];
 const STATES = ['ok', 'warn', 'danger', 'info'];
 
@@ -117,6 +147,14 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
     test('the label set on the accent and on the danger colour reads at 4.5:1: a primary button, the skip link, a destructive confirmation (dotab-button--destructive)', () => {
       holds('--dotab-on-accent', '--dotab-accent', colour('--dotab-accent'), 4.5);
       holds('--dotab-on-danger', '--dotab-danger', colour('--dotab-danger'), 4.5);
+    });
+
+    test("a tab's text reads at 4.5:1 in the inks the sheet draws it in: behind, on the heading's grounds; in front, on its composed ground (the soft tint over the heading, focused or not)", () => {
+      for (const [name, ground] of Object.entries(headings)) {
+        const inks = fronts.includes(name) ? STRIP.front : STRIP.behind;
+        holds(inks.label, `${name} (the label and the glyph)`, ground, 4.5);
+        holds(inks.close, `${name} (the close mark)`, ground, 4.5);
+      }
     });
 
     test("the close marks and the window controls stand at 3:1 on every ground of a window's heading", () => {
