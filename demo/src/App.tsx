@@ -198,15 +198,20 @@ export default function App() {
 /**
  * The desk as a program might well write it: under a component that reads the session, and so
  * renders with every change of it, and handed a `loading` and an `onTabError` written in place.
- * Neither makes a surface render again. `?collapse=never` keeps the windows at any width.
+ * Neither makes a surface render again. `?collapse=never` keeps the windows at any width, and
+ * `?offers=none` has the launcher offer nothing (for the checks of an empty window with no entry).
  */
+const offerNothing = (): boolean => false;
+
 function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; readonly offers: (type: TabTypeDefinition) => boolean }) {
   const { session } = useDotab<DemoState, SharedCursor>();
-  const never = new URLSearchParams(window.location.search).get('collapse') === 'never';
+  const search = new URLSearchParams(window.location.search);
+  const never = search.get('collapse') === 'never';
+  const none = search.get('offers') === 'none';
   return (
     <Desk
       categories={props.categories}
-      offers={props.offers}
+      offers={none ? offerNothing : props.offers}
       collapseQuery={never ? null : undefined}
       loading={<div className="dotab-tab-loading" data-open-tabs={session.tabs.length}>Loading…</div>}
       onTabError={(error, _info, tab) => {

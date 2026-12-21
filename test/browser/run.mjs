@@ -675,6 +675,26 @@ const suites = {
 
     quiet(page, 'keyboard');
     await page.close();
+
+    // A launcher that offers nothing: the desk's last tab deleted, the keyboard goes to the window's first control.
+    const bare = await open('/?offers=none');
+    for (let rounds = 0; rounds < 4 && (await windows(bare)).length > 1; rounds += 1) {
+      await bare.evaluate(`${control((await windows(bare))[1].id, 'Close window')}.click()`);
+      await bare.frames();
+    }
+    for (const tabId of (await windows(bare))[0].tabs.slice(1)) {
+      await bare.evaluate(`dt.close(${JSON.stringify(tabId)})`);
+      await bare.frames();
+    }
+    await bare.evaluate(`dt.tab(dt.windows()[0].tabs[0]).focus()`);
+    await bare.press('Delete');
+    await bare.frames();
+    await bare.frames();
+    const offersNothing = await bare.evaluate(`({ entries: dt.all('.dotab-window__empty button').length, control: document.activeElement === document.querySelector('.dotab-window__controls button'), body: document.activeElement === document.body })`);
+    rec.check('keyboard.delete-last-bare', "with a launcher that offers nothing, Delete on the desk's last tab takes the keyboard to the window's first control, not to the page's body",
+      offersNothing.entries === 0 && offersNothing.control && !offersNothing.body, offersNothing);
+    quiet(bare, 'keyboard.bare');
+    await bare.close();
   },
 
   /* ── A tab's menu ──────────────────────────────────────────────────────────────────────── */
