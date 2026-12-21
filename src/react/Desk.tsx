@@ -186,7 +186,8 @@ export function Desk(props: DeskProps) {
   // After a menu's action, or Delete on a window's last tab, the keyboard goes to the focused tab
   // (the one moved, split off or left), or to the tab named (one moved along its strip, which stays
   // where it was in the focus order); with no tab to go to, to an empty window's launcher, as F6,
-  // else to a window's first control, else to the desk itself, focusable for that moment.
+  // else to a window's first control, else (or when what was found refuses the focus, hidden by a
+  // program's sheet, say) to the desk itself, focusable for that moment.
   const [focusAsked, setFocusAsked] = useState<{ readonly count: number; readonly tabId: string | null }>({ count: 0, tabId: null });
   const focusedTabId = handle.session.focusedTabId;
   const deskRef = useRef<HTMLDivElement | null>(null);
@@ -199,11 +200,16 @@ export function Desk(props: DeskProps) {
       ?? desk?.querySelector<HTMLElement>('.dotab-window__empty button')
       ?? desk?.querySelector<HTMLElement>('.dotab-window__controls button')
       ?? null;
-    if (target !== null) target.focus();
-    else if (desk !== null) {
+    const focusDesk = () => {
+      if (desk === null) return;
       desk.tabIndex = -1;
       desk.addEventListener('blur', () => desk.removeAttribute('tabindex'), { once: true });
       desk.focus();
+    };
+    if (target === null) focusDesk();
+    else {
+      target.focus();
+      if (document.activeElement !== target) focusDesk();
     }
     // Asked for alone: a focus that moves for any other reason leaves the keyboard be.
   }, [focusAsked]);

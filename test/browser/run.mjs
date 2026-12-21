@@ -695,6 +695,29 @@ const suites = {
       offersNothing.entries === 0 && offersNothing.control && !offersNothing.body, offersNothing);
     quiet(bare, 'keyboard.bare');
     await bare.close();
+
+    // The window's controls hidden by a program's sheet refuse the focus: the keyboard goes to the desk itself.
+    const hidden = await open('/?offers=none');
+    await hidden.evaluate(`(() => { const style = document.createElement('style'); style.textContent = '.dotab-window__controls { display: none; }'; document.head.append(style); return true; })()`);
+    for (let rounds = 0; rounds < 4 && (await windows(hidden)).length > 1; rounds += 1) {
+      await hidden.evaluate(`${control((await windows(hidden))[1].id, 'Close window')}.click()`);
+      await hidden.frames();
+    }
+    for (const tabId of (await windows(hidden))[0].tabs.slice(1)) {
+      await hidden.evaluate(`dt.close(${JSON.stringify(tabId)})`);
+      await hidden.frames();
+    }
+    await hidden.evaluate(`dt.tab(dt.windows()[0].tabs[0]).focus()`);
+    await hidden.press('Delete');
+    await hidden.frames();
+    await hidden.frames();
+    const refused = await hidden.evaluate(`({ desk: document.activeElement === document.querySelector('.dotab-desk'), body: document.activeElement === document.body })`);
+    await hidden.press('Tab');
+    const after = await hidden.evaluate(`document.querySelector('.dotab-desk').hasAttribute('tabindex')`);
+    rec.check('keyboard.delete-last-hidden', "with the window's controls hidden by a program's sheet, Delete on the desk's last tab takes the keyboard to the desk itself, which is focusable only for that moment",
+      refused.desk && !refused.body && after === false, { refused, after });
+    quiet(hidden, 'keyboard.hidden');
+    await hidden.close();
   },
 
   /* ── A tab's menu ──────────────────────────────────────────────────────────────────────── */
