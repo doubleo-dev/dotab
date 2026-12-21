@@ -1,8 +1,8 @@
 /**
- * The sizes, faces and targets of the look, read from the stylesheets: nothing is drawn under 12
- * pixels, a table's cells are 13, a tab's page title is the strongest text of its page, Korean
- * faces are named, words are not set in the monospaced face, and every small target offers 24 by
- * 24 pixels.
+ * The sizes, faces and print rules of the look, read from the stylesheets: nothing is drawn under
+ * 12 pixels, a table's cells are 13, a tab's page title is the strongest text of its page, Korean
+ * faces are named, words are not set in the monospaced face, every small target offers 24 by 24
+ * pixels, and paper takes the light theme.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -180,5 +180,49 @@ describe('a destructive button', () => {
   test('is filled in the danger colour and labelled in the ink set on it', () => {
     assert.equal(declared(controls, '.dotab-button--danger', 'background'), 'var(--dotab-danger)');
     assert.equal(declared(controls, '.dotab-button--danger', 'color'), 'var(--dotab-on-danger)');
+  });
+});
+
+describe('print', () => {
+  const tokens = read('tokens.css');
+  const declarationsOf = (body: string) => new Map(body.split(';').map((line) => line.trim()).filter((line) => line.includes(':'))
+    .map((line) => [line.slice(0, line.indexOf(':')).trim(), line.slice(line.indexOf(':') + 1).trim()] as const));
+  const lightAt = tokens.indexOf(':root[data-theme="light"] {');
+  const light = declarationsOf(tokens.slice(tokens.indexOf('{', lightAt) + 1, tokens.indexOf('}', lightAt)));
+  const printAt = tokens.indexOf('@media print');
+  const paperAt = tokens.indexOf('{', tokens.indexOf('{', printAt) + 1);
+  const paper = declarationsOf(tokens.slice(paperAt + 1, tokens.indexOf('}', paperAt)));
+
+  test('paper takes the light theme, on white, whatever the theme on screen', () => {
+    assert.ok(printAt > lightAt, 'after the light theme');
+    assert.match(tokens.slice(printAt, paperAt), /:root,\s*:root\[data-theme\]\s*$/);
+    assert.deepEqual([...paper.keys()].sort(), [...light.keys()].sort(), 'the same tokens as the light theme');
+    for (const [name, value] of light) {
+      if (name === '--dotab-bg') assert.equal(paper.get(name), '#ffffff', 'the page is white');
+      else assert.equal(paper.get(name), value, name);
+    }
+  });
+
+  const printed = shell.filter((rule) => rule.media === '@media print');
+  const display = (selector: string) => printed.find((rule) => rule.selector === selector)?.declarations.get('display');
+
+  test('the bar, the strips, the dividers and every tab body are not printed', () => {
+    for (const selector of ['.dotab-topbar', '.dotab-plane__window', '.dotab-divider', '.dotab-tab-body', '.dotab-frame__skip-link']) {
+      assert.equal(display(selector), 'none', selector);
+    }
+  });
+
+  test('but the body in front of the focused window, whole: at its own height, with nothing to scroll', () => {
+    const body = printed.find((rule) => rule.selector === '.dotab-tab-body.dotab-tab-body--focused');
+    assert.ok(body);
+    assert.equal(body.declarations.get('display'), 'block');
+    assert.equal(body.declarations.get('position'), 'static');
+    assert.equal(body.declarations.get('height'), 'auto !important');
+    assert.equal(body.declarations.get('overflow'), 'visible');
+    for (const selector of ['.dotab-desk', '.dotab-plane', '.dotab-frame__content']) {
+      const rule = printed.find((candidate) => candidate.selector === selector);
+      assert.equal(rule?.declarations.get('overflow'), 'visible', selector);
+      assert.equal(rule?.declarations.get('height'), 'auto', selector);
+    }
   });
 });

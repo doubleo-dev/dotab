@@ -725,3 +725,47 @@
     white-space: nowrap;
   }
 }
+
+/* ── Print ────────────────────────────────────────────────────────────────────────────────── */
+
+/* On paper the desk is the tab in front of the focused window and nothing else: no bar, no strips,
+   no dividers, no other tab. That body is printed whole, at its own height, not cut at the
+   window's and with nothing left to scroll; the tokens give it the light theme on white
+   (`tokens.css`). A program's own print rules for what it draws hang on the same class,
+   `dotab-tab-body--focused`, inside its own `@media print`. */
+@media print {
+  .dotab-frame {
+    display: block;
+    height: auto;
+  }
+  .dotab-frame__skip-link,
+  .dotab-topbar,
+  .dotab-launcher__menu,
+  .dotab-plane__window,
+  .dotab-divider,
+  .dotab-tab-body {
+    display: none;
+  }
+  .dotab-frame__content,
+  .dotab-desk,
+  .dotab-plane {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+  .dotab-tab-body.dotab-tab-body--focused {
+    display: block;
+    position: static;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible;
+  }
+  .dotab-tab-body--focused .dotab-tab-body__pane,
+  .dotab-tab-body--focused .dotab-surface {
+    display: block;
+  }
+}

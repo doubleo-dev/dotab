@@ -19,6 +19,11 @@ export interface TabBodyLayerProps {
   readonly headerHeights: ReadonlyMap<string, number>;
   /** The tab's surface, provided by the desk so this layer knows nothing of surfaces. */
   readonly renderTabBody: (tab: TabRecord, windowId: string) => ReactNode;
+  /**
+   * The session's focused tab. The body in front of the window holding it carries
+   * `dotab-tab-body--focused`: the one body printed, and what a program's print rules hang on.
+   */
+  readonly focusedTabId?: string | null;
 }
 
 /**
@@ -42,13 +47,14 @@ export interface TabBodyLayerProps {
  * (a moved element would lose its scroll position). Presentation only: the model is imported as
  * types alone.
  */
-export function TabBodyLayer({ layout, tabs, headerHeights, renderTabBody }: TabBodyLayerProps) {
+export function TabBodyLayer({ layout, tabs, headerHeights, renderTabBody, focusedTabId = null }: TabBodyLayerProps) {
   const slotOfTab = new Map<string, WindowSlot>();
   for (const slot of layout.windows) {
     for (const tabId of slot.window.tabIds) {
       if (!slotOfTab.has(tabId)) slotOfTab.set(tabId, slot);
     }
   }
+  const focusedSlot = focusedTabId === null ? undefined : slotOfTab.get(focusedTabId);
   // A record id seen twice would give two siblings one key; the first record is the one shown,
   // exactly as every lookup by id resolves it.
   const placed = new Set<string>();
@@ -60,10 +66,11 @@ export function TabBodyLayer({ layout, tabs, headerHeights, renderTabBody }: Tab
         placed.add(tab.id);
         const header = headerHeights.get(slot.id);
         const shown = tab.id === slot.window.activeTabId;
+        const focused = shown && slot === focusedSlot;
         return (
           <div
             key={tab.id}
-            className="dotab-tab-body"
+            className={`dotab-tab-body${focused ? ' dotab-tab-body--focused' : ''}`}
             data-tab-id={tab.id}
             hidden={!shown}
             style={planeRectStyle(slot.rect, header === undefined ? 'var(--dotab-window-header-height)' : `${header}px`)}

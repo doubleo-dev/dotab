@@ -103,6 +103,21 @@ keep the face's own spacing. Every small target of the chrome (a tab's close mar
 controls, the "+", the bar's selects and buttons) offers the pointer at least 24 by 24 pixels, and
 a window's heading stays within 34 pixels.
 
+## Print
+
+On paper the desk is the tab in front of the focused window and nothing else: the bar, the tab
+strips, the dividers and every other tab are left out, and that tab's body is printed whole, at its
+own height and with nothing left to scroll. The tokens take the light theme's values on a white
+page whatever the theme on screen. The printed body carries `dotab-tab-body--focused` (on screen
+too: it is the body of the focused window's front tab), so a program's own print rules for what
+it draws hang on that class:
+
+```css
+@media print {
+  .dotab-tab-body--focused .my-wide-table { overflow: visible; }
+}
+```
+
 ## The chrome, as markup
 
 The React components draw this. A page rendered on a server writes it by hand and needs no
@@ -193,7 +208,7 @@ A program rarely writes these, but its own styles and its tests may name them.
 | `dotab-window`, `--focused`, `__header`, `__controls`, `__control`, `__drag-handle`, `__body`, `__empty`, `__empty-hint` | A window and its parts; the hint is what an empty window says when it has no launcher to show. The focused window's heading is tinted and carries a 2-pixel line. Its element carries `data-window-id`. |
 | `dotab-window__drop-zone`, `--left`, `--right`, `--top`, `--bottom`, `--centre`, `__drop-zone-label` | The zone a dragged tab is over. |
 | `dotab-tab-strip`, `__tab`, `__tab--active`, `__tab--drop-target`, `__select`, `__glyph`, `__title`, `__title--name`, `__close` | A tab strip and a tab on it. The tab in front has a tinted ground, a weightier label and a line along its top; its title keeps the width of the weightier label, so no tab moves as another comes to the front. A tab's element carries `data-tab-id`. |
-| `dotab-tab-body`, `__pane` | A tab's body, mounted whether shown or not (`hidden` when not). It carries `data-tab-id`. |
+| `dotab-tab-body`, `--focused`, `__pane` | A tab's body, mounted whether shown or not (`hidden` when not). It carries `data-tab-id`. The body in front of the focused window carries `--focused`: the one printed. |
 | `dotab-tab-loading`, `dotab-tab-unknown`, `dotab-tab-failed`, `__title`, `__detail`, `__retry` | What a tab shows while its surface arrives, for a type nobody registered, and after a failure. |
 | `dotab-launcher`, `--inline`, `__toggle`, `__menu`, `__category`, `__category-title`, `__list`, `__entry`, `__glyph`, `__label` | The "+" and its menu. An entry carries `data-tab-type`. |
 | `dotab-link-badge`, `--0`, `--1`, `--2`, `--3`, `--4`, `--5`, `--6`, `--7` | A link group's tint on a tab, by its palette entry. |

@@ -181,6 +181,7 @@ export function Desk(props: DeskProps) {
           layout={layout}
           tabs={handle.session.tabs}
           headerHeights={headerHeights}
+          focusedTabId={handle.session.focusedTabId}
           renderTabBody={(tab, windowId) => (
             <TabBody
               key={tab.id}

@@ -107,3 +107,33 @@
   --dotab-info: #2563c9;
   --dotab-on-danger: #ffffff;
 }
+
+/* On paper: the light theme's colours, on white, whatever the theme on screen. The same tokens
+   as the light block above, with the same values but the page's own ground (the test of the
+   tokens holds the two together). */
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+    --dotab-bg: #ffffff;
+    --dotab-bg-raised: #ffffff;
+    --dotab-bg-panel: #ffffff;
+    --dotab-bg-panel-muted: #eef1f4;
+    --dotab-border: #dce1e7;
+    --dotab-border-strong: #c3ccd6;
+    --dotab-border-field: #7c8794;
+    --dotab-text: #16202b;
+    --dotab-text-muted: #55636f;
+    --dotab-text-faint: #626e7c;
+    --dotab-accent: #0d9488;
+    --dotab-accent-strong: #0f766e;
+    --dotab-accent-soft: rgba(13, 148, 136, 0.14);
+    --dotab-accent-wash: rgba(13, 148, 136, 0.07);
+    --dotab-overlay: rgba(15, 23, 32, 0.35);
+    --dotab-ok: #137a39;
+    --dotab-warn: #a84d08;
+    --dotab-danger: #b91c1c;
+    --dotab-info: #2563c9;
+    --dotab-on-danger: #ffffff;
+  }
+}
