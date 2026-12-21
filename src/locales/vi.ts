@@ -38,5 +38,12 @@ export const vi: DotabAllLabels = {
   splitTabRight: 'Sang cửa sổ mới bên phải',
   splitTabDown: 'Sang cửa sổ mới bên dưới',
   closeOtherTabs: 'Đóng các thẻ khác',
+  windowMenu: 'Menu của {window}',
+  swapWindowWith: 'Đổi chỗ với {window}',
+  evenSplit: 'Chia đều hai bên',
+  widenWindow: 'Mở rộng',
+  narrowWindow: 'Thu hẹp',
+  heightenWindow: 'Cao hơn',
+  shortenWindow: 'Thấp hơn',
   linkGroupNames: ['Hổ phách', 'Lục lam', 'Tím', 'Xanh chanh', 'Hồng', 'Xám', 'Xanh mòng két', 'San hô'],
 };

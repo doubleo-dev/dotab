@@ -20,7 +20,15 @@ import { collapsedDropTarget, projectSession, sessionWindowId } from '../core/co
 import { offeredDropZone, splitForZone } from '../core/dropZone.ts';
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import { tabTitle } from '../core/tabTitle.ts';
-import { layoutWindowTree, listWindows, retainLaidOutWindows, type WindowLeaf } from '../core/windowTree.ts';
+import {
+  enclosingSplit,
+  layoutWindowTree,
+  listWindows,
+  parentSplit,
+  retainLaidOutWindows,
+  type SplitAround,
+  type WindowLeaf,
+} from '../core/windowTree.ts';
 import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
 import { useDotab, useDotabEnvironment } from './context.tsx';
 import type { DeskMenuItem } from './DeskMenu.tsx';
@@ -203,6 +211,53 @@ export function Desk(props: DeskProps) {
     };
   }
 
+  /**
+   * A window's menu, from its move control: trade places with each other window, make the two
+   * sides of its split equal, widen and narrow it, make it taller and shorter, each by a step of
+   * its split. What does not apply is listed disabled; the collapsed strip has none.
+   */
+  function windowMenuFor(window: WindowLeaf): (() => readonly DeskMenuItem[]) | undefined {
+    if (plan.collapsed) return undefined;
+    return () => {
+      const { tree } = handle.session;
+      const items: DeskMenuItem[] = [];
+      for (const slot of layout.windows) {
+        if (slot.id === window.id) continue;
+        items.push({
+          id: `swap:${slot.id}`,
+          label: formatLabel(labels.swapWindowWith, { window: describeWindow(slot.window) }),
+          onSelect: () => handle.swapWindows(window.id, slot.id),
+        });
+      }
+      const parent = parentSplit(tree, window.id);
+      items.push({
+        id: 'even', label: labels.evenSplit, separated: items.length > 0, disabled: parent === null || parent.split.ratio === 0.5,
+        onSelect: () => {
+          if (parent !== null) handle.resizeWindow(parent.split.id, 0.5);
+        },
+      });
+      // A step of the split that grows the window (by > 0) or shrinks it: the ratio of the split's
+      // first side moves towards the window's side, within the limits the tree keeps.
+      const step = (around: SplitAround | null, by: number, id: string, label: string, separated = false): DeskMenuItem => {
+        const ratio = around === null ? null : around.split.ratio + (around.side === 'first' ? by : -by);
+        const fits = ratio !== null && ratio >= MIN_SPLIT - 1e-9 && ratio <= MAX_SPLIT + 1e-9;
+        return {
+          id, label, separated, disabled: !fits,
+          onSelect: () => {
+            if (around !== null && ratio !== null) handle.resizeWindow(around.split.id, ratio);
+          },
+        };
+      };
+      const across = enclosingSplit(tree, window.id, 'row');
+      const down = enclosingSplit(tree, window.id, 'column');
+      items.push(step(across, WINDOW_STEP, 'widen', labels.widenWindow, true));
+      items.push(step(across, -WINDOW_STEP, 'narrow', labels.narrowWindow));
+      items.push(step(down, WINDOW_STEP, 'taller', labels.heightenWindow));
+      items.push(step(down, -WINDOW_STEP, 'shorter', labels.shortenWindow));
+      return items;
+    };
+  }
+
   function renderWindow(window: WindowLeaf) {
     return (
       <DeskWindow
@@ -211,6 +266,7 @@ export function Desk(props: DeskProps) {
         name={windowNames.get(window.id)}
         idPrefix={idPrefix}
         tabMenu={tabMenuFor(window)}
+        windowMenu={windowMenuFor(window)}
         tabs={handle.session.tabs}
         linkGroups={handle.session.linkGroups}
         typeOf={typeOf}
@@ -273,6 +329,12 @@ export function Desk(props: DeskProps) {
     </div>
   );
 }
+
+/** The share of a split a window's menu widens or narrows it by. */
+const WINDOW_STEP = 0.05;
+/** The limits the tree keeps a split's ratio within (`resizeSplit`). */
+const MIN_SPLIT = 0.1;
+const MAX_SPLIT = 0.9;
 
 /* ── One tab's body ──────────────────────────────────────────────────────────────────────────── */
 

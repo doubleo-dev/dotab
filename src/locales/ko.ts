@@ -38,5 +38,12 @@ export const ko: DotabAllLabels = {
   splitTabRight: '오른쪽 새 창으로',
   splitTabDown: '아래쪽 새 창으로',
   closeOtherTabs: '다른 탭 모두 닫기',
+  windowMenu: '{window} 메뉴',
+  swapWindowWith: '{window}와(과) 자리 바꾸기',
+  evenSplit: '양쪽을 같은 크기로',
+  widenWindow: '넓히기',
+  narrowWindow: '좁히기',
+  heightenWindow: '높이기',
+  shortenWindow: '낮추기',
   linkGroupNames: ['호박', '하늘', '보라', '연두', '장미', '회색', '청록', '산호'],
 };

@@ -3,9 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDr
 import { dropZoneAt, offeredDropZone, type DropZone } from '../core/dropZone.ts';
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import type { SplitDirection, WindowLeaf } from '../core/windowTree.ts';
-import { DEFAULT_LABELS, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
+import { DEFAULT_LABELS, formatLabel, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
 import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
-import type { DeskMenuItem } from './DeskMenu.tsx';
+import { DeskMenu, type DeskMenuItem } from './DeskMenu.tsx';
 import { TabStrip, readTabDrag } from './TabStrip.tsx';
 import type { TabTypeDefinition } from './types.ts';
 
@@ -68,6 +68,11 @@ export interface DeskWindowProps {
   readonly idPrefix?: string;
   /** The entries of a tab's menu; without it a tab has none. */
   readonly tabMenu?: (tabId: string) => readonly DeskMenuItem[];
+  /**
+   * The entries of the window's menu, which its move control opens when it is pressed rather than
+   * dragged; without it the control is a drag handle alone.
+   */
+  readonly windowMenu?: () => readonly DeskMenuItem[];
 }
 
 /**
@@ -81,9 +86,17 @@ export interface DeskWindowProps {
  * the centre (move the tab into this strip); the zone is presentation state, the drop is a
  * callback. Presentation only: every mutation is a callback from the session hook, and the model
  * is imported as types alone.
+ *
+ * The drag handle, pressed without a drag (or by Enter or Space), opens the window's menu
+ * (`windowMenu`): trade places with another window, make the two sides of its split equal, widen,
+ * narrow, make taller or shorter by a step. It does without a drag what the handle and the
+ * divider do by dragging.
  */
 export function DeskWindow(props: DeskWindowProps) {
-  const labels = props.labels ?? DEFAULT_LABELS;
+  const labels = { ...DEFAULT_LABELS, ...props.labels };
+  // Where the window's menu opened, while it is open.
+  const [menuAt, setMenuAt] = useState<DOMRect | null>(null);
+  const handleRef = useRef<HTMLButtonElement | null>(null);
   const types = dragTypes(props.dragScope ?? DEFAULT_DRAG_SCOPE);
   const [dropZone, setDropZone] = useState<DropZone | null>(null);
   const activeTab =
@@ -196,15 +209,35 @@ export function DeskWindow(props: DeskWindowProps) {
         />
         <div className="dotab-window__controls">
           <button
+            ref={handleRef}
             type="button"
             className="dotab-window__control dotab-window__drag-handle"
             draggable
             onDragStart={handleDragStart}
+            onClick={(event) => {
+              if (props.windowMenu === undefined) return;
+              setMenuAt(menuAt === null ? event.currentTarget.getBoundingClientRect() : null);
+            }}
+            aria-haspopup={props.windowMenu === undefined ? undefined : 'menu'}
+            aria-expanded={props.windowMenu === undefined ? undefined : menuAt !== null}
             title={labels.moveWindow}
             aria-label={labels.moveWindow}
           >
             ⠿
           </button>
+          {menuAt !== null && props.windowMenu !== undefined && (
+            <DeskMenu
+              kind="window"
+              label={formatLabel(labels.windowMenu, { window: props.name ?? '' })}
+              anchor={menuAt}
+              opener={handleRef.current}
+              items={props.windowMenu()}
+              onClose={(restoreFocus) => {
+                setMenuAt(null);
+                if (restoreFocus) handleRef.current?.focus();
+              }}
+            />
+          )}
           {props.collapsed !== true && (
             <>
               <button

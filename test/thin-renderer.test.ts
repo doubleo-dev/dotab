@@ -25,6 +25,7 @@ function exportedFunctions(file: string): string[] {
 const READS = new Set([
   'findTab', 'lookupTabTypes', 'linkGroupOf', 'canJoinLinkGroup', 'listWindows', 'findWindow', 'windowHoldingTab', 'siblingOf',
   'layoutWindowTree', 'retainLaidOutWindows', 'resetTabIdCounterForTests', 'resetWindowIdCounterForTests',
+  'parentSplit', 'enclosingSplit',
 ]);
 
 const OPERATIONS = new Set(

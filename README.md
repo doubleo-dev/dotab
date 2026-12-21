@@ -14,7 +14,10 @@ other programs can share it. It is a library with no run-time dependency but Rea
 
 - **Windows.** The desk is a tree of tiled windows. A window splits right or down from its own
   controls, resizes by dragging the divider, trades places with another by its drag handle, and
-  closes into its neighbour. It is a tiling, not a floating-window manager.
+  closes into its neighbour. Pressed rather than dragged, the handle opens the window's menu,
+  which does the same without a drag: trade places with another window, make the two sides of its
+  split equal, widen, narrow, make taller or shorter by a step. It is a tiling, not a
+  floating-window manager.
 - **Tabs.** Each window has a tab strip ending in a "+" launcher that lists the surfaces on offer.
   Tabs reorder within a strip, move between windows, and split a window when dropped on one of its
   edges. A strip whose tabs do not fit scrolls, with a button at each end and a list of every tab

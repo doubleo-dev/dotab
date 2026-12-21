@@ -38,5 +38,12 @@ export const kk: DotabAllLabels = {
   splitTabRight: 'Оң жақтағы жаңа терезеге',
   splitTabDown: 'Төмендегі жаңа терезеге',
   closeOtherTabs: 'Басқа қойындыларды жабу',
+  windowMenu: '{window} мәзірі',
+  swapWindowWith: '{window} орнымен алмасу',
+  evenSplit: 'Екі жағын теңестіру',
+  widenWindow: 'Кеңейту',
+  narrowWindow: 'Тарылту',
+  heightenWindow: 'Биіктету',
+  shortenWindow: 'Аласарту',
   linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };

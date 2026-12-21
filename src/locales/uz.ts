@@ -38,5 +38,12 @@ export const uz: DotabAllLabels = {
   splitTabRight: 'Oʻngdagi yangi oynaga',
   splitTabDown: 'Pastdagi yangi oynaga',
   closeOtherTabs: 'Boshqa varaqlarni yopish',
+  windowMenu: '{window} menyusi',
+  swapWindowWith: '{window} bilan oʻrin almashish',
+  evenSplit: 'Ikki tomonni teng qilish',
+  widenWindow: 'Kengaytirish',
+  narrowWindow: 'Toraytirish',
+  heightenWindow: 'Balandroq qilish',
+  shortenWindow: 'Pastroq qilish',
   linkGroupNames: ['Qahrabo', 'Feruza', 'Binafsha', 'Och yashil', 'Pushti', 'Kulrang', 'Zangori', 'Marjon'],
 };

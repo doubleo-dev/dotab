@@ -603,6 +603,66 @@ const suites = {
     await page.close();
   },
 
+  /* ── A window's menu ───────────────────────────────────────────────────────────────────── */
+  async windowmenu() {
+    const page = await open();
+    let seen = await windows(page);
+    const [left, top, bottom] = seen;
+    const plane = await page.evaluate(`dt.box(document.querySelector('.dotab-plane'))`);
+    const handleOf = (windowId) => `document.querySelector('.dotab-window[data-window-id="${windowId}"] .dotab-window__drag-handle')`;
+    const menu = () => page.evaluate(`(() => { const m = document.querySelector('.dotab-menu'); return m ? { kind: m.dataset.menu, name: m.getAttribute('aria-label'), entries: dt.all('.dotab-menu__item', m).map((e) => [e.dataset.menuItem, e.textContent, e.disabled]), focused: document.activeElement?.dataset?.menuItem ?? null } : null; })()`);
+    const choose = async (windowId, entry) => {
+      await page.evaluate(`${handleOf(windowId)}.click()`);
+      await page.waitFor('the menu', `!!document.querySelector('.dotab-menu')`);
+      await page.evaluate(`document.querySelector('.dotab-menu [data-menu-item="${entry}"]').click()`);
+      await page.frames();
+      return windows(page);
+    };
+
+    await page.evaluate(`${handleOf(left.id)}.click()`);
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu')`);
+    const opened = await menu();
+    rec.check('windowmenu.entries', 'the move control pressed without a drag opens the window\'s menu: trade places with each other window by its name, make the sides equal, widen, narrow, taller, shorter; what does not apply disabled',
+      opened.kind === 'window' && opened.name === 'Menu of Window 1'
+        && same(opened.entries.map(([id]) => id), [`swap:${top.id}`, `swap:${bottom.id}`, 'even', 'widen', 'narrow', 'taller', 'shorter'])
+        && opened.entries[0][1] === 'Trade places with Window 2: Outline'
+        && same(opened.entries.filter(([, , disabled]) => disabled).map(([id]) => id), ['even', 'taller', 'shorter'])
+        && await page.evaluate(`${handleOf(left.id)}.getAttribute('aria-expanded')`) === 'true', opened);
+    await page.evaluate(`${handleOf(left.id)}.click()`);
+    rec.check('windowmenu.toggle', 'a second press of the control closes the menu', await page.settles(`!document.querySelector('.dotab-menu')`), null);
+
+    seen = await choose(left.id, 'widen');
+    const widened = seen.find((w) => w.id === left.id);
+    seen = await choose(left.id, 'even');
+    const evened = seen.find((w) => w.id === left.id);
+    seen = await choose(bottom.id, 'taller');
+    const taller = seen.find((w) => w.id === bottom.id);
+    rec.check('windowmenu.sizes', 'Widen gives the window a twentieth more of its split, Make both sides equal halves it again, and Make taller grows a window below another',
+      near(widened.w - left.w, plane.w * 0.05, 2) && near(evened.w, left.w, 1) && near(taller.h - bottom.h, (top.h + bottom.h + 6) * 0.05, 2),
+      { left: left.w, widened: widened.w, evened: evened.w, bottom: bottom.h, taller: taller.h });
+
+    seen = await choose(left.id, `swap:${top.id}`);
+    rec.check('windowmenu.swap', 'Trade places with another window trades the two windows\' tabs, the windows keeping their places',
+      same(seen.find((w) => w.id === left.id).titles, top.titles) && same(seen.find((w) => w.id === top.id).titles, left.titles), seen.map((w) => [w.id, w.titles]));
+
+    await page.evaluate(`${handleOf(left.id)}.focus()`);
+    await page.press('Enter');
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu')`);
+    await page.frames();
+    const byKeys = await menu();
+    await page.press('Escape');
+    rec.check('windowmenu.keyboard', 'Enter on the control opens the menu with the keyboard on its first entry, and Escape gives the keyboard back to the control',
+      byKeys.focused === `swap:${top.id}` && await page.settles(`!document.querySelector('.dotab-menu') && document.activeElement === ${handleOf(left.id)}`), byKeys);
+
+    await page.viewport(700, 900);
+    const collapsed = await page.evaluate(`(() => { const h = document.querySelector('.dotab-window__drag-handle'); h.click(); return { popup: h.getAttribute('aria-haspopup'), menu: !!document.querySelector('.dotab-menu') }; })()`);
+    await page.viewport(1440, 900);
+    rec.check('windowmenu.collapsed', 'the collapsed strip, which stands for every window, has no window menu', collapsed.popup === null && !collapsed.menu, collapsed);
+
+    quiet(page, 'windowmenu');
+    await page.close();
+  },
+
   /* ── Tabs that move together ───────────────────────────────────────────────────────────── */
   async links() {
     const page = await open();

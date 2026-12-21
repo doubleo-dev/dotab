@@ -66,6 +66,17 @@ export interface DotabExtraLabels {
   readonly splitTabDown: string;
   readonly closeOtherTabs: string;
   /**
+   * The menu of a window, opened by its move control pressed without a drag, and its entries:
+   * `{window}` is a window's name. Widen and narrow by a step, make taller and shorter by one.
+   */
+  readonly windowMenu: string;
+  readonly swapWindowWith: string;
+  readonly evenSplit: string;
+  readonly widenWindow: string;
+  readonly narrowWindow: string;
+  readonly heightenWindow: string;
+  readonly shortenWindow: string;
+  /**
    * The names a new link group is given, one for each of the eight tints in order (Amber, Cyan,
    * Violet, Lime, Rose, Slate, Teal, Coral in English). A group keeps the name it was given when
    * the language changes, and a person may rename it.
@@ -122,5 +133,12 @@ export const DEFAULT_LABELS: DotabAllLabels = {
   splitTabRight: 'Split to the right',
   splitTabDown: 'Split downwards',
   closeOtherTabs: 'Close the other tabs',
+  windowMenu: 'Menu of {window}',
+  swapWindowWith: 'Trade places with {window}',
+  evenSplit: 'Make both sides equal',
+  widenWindow: 'Widen',
+  narrowWindow: 'Narrow',
+  heightenWindow: 'Make taller',
+  shortenWindow: 'Make shorter',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

@@ -140,6 +140,39 @@ export function windowHoldingTab(node: WindowNode, tabId: string): WindowLeaf | 
   return windowHoldingTab(node.first, tabId) ?? windowHoldingTab(node.second, tabId);
 }
 
+/** A split around a window, and the side of it the window lies in. */
+export interface SplitAround {
+  readonly split: WindowSplit;
+  readonly side: 'first' | 'second';
+}
+
+/** The splits from the root down to window `windowId`, each with the side the path takes; `null` for an unknown window. */
+function pathTo(node: WindowNode, windowId: string): SplitAround[] | null {
+  if (node.type === 'leaf') return node.id === windowId ? [] : null;
+  const first = pathTo(node.first, windowId);
+  if (first !== null) return [{ split: node, side: 'first' }, ...first];
+  const second = pathTo(node.second, windowId);
+  return second === null ? null : [{ split: node, side: 'second' }, ...second];
+}
+
+/**
+ * The split that directly holds window `windowId`, and the side of it the window is: what "make
+ * both sides equal" acts on. `null` when the window is the whole tree or is not found.
+ */
+export function parentSplit(root: WindowNode, windowId: string): SplitAround | null {
+  return pathTo(root, windowId)?.at(-1) ?? null;
+}
+
+/**
+ * The nearest split around window `windowId` that divides its room `direction`-wise (side by side
+ * for `row`, one above the other for `column`), and the side of it the window lies in: the
+ * divider that widens or narrows the window, or makes it taller or shorter. `null` when no split
+ * around it runs that way.
+ */
+export function enclosingSplit(root: WindowNode, windowId: string, direction: SplitDirection): SplitAround | null {
+  return pathTo(root, windowId)?.findLast((around) => around.split.direction === direction) ?? null;
+}
+
 /**
  * Splits window `targetWindowId` in two: its existing tabs stay where they are and a new window
  * holding `newTabIds` opens beside them — `second` (right or below) by default, `first` (left or

@@ -25,6 +25,8 @@ import {
   layoutWindowTree,
   retainLaidOutWindows,
   resetWindowIdCounterForTests,
+  parentSplit,
+  enclosingSplit,
   type LayoutRect,
   type WindowLeaf,
   type WindowNode,
@@ -631,5 +633,37 @@ describe('retainLaidOutWindows', () => {
     const split = splitWindow(initial, initial.id, 'column', ['tab-b']);
     const retained = retainLaidOutWindows(new Map([[initial.id, 40]]), layoutWindowTree(split));
     assert.deepEqual([...retained], [[initial.id, 40]]);
+  });
+});
+
+describe('parentSplit and enclosingSplit', () => {
+  /** A window at the left; at the right, a window above another. */
+  function threeWindows() {
+    const { root, first, second } = twoWindowTree();
+    const tree = splitWindow(root, second.id, 'column', ['tab-d']);
+    const outer = splitOf(tree);
+    const column = splitOf(outer.second);
+    return { tree, left: first, upper: leafOf(column.first), lower: leafOf(column.second), outer, column };
+  }
+
+  test('the split that holds a window, and the side it is on', () => {
+    const { tree, left, upper, lower, outer, column } = threeWindows();
+    assert.deepEqual(parentSplit(tree, left.id), { split: outer, side: 'first' });
+    assert.deepEqual(parentSplit(tree, upper.id), { split: column, side: 'first' });
+    assert.deepEqual(parentSplit(tree, lower.id), { split: column, side: 'second' });
+  });
+
+  test('the nearest split that runs each way: side by side for widening, one above the other for height', () => {
+    const { tree, left, lower, outer, column } = threeWindows();
+    assert.deepEqual(enclosingSplit(tree, lower.id, 'row'), { split: outer, side: 'second' });
+    assert.deepEqual(enclosingSplit(tree, lower.id, 'column'), { split: column, side: 'second' });
+    assert.equal(enclosingSplit(tree, left.id, 'column'), null);
+  });
+
+  test('the whole tree, or a window not in it, has none', () => {
+    const lone = createInitialWindowTree(['tab-a']);
+    assert.equal(parentSplit(lone, (lone as WindowLeaf).id), null);
+    assert.equal(enclosingSplit(lone, (lone as WindowLeaf).id, 'row'), null);
+    assert.equal(parentSplit(twoWindowTree().root, 'window-99'), null);
   });
 });
