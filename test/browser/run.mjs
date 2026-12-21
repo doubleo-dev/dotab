@@ -438,6 +438,21 @@ const suites = {
         && (seen.scroll[0] + seen.scroll[2] >= seen.scroll[1] - 1 ? seen.end.disabled : !seen.end.disabled) && (seen.scroll[0] <= 1) === seen.start.disabled, seen);
     rec.check('overflow.front-in-view', 'the tab that came to the front last is in view, and the "+" stands after the scrolling part, inside its window', seen.activeInView && seen.plus, seen);
 
+    // In the full strip the tab in front keeps its own width, its name whole, while the others give
+    // up theirs; a tab brought to the front takes the width, and the one that left gives it up.
+    const widths = () => page.evaluate(`dt.all('.dotab-tab-strip__tab', ${strip}).map((t) => { const title = t.querySelector('.dotab-tab-strip__title'); return { id: t.dataset.tabId, front: t.classList.contains('dotab-tab-strip__tab--active'), w: Math.round(t.getBoundingClientRect().width), cut: title.scrollWidth > title.clientWidth + 1, name: title.textContent }; })`);
+    const [named, other] = (await windows(page))[0].tabs;
+    await page.evaluate(`dt.select(${JSON.stringify(named)})`);
+    await page.frames();
+    const namedFront = await widths();
+    await page.evaluate(`dt.select(${JSON.stringify(other)})`);
+    await page.frames();
+    const otherFront = await widths();
+    const holds = (seen, frontId) => seen.every((tab) => (tab.id === frontId ? tab.front && !tab.cut && tab.w > 96 : !tab.front && tab.w === 96));
+    rec.check('overflow.front-keeps-width', 'in a full strip the tab in front keeps its own width, its name whole ("Warehouse handbook"), the others 96 pixels; another brought to the front takes the width and the first gives it up',
+      namedFront.find((tab) => tab.id === named).name === 'Warehouse handbook' && holds(namedFront, named) && holds(otherFront, other),
+      { namedFront: namedFront.filter((tab) => tab.front || tab.id === named || tab.w !== 96), otherFront: otherFront.filter((tab) => tab.front || tab.id === named || tab.w !== 96) });
+
     await page.evaluate(`${strip}.scrollLeft = 0`);
     await page.frames();
     const atStart = await state();

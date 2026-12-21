@@ -547,8 +547,12 @@
   flex: 0 1 auto;
   min-width: 96px;
 }
-/* The tab in front of its window: a tinted ground, a weightier label and a line along its top. */
+/* The tab in front of its window: a tinted ground, a weightier label and a line along its top. In
+   a full strip it keeps its own width (its name, up to 28 characters' width) while the others give
+   up room down to their least, never wider than the strip itself. */
 .dotab-tab-strip__tab--active {
+  flex-shrink: 0;
+  max-width: 100%;
   background: var(--dotab-accent-soft);
   box-shadow: inset 0 2px 0 var(--dotab-accent-strong);
 }
