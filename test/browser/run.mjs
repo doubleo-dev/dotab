@@ -886,10 +886,10 @@ const suites = {
     await page.evaluate(`demoMenu([{ id: 'none', label: 'Nothing to choose', disabled: true }])`);
     await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="check"]')`);
     await page.frames();
-    const held = await page.evaluate(`({ self: document.activeElement === document.querySelector('.dotab-menu[data-menu="check"]'), other: (() => { const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); document.querySelector('.dotab-menu').dispatchEvent(event); return event.defaultPrevented; })() })`);
+    const held = await page.evaluate(`({ self: document.activeElement === document.querySelector('.dotab-menu[data-menu="check"]'), ring: getComputedStyle(document.querySelector('.dotab-menu')).outlineStyle, other: (() => { const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); document.querySelector('.dotab-menu').dispatchEvent(event); return event.defaultPrevented; })() })`);
     await page.press('Escape');
-    rec.check('windowmenu.nothing-to-choose', 'a menu with no entry to choose takes the keyboard itself and closes on Escape; the other button over a menu opens no menu of the browser\'s',
-      held.self && held.other && await page.settles(`!document.querySelector('.dotab-menu')`), held);
+    rec.check('windowmenu.nothing-to-choose', 'a menu with no entry to choose takes the keyboard itself, shows the ring of the keyboard, and closes on Escape; the other button over a menu opens no menu of the browser\'s',
+      held.self && held.ring === 'solid' && held.other && await page.settles(`!document.querySelector('.dotab-menu')`), held);
 
     quiet(page, 'windowmenu');
     await page.close();

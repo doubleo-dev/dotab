@@ -175,6 +175,13 @@ describe('targets', () => {
   });
 });
 
+describe('a menu that holds the keyboard itself', () => {
+  test('shows, taken by the keyboard, the ring a focused entry shows', () => {
+    assert.equal(declared(shell, '.dotab-menu:focus-visible', 'outline'), declared(shell, '.dotab-menu__item:focus-visible', 'outline'));
+    assert.equal(declared(shell, '.dotab-menu:focus-visible', 'outline'), '2px solid var(--dotab-accent-strong)');
+  });
+});
+
 describe('a destructive button', () => {
   test('the danger button is the outline it always was: a program that uses it sees no change', () => {
     assert.equal(declared(controls, '.dotab-button--danger', 'background'), 'transparent');

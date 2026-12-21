@@ -745,9 +745,14 @@
   outline: 2px solid var(--dotab-accent-strong);
   outline-offset: -2px;
 }
-/* A menu with no entry to choose holds the keyboard itself, so that Escape closes it. */
+/* A menu with no entry to choose holds the keyboard itself, so that Escape closes it; taken by
+   the keyboard it shows the ring a focused entry shows. */
 .dotab-menu:focus {
   outline: none;
+}
+.dotab-menu:focus-visible {
+  outline: 2px solid var(--dotab-accent-strong);
+  outline-offset: -2px;
 }
 .dotab-menu__item:disabled {
   opacity: 0.5;
