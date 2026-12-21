@@ -1377,6 +1377,24 @@ const suites = {
     await page.frames();
     rec.check('plain.unmount', 'a tab closed has its surface unmounted, once', (await calls()).unmounted === 1 && await shownWord(first) === 'shown', await calls());
 
+    // The link control in the heading, for the counter in front; none for a tab it is not asked for.
+    const heading = () => page.evaluate(`(() => { const w = document.querySelector('.dotab-window'); const c = w.querySelector('.dotab-window__link .dotab-link-control--heading'); return c ? { options: [...c.querySelector('select').options].map((o) => o.textContent), name: c.querySelector('select').closest('label').textContent, height: Math.round(w.querySelector('.dotab-window__header').getBoundingClientRect().height) } : null; })()`);
+    const offered = await heading();
+    await page.evaluate(`dt.setValue(document.querySelector('.dotab-window__link select'), '+new')`);
+    await page.frames();
+    const linked = { badge: await page.evaluate(`dt.badge(${JSON.stringify(first)})`), stored: (await page.evaluate(`dt.stored('dotab.demo.plain.v1')`)).linkGroups.map((group) => [group.name, group.members, group.shared]) };
+    await page.evaluate(`document.querySelector('.dotab-window__empty .dotab-launcher__entry[data-tab-type="about"], .dotab-launcher__toggle').click()`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('about')`);
+    await page.frames();
+    const forAbout = await heading();
+    await page.evaluate(`dt.close(dt.tabId('About'))`);
+    await page.frames();
+    rec.check('plain.link-heading', "asked for, the link control is drawn in the window's heading for the tab in front, named for a screen reader, within the heading's height; it makes a group as the surface's own control does, and a tab it is not asked for has none",
+      offered !== null && same(offered.options, ['No link group', 'New group']) && offered.name.includes('Link group') && offered.height <= 34
+        && same(linked.badge, { slot: 0, name: 'Amber' }) && same(linked.stored, [['Amber', [first], { count: 2 }]]) && forAbout === null && (await heading()) !== null,
+      { offered, linked, forAbout });
+
     await page.evaluate(`document.querySelector('#theme').click()`);
     const theme = await page.evaluate(`[document.documentElement.dataset.theme, localStorage.getItem('dotab.demo.theme'), getComputedStyle(document.querySelector('.dotab-topbar')).backgroundColor]`);
     rec.check('plain.theme', 'the theme is two plain functions: a press turns the page light and keeps the choice', same(theme, ['light', 'light', 'rgb(255, 255, 255)']), theme);

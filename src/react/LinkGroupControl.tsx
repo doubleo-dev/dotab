@@ -20,6 +20,11 @@ export interface LinkGroupControlProps {
   /** "New group": the caller closes over what the group is over and what it starts from. */
   readonly onCreateGroup: () => void;
   readonly onRenameGroup: (groupId: string, name: string) => void;
+  /**
+   * Drawn in a window's heading rather than in a surface: compact, its label kept for a screen
+   * reader alone (`dotab-link-control--heading`).
+   */
+  readonly inHeading?: boolean;
 }
 
 /**
@@ -41,7 +46,7 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
   }
 
   return (
-    <div className="dotab-link-control">
+    <div className={`dotab-link-control${props.inHeading ? ' dotab-link-control--heading' : ''}`}>
       <label className="dotab-field dotab-field--inline">
         <span className="dotab-field__label">{labels.linkGroup}</span>
         {/* A group's option carries its id behind a prefix, so no id a stored session holds can

@@ -75,6 +75,8 @@ const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   types: [counter, about],
   categories: [{ id: 'plain', title: 'Plain' }],
   storageKey: 'dotab.demo.plain.v1',
+  // A counter links with others from its window's heading; a new group starts from its count.
+  linkControl: (tab) => (tab.typeId === 'counter' ? { scope: null, shared: () => ({ count: tab.state?.count ?? 0 }) } : null),
 });
 
 const openCount = document.getElementById('open-count')!;

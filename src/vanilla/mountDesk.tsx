@@ -3,11 +3,11 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
 import type { DecodeOptions, SessionStore } from '../core/persistence.ts';
-import type { Session } from '../core/session.ts';
+import type { Session, TabRecord } from '../core/session.ts';
 import { pageTopics, type TopicBus } from '../core/topics.ts';
 import type { DotabAllLabels } from '../locales/labels.ts';
 import { useDotab } from '../react/context.tsx';
-import { Desk, type DeskProps } from '../react/Desk.tsx';
+import { Desk, type DeskProps, type HeadingLinkControl } from '../react/Desk.tsx';
 import { DotabProvider } from '../react/DotabProvider.tsx';
 import { useTab, useTabVisible, type TabHandle } from '../react/tab.tsx';
 import type { TabTypeDefinition } from '../react/types.ts';
@@ -57,6 +57,14 @@ export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskPro
   readonly labels?: Partial<DotabAllLabels>;
   /** Which types the launcher offers; see `DeskProps.offers`. */
   readonly offers?: (type: PlainTabType<S, G>) => boolean;
+  /**
+   * Draws the link-group control in each window's heading, for the tab in front of it, so a
+   * surface need not give a row of its own to it: said for a tab, what it is over and what a new
+   * group starts from, or `null` for a tab that is not linked. It joins, leaves, makes and renames
+   * groups as `TabLinkGroupControl` does, new groups taking their names from `labels`, and every
+   * change reaches `subscribe` as any other.
+   */
+  readonly linkControl?: (tab: TabRecord<S>) => HeadingLinkControl<G> | null | undefined;
 }
 
 /** A desk drawn into a page that is not a React program. */
@@ -146,6 +154,7 @@ export function mountDesk<S = unknown, G = unknown>(container: HTMLElement, opti
           categories={options.categories}
           collapseQuery={options.collapseQuery}
           offers={offers ? (type) => offers(plain.get(type.id)!) : undefined}
+          linkControl={options.linkControl as DeskProps['linkControl']}
         />
       </DotabProvider>,
     );

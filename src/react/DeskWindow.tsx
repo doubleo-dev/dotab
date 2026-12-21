@@ -73,6 +73,8 @@ export interface DeskWindowProps {
    * dragged; without it the control is a drag handle alone.
    */
   readonly windowMenu?: () => readonly DeskMenuItem[];
+  /** A link-group control for the tab in front, drawn in the heading between the strip and the controls. */
+  readonly linkControl?: ReactNode;
 }
 
 /**
@@ -207,6 +209,9 @@ export function DeskWindow(props: DeskWindowProps) {
           idPrefix={props.idPrefix}
           tabMenu={props.tabMenu}
         />
+        {props.linkControl !== undefined && props.linkControl !== null && props.linkControl !== false && (
+          <div className="dotab-window__link">{props.linkControl}</div>
+        )}
         <div className="dotab-window__controls">
           <button
             ref={handleRef}

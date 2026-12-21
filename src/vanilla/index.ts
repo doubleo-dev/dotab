@@ -16,3 +16,4 @@ export type { DotabAllLabels, DotabExtraLabels, DotabLabels } from '../locales/l
 export type { TabHandle } from '../react/tab.tsx';
 export type { DotabActions } from '../react/useDotabSession.ts';
 export type { LauncherCategory } from '../react/types.ts';
+export type { HeadingLinkControl } from '../react/Desk.tsx';

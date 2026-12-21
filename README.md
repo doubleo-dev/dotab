@@ -271,6 +271,18 @@ const desk = mountDesk(document.getElementById('desk')!, {
 desk.actions.openTab({ typeId: 'notes' });
 ```
 
+A tab that links with others can have its link-group control drawn in its window's heading
+rather than in a row of its own: `linkControl` (of `mountDesk`, and of `Desk`) says for a tab what
+it is over and what a new group starts from, and the heading of each window draws the control for
+the tab in front.
+
+```ts
+mountDesk(element, {
+  types,
+  linkControl: (tab) => (tab.typeId === 'viewer' ? { scope: `doc:${tab.state.docId}`, shared: () => ({ line: tab.state.line }) } : null),
+});
+```
+
 A page rendered on a server that wants only the look needs no script at all: the stylesheets give
 it the top bar, the panels and the controls under `dotab-` classes (`docs/look.md` has the markup).
 

@@ -161,6 +161,7 @@ The provider, the desk, the top bar and the hooks.
 
 - **`Desk(props)`** (function): The desk: the session's windows drawn on one plane, each with its tab strip and launcher, and every open tab's surface laid over the window that holds it. It is the wiring and nothing more: the session (`useDotab`), its projection (`projectSession`), the flat layout (`layoutWindowTree`) and the two layers drawn from it, the window chrome (`WindowPlane`, `DeskWindow`) and the tab bodies (`TabBodyLayer`). Under the collapse breakpoint the projection gathers every window into one strip: collapse, never feature removal. Every tab stays reachable and nothing here filters one out. The desk fills its parent, which must have a definite height (`AppFrame` gives it one). F6 and Shift+F6, pressed with the keyboard anywhere in the desk, take it to the next window and the one before, in the order the windows are laid out: to the tab in front of that window, or to the launcher of an empty one.
 - **`DeskProps`** (interface): What the desk takes: what its launcher offers and how, and what a tab shows while its surface arrives.
+- **`HeadingLinkControl`** (interface): What the link-group control of a window's heading knows of the tab in front.
 
 ### `src/react/DeskMenu.tsx`
 
@@ -320,6 +321,10 @@ The desk for a page that is not a React program, and the theme as plain function
 - **`DotabExtraLabels`** (interface): The desk's words added since its first set, apart from `DotabLabels` so that a program that maps every key of that set (a dictionary of its own, checked to cover it) keeps compiling. A program hands them to the provider with the others; any it leaves out are English.
 - **`DotabLabels`** (interface): The words of the desk and the top bar. A program hands the provider the set of its interface's language (`dotab/locales` holds five), or any part of one to change a word; what is left out is English.
 - **`formatLabel(template, values)`** (function): A word with its blanks filled: each `{name}` of `template` by the value of that name (`formatLabel('All {count} tabs', { count: 16 })`). A name with no value is left as it stands.
+
+### `src/react/Desk.tsx`
+
+- **`HeadingLinkControl`** (interface): What the link-group control of a window's heading knows of the tab in front.
 
 ### `src/react/tab.tsx`
 

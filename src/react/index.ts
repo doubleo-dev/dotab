@@ -11,7 +11,7 @@ export { dragTypes, useDotab, useDotabEnvironment, useDotabLabels, useTopics } f
 export type { DotabEnvironment } from './context.tsx';
 
 export { Desk } from './Desk.tsx';
-export type { DeskProps } from './Desk.tsx';
+export type { DeskProps, HeadingLinkControl } from './Desk.tsx';
 
 export {
   REFRESH_TOPIC,

@@ -19,6 +19,7 @@ import {
 
 import { collapsedDropTarget, projectSession, sessionWindowId } from '../core/collapse.ts';
 import { offeredDropZone, splitForZone } from '../core/dropZone.ts';
+import { canJoinLinkGroup } from '../core/linkGroups.ts';
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import { tabTitle } from '../core/tabTitle.ts';
 import {
@@ -36,6 +37,7 @@ import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
 import { useDotab, useDotabEnvironment } from './context.tsx';
 import type { DeskMenuItem } from './DeskMenu.tsx';
 import { DeskWindow } from './DeskWindow.tsx';
+import { LinkGroupControl } from './LinkGroupControl.tsx';
 import { TabProvider, type TabHandle } from './tab.tsx';
 import { TabBodyLayer } from './TabBodyLayer.tsx';
 import { TabErrorBoundary } from './TabErrorBoundary.tsx';
@@ -67,7 +69,21 @@ export interface DeskProps {
   readonly collapseQuery?: string | null;
   /** Told when a tab's surface throws; the tab itself already shows a panel with a retry. */
   readonly onTabError?: (error: Error, info: ErrorInfo, tab: TabRecord) => void;
+  /**
+   * Draws the link-group control in each window's heading, for the tab in front of it, rather
+   * than in the surface: said for a tab, what it is over and what a new group starts from, or
+   * `null` for a tab that is not linked. The control does what `TabLinkGroupControl` does.
+   */
+  readonly linkControl?: (tab: TabRecord) => HeadingLinkControl | null | undefined;
   readonly className?: string;
+}
+
+/** What the link-group control of a window's heading knows of the tab in front. */
+export interface HeadingLinkControl<G = unknown> {
+  /** What the tab is over (a document's id), or `null` (the default) when it may link with anything. */
+  readonly scope?: string | null;
+  /** The shared state a group made from the tab starts with: where the tab stands now. */
+  readonly shared: G | (() => G);
 }
 
 /**
@@ -295,6 +311,37 @@ export function Desk(props: DeskProps) {
     return layout.windows.find((slot) => slot.window.tabIds.includes(tabId))?.id ?? null;
   }
 
+  /** The link-group control of a window's heading, for its tab in front, when the program asks for one. */
+  function linkControlFor(window: WindowLeaf): ReactNode {
+    const { linkControl } = props;
+    if (linkControl === undefined || window.activeTabId === null) return null;
+    const tab = handle.session.tabs.find((record) => record.id === window.activeTabId);
+    if (tab === undefined) return null;
+    let asked: HeadingLinkControl | null | undefined;
+    try {
+      asked = linkControl(tab);
+    } catch {
+      // The program's own code, reading a stored state: one that throws costs the heading its control, not the desk.
+      asked = null;
+    }
+    if (asked === null || asked === undefined) return null;
+    const scope = asked.scope ?? null;
+    const { shared } = asked;
+    const current = handle.session.linkGroups.find((group) => group.members.includes(tab.id)) ?? null;
+    return (
+      <LinkGroupControl
+        inHeading
+        linkGroups={handle.session.linkGroups.filter((group) => group.id === current?.id || canJoinLinkGroup(group, scope))}
+        currentGroupId={current?.id ?? null}
+        onSetGroup={(groupId) => handle.setTabLinkGroup(tab.id, groupId)}
+        onCreateGroup={() => handle.createLinkGroupWithTab({
+          tabId: tab.id, scope, names: labels.linkGroupNames, shared: typeof shared === 'function' ? (shared as () => unknown)() : shared,
+        })}
+        onRenameGroup={handle.renameLinkGroup}
+      />
+    );
+  }
+
   function renderWindow(window: WindowLeaf) {
     return (
       <DeskWindow
@@ -304,6 +351,7 @@ export function Desk(props: DeskProps) {
         idPrefix={idPrefix}
         tabMenu={tabMenuFor(window)}
         windowMenu={windowMenuFor(window)}
+        linkControl={linkControlFor(window)}
         tabs={handle.session.tabs}
         linkGroups={handle.session.linkGroups}
         typeOf={typeOf}
