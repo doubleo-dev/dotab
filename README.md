@@ -216,8 +216,9 @@ function Viewer() {
 - `TabLinkGroupControl` is the control a surface puts in its toolbar: join a group, leave it,
   start a new one, rename it. A group may be scoped to one thing (`scope`); only groups over the
   same thing are offered.
-- Groups are named from a palette (Amber, Cyan, Violet, Lime, Rose, Slate, Teal, Coral) whose
-  tint marks the members' tabs, renamed by a person, and gone when their last member closes.
+- Groups are named from a palette (Amber, Cyan, Violet, Lime, Rose, Slate, Teal, Coral, or the
+  same eight in the interface's language) whose tint marks the members' tabs, renamed by a
+  person, and gone when their last member closes.
 
 ### Tabs that read again
 

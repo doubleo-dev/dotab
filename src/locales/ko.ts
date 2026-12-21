@@ -1,7 +1,7 @@
-import type { DotabLabels } from './labels.ts';
+import type { DotabAllLabels } from './labels.ts';
 
 /** Korean. */
-export const ko: DotabLabels = {
+export const ko: DotabAllLabels = {
   newTab: '새 탭',
   closeTab: '탭 닫기',
   tabFailed: '이 탭을 렌더링하지 못했습니다.',
@@ -28,4 +28,5 @@ export const ko: DotabLabels = {
   refresh: '모두 새로 고침',
   refreshing: '새로 고치는 중…',
   language: '언어',
+  linkGroupNames: ['호박', '하늘', '보라', '연두', '장미', '회색', '청록', '산호'],
 };

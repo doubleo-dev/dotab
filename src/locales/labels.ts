@@ -41,8 +41,25 @@ export interface DotabLabels {
   readonly language: string;
 }
 
+/**
+ * The desk's words added since its first set, apart from `DotabLabels` so that a program that maps
+ * every key of that set (a dictionary of its own, checked to cover it) keeps compiling. A program
+ * hands them to the provider with the others; any it leaves out are English.
+ */
+export interface DotabExtraLabels {
+  /**
+   * The names a new link group is given, one for each of the eight tints in order (Amber, Cyan,
+   * Violet, Lime, Rose, Slate, Teal, Coral in English). A group keeps the name it was given when
+   * the language changes, and a person may rename it.
+   */
+  readonly linkGroupNames: readonly string[];
+}
+
+/** Every word of the desk: the first set and those added since. */
+export type DotabAllLabels = DotabLabels & DotabExtraLabels;
+
 /** English, the set every other falls back to. */
-export const DEFAULT_LABELS: DotabLabels = {
+export const DEFAULT_LABELS: DotabAllLabels = {
   newTab: 'New tab',
   closeTab: 'Close tab',
   tabFailed: 'This tab failed to render.',
@@ -69,4 +86,5 @@ export const DEFAULT_LABELS: DotabLabels = {
   refresh: 'Refresh everything',
   refreshing: 'Refreshing…',
   language: 'Language',
+  linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

@@ -1,13 +1,13 @@
 import { createContext, useContext } from 'react';
 
 import { pageTopics, type TopicBus } from '../core/topics.ts';
-import { DEFAULT_LABELS, type DotabLabels } from '../locales/labels.ts';
+import { DEFAULT_LABELS, type DotabAllLabels } from '../locales/labels.ts';
 import type { LinkedStore } from './linkedStore.ts';
 import type { DotabHandle } from './useDotabSession.ts';
 
 /** What a provider holds beside the session: its words, its buses and the scope of its drags. */
 export interface DotabEnvironment {
-  readonly labels: DotabLabels;
+  readonly labels: DotabAllLabels;
   readonly topics: TopicBus;
   readonly linked: LinkedStore;
   /**
@@ -43,7 +43,7 @@ export function useDotabEnvironment(): DotabEnvironment {
  * The words in use: the provider's, or English outside one, so the plain building blocks (a top
  * bar, a theme toggle) work in a page that has no desk at all.
  */
-export function useDotabLabels(): DotabLabels {
+export function useDotabLabels(): DotabAllLabels {
   return useContext(DotabEnvironmentContext)?.labels ?? DEFAULT_LABELS;
 }
 

@@ -7,10 +7,13 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DEFAULT_LABELS, DOTAB_LOCALES, LOCALE_NAMES, en, kk, ko, labelsFor, uz, vi, type DotabLabels } from '../src/locales/index.ts';
+import { LINK_GROUP_PALETTE } from '../src/core/palette.ts';
+import { DEFAULT_LABELS, DOTAB_LOCALES, LOCALE_NAMES, en, kk, ko, labelsFor, uz, vi, type DotabAllLabels, type DotabLabels } from '../src/locales/index.ts';
 
-const SETS: readonly (readonly [string, DotabLabels])[] = [['en', en], ['ko', ko], ['vi', vi], ['uz', uz], ['kk', kk]];
+const SETS: readonly (readonly [string, DotabAllLabels])[] = [['en', en], ['ko', ko], ['vi', vi], ['uz', uz], ['kk', kk]];
 const KEYS = Object.keys(DEFAULT_LABELS).sort();
+/** The words that are lists, not strings: the names of new link groups. */
+const LISTS = ['linkGroupNames'];
 
 describe('the five label sets', () => {
   test('English is the default set', () => {
@@ -21,11 +24,21 @@ describe('the five label sets', () => {
   test('every set has every word of the default set, each a non-empty string, and no word beside them', () => {
     for (const [code, labels] of SETS) {
       assert.deepEqual(Object.keys(labels).sort(), KEYS, code);
-      for (const key of KEYS) {
+      for (const key of KEYS.filter((name) => !LISTS.includes(name))) {
         const word = (labels as unknown as Record<string, unknown>)[key];
         assert.equal(typeof word, 'string', `${code}.${key}`);
         assert.notEqual((word as string).trim(), '', `${code}.${key}`);
       }
+    }
+  });
+
+  test("every set names a new link group in its own language: eight different names, English's the palette's own", () => {
+    assert.deepEqual([...en.linkGroupNames], [...LINK_GROUP_PALETTE]);
+    for (const [code, labels] of SETS) {
+      assert.equal(labels.linkGroupNames.length, 8, code);
+      assert.equal(new Set(labels.linkGroupNames).size, 8, `${code}: eight different names`);
+      for (const name of labels.linkGroupNames) assert.ok(typeof name === 'string' && name.trim() !== '', `${code}: ${name}`);
+      if (code !== 'en') assert.equal(labels.linkGroupNames.filter((name) => LINK_GROUP_PALETTE.includes(name)).length, 0, `${code} names none in English`);
     }
   });
 

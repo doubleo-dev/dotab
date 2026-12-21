@@ -21,7 +21,7 @@
  */
 
 import { sameValue } from './equality.ts';
-import { allocatePaletteName } from './palette.ts';
+import { LINK_GROUP_PALETTE, allocatePaletteName, type PaletteName } from './palette.ts';
 import { findTab, type LinkGroup, type Session, type TabRecord } from './session.ts';
 
 /** The group holding `tabId`, or `null` when the tab is linked to none. */
@@ -89,11 +89,35 @@ export interface CreateLinkGroupArgs<G = unknown> {
   readonly scope?: string | null;
   /** The state the members start from. */
   readonly shared: G;
+  /**
+   * The names to draw the group's from, one for each of the palette's eight tints in order: the
+   * interface's language (`linkGroupNames` of a label set). The palette's English names unless
+   * given, or when the list is not eight names long.
+   */
+  readonly names?: readonly string[];
 }
 
 /**
- * Creates a fresh group with an allocated palette name, moves the tab into it, and prunes
- * whatever group it emptied by leaving. A tab that is not open is a no-op (same reference).
+ * The name and tint of a new group, from `names` when they are a whole palette's worth: the first
+ * tint whose name is free in that language AND in English, so that a group made before the
+ * language changed keeps both its name and its tint to itself.
+ */
+function allocateName(existing: readonly LinkGroup[], names: readonly string[] | undefined): PaletteName {
+  if (names === undefined || names.length !== LINK_GROUP_PALETTE.length) return allocatePaletteName(existing);
+  const taken = new Set(existing.map((group) => group.name));
+  const named = (palette: readonly string[], index: number, round: number) => (round === 0 ? palette[index]! : `${palette[index]} ${round + 1}`);
+  for (let ordinal = 0; ; ordinal += 1) {
+    const paletteIndex = ordinal % names.length;
+    const round = Math.floor(ordinal / names.length);
+    const name = named(names, paletteIndex, round);
+    if (!taken.has(name) && !taken.has(named(LINK_GROUP_PALETTE, paletteIndex, round))) return { name, paletteIndex };
+  }
+}
+
+/**
+ * Creates a fresh group with an allocated palette name (in the language of `names` when given),
+ * moves the tab into it, and prunes whatever group it emptied by leaving. A tab that is not open
+ * is a no-op (same reference).
  */
 export function createLinkGroupWithTab<S, G>(session: Session<S, G>, args: CreateLinkGroupArgs<G>): Session<S, G> {
   if (!findTab(session, args.tabId)) return session;
@@ -104,7 +128,7 @@ export function createLinkGroupWithTab<S, G>(session: Session<S, G>, args: Creat
   const left = setTabLinkGroup(session, { tabId: args.tabId, groupId: null });
   const group: LinkGroup<G> = {
     id,
-    ...allocatePaletteName(left.linkGroups),
+    ...allocateName(left.linkGroups, args.names),
     scope: args.scope ?? null,
     members: [args.tabId],
     shared: args.shared,

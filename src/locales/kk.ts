@@ -1,7 +1,7 @@
-import type { DotabLabels } from './labels.ts';
+import type { DotabAllLabels } from './labels.ts';
 
 /** Kazakh. */
-export const kk: DotabLabels = {
+export const kk: DotabAllLabels = {
   newTab: 'Жаңа қойынды',
   closeTab: 'Қойындыны жабу',
   tabFailed: 'Бұл қойынды көрсетілмеді.',
@@ -28,4 +28,5 @@ export const kk: DotabLabels = {
   refresh: 'Барлығын жаңарту',
   refreshing: 'Жаңартылуда…',
   language: 'Тіл',
+  linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };

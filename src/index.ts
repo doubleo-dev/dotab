@@ -6,4 +6,4 @@
 export * from './core/index.ts';
 export * from './react/index.ts';
 export { DEFAULT_LABELS } from './locales/labels.ts';
-export type { DotabLabels } from './locales/labels.ts';
+export type { DotabAllLabels, DotabExtraLabels, DotabLabels } from './locales/labels.ts';

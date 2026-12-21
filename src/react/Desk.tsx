@@ -19,7 +19,7 @@ import { collapsedDropTarget, projectSession, sessionWindowId } from '../core/co
 import { offeredDropZone, splitForZone } from '../core/dropZone.ts';
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import { layoutWindowTree, listWindows, retainLaidOutWindows, type WindowLeaf } from '../core/windowTree.ts';
-import type { DotabLabels } from '../locales/labels.ts';
+import type { DotabAllLabels } from '../locales/labels.ts';
 import { useDotab, useDotabEnvironment } from './context.tsx';
 import { DeskWindow } from './DeskWindow.tsx';
 import { TabProvider, type TabHandle } from './tab.tsx';
@@ -246,7 +246,7 @@ interface TabBodyProps {
   readonly type: TabTypeDefinition | null;
   readonly linkGroups: readonly LinkGroup[];
   readonly actions: DotabActions;
-  readonly labels: DotabLabels;
+  readonly labels: DotabAllLabels;
   readonly onTabError: (error: Error, info: ErrorInfo, tab: TabRecord) => void;
 }
 
@@ -280,14 +280,14 @@ const TabBody = memo(function TabBody(props: TabBodyProps) {
     linkGroups,
     linkGroup: linkGroups.find((group) => group.members.includes(tabId)) ?? null,
     joinLinkGroup: (groupId) => setTabLinkGroup(tabId, groupId),
-    createLinkGroup: (args) => createLinkGroupWithTab({ ...args, tabId }),
+    createLinkGroup: (args) => createLinkGroupWithTab({ names: labels.linkGroupNames, ...args, tabId }),
     renameLinkGroup,
     driveLinkGroup: (shared) => driveLinkGroup(tabId, shared),
     rescopeLinkGroup: (args) => rescopeLinkGroup({ ...args, tabId }),
     openTab: (args) => openTab({ windowId, ...args }),
     openBeside: (args) => splitWindowWithTab({ direction: 'row', ...args, windowId }),
   }), [
-    tab, tabId, type, windowId, linkGroups, setTabState, renameTab, closeTab, focusTab, setTabLinkGroup,
+    tab, tabId, type, windowId, linkGroups, labels, setTabState, renameTab, closeTab, focusTab, setTabLinkGroup,
     createLinkGroupWithTab, renameLinkGroup, driveLinkGroup, rescopeLinkGroup, openTab, splitWindowWithTab,
   ]);
 

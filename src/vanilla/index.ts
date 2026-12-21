@@ -12,7 +12,7 @@ export { createLocalStorageStore, createMemoryStore } from '../core/persistence.
 export { pageTopics } from '../core/topics.ts';
 export type { TopicBus } from '../core/topics.ts';
 export { DEFAULT_LABELS } from '../locales/labels.ts';
-export type { DotabLabels } from '../locales/labels.ts';
+export type { DotabAllLabels, DotabExtraLabels, DotabLabels } from '../locales/labels.ts';
 export type { TabHandle } from '../react/tab.tsx';
 export type { DotabActions } from '../react/useDotabSession.ts';
 export type { LauncherCategory } from '../react/types.ts';

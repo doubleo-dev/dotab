@@ -38,7 +38,7 @@ The model: plain data and pure functions, with no React and no DOM.
 
 - **`canJoinLinkGroup(group, scope)`** (function): Whether a tab over `scope` belongs in `group`: a group scoped to one thing takes tabs over that thing alone, and an unscoped group takes any tab. The membership operations do not ask this; the control that offers groups to a tab does, so a program may still link across scopes when it means to.
 - **`CreateLinkGroupArgs`** (interface): What `createLinkGroupWithTab` takes: the tab, what the group is over, and the state it starts from.
-- **`createLinkGroupWithTab(session, args)`** (function): Creates a fresh group with an allocated palette name, moves the tab into it, and prunes whatever group it emptied by leaving. A tab that is not open is a no-op (same reference).
+- **`createLinkGroupWithTab(session, args)`** (function): Creates a fresh group with an allocated palette name (in the language of `names` when given), moves the tab into it, and prunes whatever group it emptied by leaving. A tab that is not open is a no-op (same reference).
 - **`driveLinkGroup(session, args)`** (function): Drives the shared state of the group holding `tabId`: every other member follows. A tab in no group is a no-op (same reference), since its private state lives on its own record, and an equal value is a no-op too, so a write made on every render can never churn the session.
 - **`linkGroupOf(session, tabId)`** (function): The group holding `tabId`, or `null` when the tab is linked to none.
 - **`pruneEmptyLinkGroups(session)`** (function): Removes every group whose last member has left. A group exists to keep members moving together; an empty one is noise a reload would only bring back as noise. A no-op (same reference) when no group is empty.
@@ -299,6 +299,8 @@ The desk for a page that is not a React program, and the theme as plain function
 ### `src/locales/labels.ts`
 
 - **`DEFAULT_LABELS`** (constant): English, the set every other falls back to.
+- **`DotabAllLabels`** (type): Every word of the desk: the first set and those added since.
+- **`DotabExtraLabels`** (interface): The desk's words added since its first set, apart from `DotabLabels` so that a program that maps every key of that set (a dictionary of its own, checked to cover it) keeps compiling. A program hands them to the provider with the others; any it leaves out are English.
 - **`DotabLabels`** (interface): The words of the desk and the top bar. A program hands the provider the set of its interface's language (`dotab/locales` holds five), or any part of one to change a word; what is left out is English.
 
 ### `src/react/tab.tsx`
@@ -356,6 +358,8 @@ The desk's words in five languages.
 ### `src/locales/labels.ts`
 
 - **`DEFAULT_LABELS`** (constant): English, the set every other falls back to.
+- **`DotabAllLabels`** (type): Every word of the desk: the first set and those added since.
+- **`DotabExtraLabels`** (interface): The desk's words added since its first set, apart from `DotabLabels` so that a program that maps every key of that set (a dictionary of its own, checked to cover it) keeps compiling. A program hands them to the provider with the others; any it leaves out are English.
 - **`DotabLabels`** (interface): The words of the desk and the top bar. A program hands the provider the set of its interface's language (`dotab/locales` holds five), or any part of one to change a word; what is left out is English.
 
 ### `src/locales/uz.ts`

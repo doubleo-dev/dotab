@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import type { DecodeOptions, SessionStore } from '../core/persistence.ts';
 import type { Session } from '../core/session.ts';
 import { pageTopics, type TopicBus } from '../core/topics.ts';
-import type { DotabLabels } from '../locales/labels.ts';
+import type { DotabAllLabels } from '../locales/labels.ts';
 import { useDotab } from '../react/context.tsx';
 import { Desk, type DeskProps } from '../react/Desk.tsx';
 import { DotabProvider } from '../react/DotabProvider.tsx';
@@ -53,8 +53,8 @@ export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskPro
   readonly store?: SessionStore<S, G> | null;
   /** The session to start from when the store holds none. */
   readonly initialSession?: () => Session<S, G> | null | undefined;
-  /** The words of the desk in the page's language; any left out are English. */
-  readonly labels?: Partial<DotabLabels>;
+  /** The words of the desk in the page's language (`ko` of `dotab/locales`, say); any left out are English. */
+  readonly labels?: Partial<DotabAllLabels>;
   /** Which types the launcher offers; see `DeskProps.offers`. */
   readonly offers?: (type: PlainTabType<S, G>) => boolean;
 }

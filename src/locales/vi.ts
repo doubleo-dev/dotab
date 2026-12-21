@@ -1,7 +1,7 @@
-import type { DotabLabels } from './labels.ts';
+import type { DotabAllLabels } from './labels.ts';
 
 /** Vietnamese. */
-export const vi: DotabLabels = {
+export const vi: DotabAllLabels = {
   newTab: 'Thẻ mới',
   closeTab: 'Đóng thẻ',
   tabFailed: 'Thẻ này không hiển thị được.',
@@ -28,4 +28,5 @@ export const vi: DotabLabels = {
   refresh: 'Làm mới tất cả',
   refreshing: 'Đang làm mới…',
   language: 'Ngôn ngữ',
+  linkGroupNames: ['Hổ phách', 'Lục lam', 'Tím', 'Xanh chanh', 'Hồng', 'Xám', 'Xanh mòng két', 'San hô'],
 };

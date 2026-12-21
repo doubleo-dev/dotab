@@ -27,7 +27,10 @@ behaviour map.
 7. **Announce changes**: after a save, `announce` the topics of what changed; a surface that
    shows them depends on `useTopicVersion` and on `useRefresh().generation`.
 8. **Give the words**: `labels={labelsFor(locale)}` from `dotab/locales`, or a set of the
-   program's own for a language dotab does not hold.
+   program's own for a language dotab does not hold. The words added since the first set (the
+   names of new link groups, and those of the menus and the keyboard) are a type of their own,
+   `DotabExtraLabels`, so a dictionary checked to cover every key of `DotabLabels` keeps compiling;
+   whatever a program leaves out of them is English.
 9. **Test the program's own gestures** as pure functions over a session, importing the model from
    `dotab/core`: no browser is needed for them.
 

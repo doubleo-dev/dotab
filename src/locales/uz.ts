@@ -1,7 +1,7 @@
-import type { DotabLabels } from './labels.ts';
+import type { DotabAllLabels } from './labels.ts';
 
 /** Uzbek. */
-export const uz: DotabLabels = {
+export const uz: DotabAllLabels = {
   newTab: 'Yangi varaq',
   closeTab: 'Varaqni yopish',
   tabFailed: 'Bu varaqni koʻrsatib boʻlmadi.',
@@ -28,4 +28,5 @@ export const uz: DotabLabels = {
   refresh: 'Hammasini yangilash',
   refreshing: 'Yangilanmoqda…',
   language: 'Til',
+  linkGroupNames: ['Qahrabo', 'Feruza', 'Binafsha', 'Och yashil', 'Pushti', 'Kulrang', 'Zangori', 'Marjon'],
 };

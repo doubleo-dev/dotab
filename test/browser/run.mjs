@@ -884,6 +884,22 @@ const suites = {
       same(korean, { add: '새 탭', split: '오른쪽 분할', close: '탭 닫기', refresh: '모두 새로 고침', group: '링크 그룹', lang: 'ko' }), korean);
     await page.shot('first-visit-korean');
 
+    // A group made in Korean is named in Korean; the group made in English keeps its name, and its tint is passed over.
+    const [, , lowest] = await windows(page);
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(lowest.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('viewer')`);
+    await page.frames();
+    const viewerId = (await windows(page)).find((w) => w.id === lowest.id).active;
+    await page.evaluate(`dt.setValue(${inTab(viewerId, '[data-testid="viewer-document"]')}, 'handbook')`);
+    await page.frames();
+    await page.evaluate(`dt.setValue(${inTab(viewerId, '.dotab-link-control select')}, '+new')`);
+    await page.frames();
+    const firstViewer = (await windows(page))[0].tabs[0];
+    const named = { fresh: await page.evaluate(`dt.badge(${JSON.stringify(viewerId)})`), kept: await page.evaluate(`dt.badge(${JSON.stringify(firstViewer)})`) };
+    rec.check('chrome.group-names', 'a link group made while the desk speaks Korean takes a Korean name and the next tint, and the group made before keeps its English name',
+      same(named.fresh, { slot: 1, name: '하늘' }) && same(named.kept, { slot: 0, name: 'Amber' }), named);
+
     const widths = {};
     for (const locale of ['en', 'ko', 'vi', 'uz', 'kk']) {
       await page.evaluate(`dt.setValue(document.querySelector('.dotab-locale-switch select'), ${JSON.stringify(locale)})`);

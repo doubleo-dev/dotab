@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { createLocalStorageStore, type DecodeOptions, type SessionStore } from '../core/persistence.ts';
 import { pageTopics, type TopicBus } from '../core/topics.ts';
-import { DEFAULT_LABELS, type DotabLabels } from '../locales/labels.ts';
+import { DEFAULT_LABELS, type DotabAllLabels } from '../locales/labels.ts';
 import { DotabEnvironmentContext, DotabHandleContext, type DotabEnvironment } from './context.tsx';
 import { createLinkedStore } from './linkedStore.ts';
 import { useDotabSession, type DotabHandle, type UseDotabSessionOptions } from './useDotabSession.ts';
@@ -21,7 +21,7 @@ export interface DotabProviderProps<S = unknown, G = unknown>
   /** A store of the program's own, in place of `storageKey`; `null` (or neither) keeps the desk in memory. */
   readonly store?: SessionStore<S, G> | null;
   /** The words of the desk in the interface's language; any left out are English. */
-  readonly labels?: Partial<DotabLabels>;
+  readonly labels?: Partial<DotabAllLabels>;
   /**
    * A topic bus for this provider alone, in place of the page's (`pageTopics()`), which every
    * provider and everything outside one share. Handed one, only what is under this provider hears it.
@@ -64,7 +64,7 @@ export function DotabProvider<S = unknown, G = unknown>(props: DotabProviderProp
   // object on every render, and that alone must not re-render the whole desk.
   const words = JSON.stringify({ ...DEFAULT_LABELS, ...definedOnly(labels) });
   const environment = useMemo<DotabEnvironment>(
-    () => ({ labels: JSON.parse(words) as DotabLabels, topics, linked, dragScope }),
+    () => ({ labels: JSON.parse(words) as DotabAllLabels, topics, linked, dragScope }),
     [words, topics, linked, dragScope],
   );
 
@@ -76,7 +76,7 @@ export function DotabProvider<S = unknown, G = unknown>(props: DotabProviderProp
 }
 
 /** A partial label set without the keys set to `undefined`, which would blank the English word. */
-function definedOnly(labels: Partial<DotabLabels> | undefined): Partial<DotabLabels> {
+function definedOnly(labels: Partial<DotabAllLabels> | undefined): Partial<DotabAllLabels> {
   if (labels === undefined) return {};
-  return Object.fromEntries(Object.entries(labels).filter(([, value]) => value !== undefined)) as Partial<DotabLabels>;
+  return Object.fromEntries(Object.entries(labels).filter(([, value]) => value !== undefined)) as Partial<DotabAllLabels>;
 }

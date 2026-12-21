@@ -3,17 +3,17 @@
  * `labelsFor` takes a locale tag as a browser gives it (`ko`, `ko-KR`, `uz-Latn-UZ`) and answers
  * English for a language it does not hold.
  */
-import { DEFAULT_LABELS, type DotabLabels } from './labels.ts';
+import { DEFAULT_LABELS, type DotabAllLabels } from './labels.ts';
 import { kk } from './kk.ts';
 import { ko } from './ko.ts';
 import { uz } from './uz.ts';
 import { vi } from './vi.ts';
 
 /** English: the default set under its language tag. */
-export const en: DotabLabels = DEFAULT_LABELS;
+export const en: DotabAllLabels = DEFAULT_LABELS;
 export { kk, ko, uz, vi };
 export { DEFAULT_LABELS } from './labels.ts';
-export type { DotabLabels } from './labels.ts';
+export type { DotabAllLabels, DotabExtraLabels, DotabLabels } from './labels.ts';
 
 /** The languages this package holds label sets for. */
 export type DotabLocale = 'en' | 'ko' | 'vi' | 'uz' | 'kk';
@@ -30,10 +30,10 @@ export const LOCALE_NAMES: Readonly<Record<DotabLocale, string>> = {
   kk: 'Қазақша',
 };
 
-const LABELS: Readonly<Record<DotabLocale, DotabLabels>> = { en, ko, vi, uz, kk };
+const LABELS: Readonly<Record<DotabLocale, DotabAllLabels>> = { en, ko, vi, uz, kk };
 
 /** The label set of a locale tag, by its language; English for one this package does not hold. */
-export function labelsFor(locale: string): DotabLabels {
+export function labelsFor(locale: string): DotabAllLabels {
   const language = locale.toLowerCase().split(/[-_]/)[0] ?? '';
   return Object.hasOwn(LABELS, language) ? LABELS[language as DotabLocale] : DEFAULT_LABELS;
 }

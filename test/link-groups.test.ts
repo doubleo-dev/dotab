@@ -191,6 +191,33 @@ describe('naming from the palette', () => {
   });
 });
 
+describe('naming in the interface\'s language', () => {
+  const KOREAN = ['호박', '하늘', '보라', '연두', '장미', '회색', '청록', '산호'];
+
+  test('a group made with the names of a language is named in it, with the tint of the same place', () => {
+    let session = createLinkGroupWithTab(withViewers(2), { tabId: 'tab-1', shared: null, names: KOREAN });
+    session = createLinkGroupWithTab(session, { tabId: 'tab-2', shared: null, names: KOREAN });
+    assert.deepEqual(session.linkGroups.map((linkGroup) => [linkGroup.name, linkGroup.paletteIndex]), [['호박', 0], ['하늘', 1]]);
+  });
+
+  test('a group made before the language changed keeps its name, and its name and tint are passed over in the new language', () => {
+    let session = createLinkGroupWithTab(withViewers(2), { tabId: 'tab-1', shared: null });
+    session = createLinkGroupWithTab(session, { tabId: 'tab-2', shared: null, names: KOREAN });
+    assert.deepEqual(session.linkGroups.map((linkGroup) => [linkGroup.name, linkGroup.paletteIndex]), [['Amber', 0], ['하늘', 1]]);
+  });
+
+  test('past the eighth, a language\'s names recycle with a number as the English do', () => {
+    let session = withViewers(9);
+    for (let index = 1; index <= 9; index += 1) session = createLinkGroupWithTab(session, { tabId: `tab-${index}`, shared: null, names: KOREAN });
+    assert.deepEqual([session.linkGroups[8]!.name, session.linkGroups[8]!.paletteIndex], ['호박 2', 0]);
+  });
+
+  test('a list that is not eight names long is not a palette: the English names are given', () => {
+    const session = createLinkGroupWithTab(withViewers(1), { tabId: 'tab-1', shared: null, names: ['하나', '둘'] });
+    assert.equal(session.linkGroups[0]!.name, 'Amber');
+  });
+});
+
 describe('renameLinkGroup', () => {
   test('a rename sets the name a person gives, trimmed, and keeps the tint', () => {
     const session: Session = { ...withViewers(1), linkGroups: [group('lg-1', ['tab-1'], { paletteIndex: 4 })] };
