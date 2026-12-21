@@ -33,6 +33,8 @@
   --dotab-accent: #4fd1c5;
   --dotab-accent-strong: #6ee7db;
   --dotab-accent-soft: rgba(79, 209, 197, 0.18);
+  /* A lighter tint than the soft one: the heading of the focused window. */
+  --dotab-accent-wash: rgba(79, 209, 197, 0.08);
   /* Text set on the accent itself. */
   --dotab-on-accent: #011412;
   --dotab-overlay: rgba(0, 0, 0, 0.55);
@@ -95,6 +97,7 @@
   --dotab-accent: #0d9488;
   --dotab-accent-strong: #0f766e;
   --dotab-accent-soft: rgba(13, 148, 136, 0.14);
+  --dotab-accent-wash: rgba(13, 148, 136, 0.07);
   --dotab-overlay: rgba(15, 23, 32, 0.35);
   --dotab-ok: #137a39;
   --dotab-warn: #a84d08;

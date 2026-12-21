@@ -47,9 +47,10 @@ programs on one origin that keep the default share the choice.
 | `--dotab-text` | `#e6eaf0` | `#16202b` | what is read |
 | `--dotab-text-muted` | `#93a0b0` | `#55636f` | what accompanies it |
 | `--dotab-text-faint` | `#808b99` | `#626e7c` | labels, glyphs at rest, close marks, window controls |
-| `--dotab-accent` | `#4fd1c5` | `#0d9488` | focus, the active tab, a primary button |
-| `--dotab-accent-strong` | `#6ee7db` | `#0f766e` | links, the label of a toggle that is on |
-| `--dotab-accent-soft` | 18 % of the accent | 14 % | a drop zone, a selection |
+| `--dotab-accent` | `#4fd1c5` | `#0d9488` | focus, the focused window's line, a primary button |
+| `--dotab-accent-strong` | `#6ee7db` | `#0f766e` | links, the front tab's line, the label of a toggle that is on |
+| `--dotab-accent-soft` | 18 % of the accent | 14 % | a drop zone, a selection, the front tab's ground |
+| `--dotab-accent-wash` | 8 % of the accent | 7 % | the focused window's heading |
 | `--dotab-on-accent` | `#011412` | the same | text set on the accent |
 | `--dotab-overlay` | 55 % black | 35 % ink | behind a dialog |
 | `--dotab-ok`, `--dotab-warn`, `--dotab-danger`, `--dotab-info` | `#3ecf8e`, `#e8b93f`, `#e85f5f`, `#5b9cf6` | `#137a39`, `#a84d08`, `#b91c1c`, `#2563c9` | states, and the ink of their badges and banners |
@@ -67,10 +68,10 @@ A state is never shown by colour alone: a word or a shape says it too.
 
 Every colour is held to its contrast, in both themes, by `test/contrast.test.ts`, which computes
 the ratios from the tokens themselves. Text reads at 4.5:1 or more on every surface it is drawn on
-(the four `--dotab-bg…` tokens, and a state's ink on its own
+(the four `--dotab-bg…` tokens, a window's heading, focused or not, and a state's ink on its own
 soft ground); the label on the accent does too. What is not text but
-must be seen (a close mark, a window control, the divider's grip, a field's edge) stands at 3:1
-or more. A program that sets tokens
+must be seen (a close mark, a window control, the divider's grip, a field's edge, the lines that
+mark the focused window and the tab in front) stands at 3:1 or more. A program that sets tokens
 again takes that care over.
 
 To change the look, set tokens after the sheet:
@@ -80,12 +81,14 @@ To change the look, set tokens after the sheet:
   --dotab-accent: #7aa2f7;
   --dotab-accent-strong: #9bb8ff;
   --dotab-accent-soft: rgba(122, 162, 247, 0.18);
+  --dotab-accent-wash: rgba(122, 162, 247, 0.08);
   --dotab-radius: 2px;
 }
 :root[data-theme="light"] {
   --dotab-accent: #2f5fd0;
   --dotab-accent-strong: #2449a8;
   --dotab-accent-soft: rgba(47, 95, 208, 0.14);
+  --dotab-accent-wash: rgba(47, 95, 208, 0.07);
 }
 ```
 
@@ -184,9 +187,9 @@ A program rarely writes these, but its own styles and its tests may name them.
 | `dotab-desk` | The desk: it fills its parent, which must have a height. |
 | `dotab-plane`, `dotab-plane--dragging`, `dotab-plane__window` | The plane windows are placed on; `--dragging` while a tab or a window of this desk is dragged. |
 | `dotab-divider`, `--row`, `--column` | The bar between two windows, with a grip at its middle. |
-| `dotab-window`, `--focused`, `__header`, `__controls`, `__control`, `__drag-handle`, `__body`, `__empty`, `__empty-hint` | A window and its parts; the hint is what an empty window says when it has no launcher to show. Its element carries `data-window-id`. |
+| `dotab-window`, `--focused`, `__header`, `__controls`, `__control`, `__drag-handle`, `__body`, `__empty`, `__empty-hint` | A window and its parts; the hint is what an empty window says when it has no launcher to show. The focused window's heading is tinted and carries a 2-pixel line. Its element carries `data-window-id`. |
 | `dotab-window__drop-zone`, `--left`, `--right`, `--top`, `--bottom`, `--centre`, `__drop-zone-label` | The zone a dragged tab is over. |
-| `dotab-tab-strip`, `__tab`, `__tab--active`, `__tab--drop-target`, `__select`, `__glyph`, `__title`, `__title--name`, `__close` | A tab strip and a tab on it. A tab's element carries `data-tab-id`. |
+| `dotab-tab-strip`, `__tab`, `__tab--active`, `__tab--drop-target`, `__select`, `__glyph`, `__title`, `__title--name`, `__close` | A tab strip and a tab on it. The tab in front has a tinted ground, a weightier label and a line along its top; its title keeps the width of the weightier label, so no tab moves as another comes to the front. A tab's element carries `data-tab-id`. |
 | `dotab-tab-body`, `__pane` | A tab's body, mounted whether shown or not (`hidden` when not). It carries `data-tab-id`. |
 | `dotab-tab-loading`, `dotab-tab-unknown`, `dotab-tab-failed`, `__title`, `__detail`, `__retry` | What a tab shows while its surface arrives, for a type nobody registered, and after a failure. |
 | `dotab-launcher`, `--inline`, `__toggle`, `__menu`, `__category`, `__category-title`, `__list`, `__entry`, `__glyph`, `__label` | The "+" and its menu. An entry carries `data-tab-type`. |

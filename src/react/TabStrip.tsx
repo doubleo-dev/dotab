@@ -129,7 +129,10 @@ export function TabStrip(props: TabStripProps) {
               onClick={() => props.onFocusTab(tabId)}
             >
               <span className="dotab-tab-strip__glyph" aria-hidden="true">{tabGlyph(definition)}</span>
-              <span className={`dotab-tab-strip__title${title.named ? ' dotab-tab-strip__title--name' : ''}`}>{title.text}</span>
+              {/* The text again as an attribute: the sheet keeps the room of its weightier form with it. */}
+              <span className={`dotab-tab-strip__title${title.named ? ' dotab-tab-strip__title--name' : ''}`} data-text={title.text}>
+                {title.text}
+              </span>
               {group && (
                 <span
                   className={`dotab-link-badge dotab-link-badge--${paletteSlot(group.paletteIndex)}`}

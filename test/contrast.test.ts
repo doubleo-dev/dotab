@@ -2,7 +2,7 @@
  * The colours are held to their contrast, computed from the tokens themselves (WCAG 2.2: the
  * relative luminance of sRGB, no rounding), so that no later change of a token can fall below it.
  * Text reads at 4.5:1 on every ground it is drawn on; a mark that is not text (a close mark, a
- * window control, the divider's grip, a field's edge) at 3:1.
+ * window control, the divider's grip, a field's edge, the line of what is in front) at 3:1.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -77,6 +77,16 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
     assert.ok(value !== undefined, `${name} is defined`);
     return parse(value);
   };
+  const raised = colour('--dotab-bg-raised');
+  /** The grounds of a window's heading: plain, tinted for the focused window, and under the tab in front. */
+  const headings: Record<string, Colour> = {
+    'a heading': raised,
+    "the focused window's heading": over(colour('--dotab-accent-wash'), raised),
+    'the tab in front': over(colour('--dotab-accent-soft'), raised),
+    'the tab in front of the focused window': over(colour('--dotab-accent-soft'), over(colour('--dotab-accent-wash'), raised)),
+  };
+  const fronts = ['the tab in front', 'the tab in front of the focused window'];
+
   const holds = (ink: string, groundName: string, ground: Colour, least: number) => {
     const seen = ratio(colour(ink), ground);
     assert.ok(seen >= least, `${ink} on ${groundName}: ${seen.toFixed(2)}:1, under ${least}:1`);
@@ -87,6 +97,13 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
       for (const ink of [...TEXT, ...STATES.map((state) => `--dotab-${state}`)]) {
         for (const surface of SURFACES) holds(ink, surface, colour(surface), 4.5);
       }
+    });
+
+    test("a heading's labels read at 4.5:1 on its grounds: a tab behind (muted), a label (faint), the tab in front (the main ink)", () => {
+      for (const ink of ['--dotab-text', '--dotab-text-muted', '--dotab-text-faint']) {
+        for (const [name, ground] of Object.entries(headings)) if (!fronts.includes(name)) holds(ink, name, ground, 4.5);
+      }
+      for (const name of fronts) holds('--dotab-text', name, headings[name]!, 4.5);
     });
 
     test("a state's ink reads at 4.5:1 on its own soft ground, laid over every surface: a banner", () => {
@@ -101,8 +118,8 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
       holds('--dotab-on-accent', '--dotab-accent', colour('--dotab-accent'), 4.5);
     });
 
-    test("the close marks and the window controls stand at 3:1 on a window's heading", () => {
-      holds('--dotab-text-faint', '--dotab-bg-raised', colour('--dotab-bg-raised'), 3);
+    test("the close marks and the window controls stand at 3:1 on every ground of a window's heading", () => {
+      for (const [name, ground] of Object.entries(headings)) holds('--dotab-text-faint', name, ground, 3);
     });
 
     test("a field's edge stands at 3:1 on every surface", () => {
@@ -111,6 +128,11 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
 
     test("the divider's grip stands at 3:1 on the divider", () => {
       holds('--dotab-text-faint', '--dotab-border', colour('--dotab-border'), 3);
+    });
+
+    test("the lines of what is in front stand at 3:1: the focused window's across its heading, the front tab's on the tab", () => {
+      holds('--dotab-accent', "the focused window's heading", headings["the focused window's heading"]!, 3);
+      for (const name of fronts) holds('--dotab-accent-strong', name, headings[name]!, 3);
     });
   });
 }
