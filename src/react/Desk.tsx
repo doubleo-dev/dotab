@@ -254,7 +254,12 @@ export function Desk(props: DeskProps) {
       }
       items.push({ id: 'close', label: labels.closeTab, separated: items.length > 0, onSelect: thenFocus(() => handle.closeTab(tabId)) });
       if (!plan.collapsed) {
-        items.push({ id: 'close-others', label: labels.closeOtherTabs, disabled: alone, onSelect: thenFocus(() => handle.closeOtherTabs(tabId)) });
+        // An action a program's own handle may lack: then not offered as one to choose.
+        const { closeOtherTabs } = handle;
+        items.push({
+          id: 'close-others', label: labels.closeOtherTabs, disabled: alone || closeOtherTabs === undefined,
+          onSelect: thenFocus(() => closeOtherTabs?.(tabId)),
+        });
       }
       return items;
     };

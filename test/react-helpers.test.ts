@@ -18,6 +18,7 @@ import {
   type TabTypeDefinition,
 } from '../src/react/types.ts';
 import type { TabRecord } from '../src/core/session.ts';
+import type { DotabActions } from '../src/react/useDotabSession.ts';
 
 const record = (state: unknown = null): TabRecord => ({ id: 'tab-1', typeId: 'viewer', title: null, state });
 
@@ -218,5 +219,13 @@ describe('tabElementIds', () => {
     assert.equal(tabElementIds('p-', 'a_b').tab, 'p-tab-a_5f_b');
     const tabIds = ['a.b', 'a_2e_b', 'a_2e__b', 'a__2e_b', 'tab-1', 'tab_1', 'tab 1'];
     assert.equal(new Set(tabIds.map((id) => tabElementIds('p-', id).tab)).size, tabIds.length);
+  });
+});
+
+describe('DotabActions', () => {
+  test('an object of the type a program builds itself need not hold the actions added since (closeOtherTabs)', () => {
+    // Checked by the type check: without closeOtherTabs the object is still the type.
+    const own = (actions: Omit<DotabActions, 'closeOtherTabs'>): DotabActions => actions;
+    assert.equal(typeof own, 'function');
   });
 });

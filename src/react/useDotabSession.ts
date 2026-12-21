@@ -55,8 +55,12 @@ export interface DotabActions<S = unknown, G = unknown> {
   readonly dispatch: (operation: (session: Session<S, G>) => Session<S, G>) => void;
   readonly openTab: (args: OpenTabArgs<S>) => void;
   readonly closeTab: (tabId: string) => void;
-  /** Closes every other tab of the window holding this one, which is left in front and focused. */
-  readonly closeOtherTabs: (tabId: string) => void;
+  /**
+   * Closes every other tab of the window holding this one, which is left in front and focused.
+   * Optional, so an object of this type a program builds itself need not have it; the session
+   * hook's always does, and the desk offers it only when it is there.
+   */
+  readonly closeOtherTabs?: (tabId: string) => void;
   readonly focusTab: (tabId: string) => void;
   readonly moveTab: (args: MoveTabArgs) => void;
   /** A tab dropped on a window's edge: the window splits and the tab takes the new half. */
