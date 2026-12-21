@@ -941,6 +941,79 @@ const suites = {
     await page.close();
   },
 
+  /* ── The look: sizes, targets, what is in front, and paper ─────────────────────────────── */
+  async look() {
+    const page = await open();
+    const [left] = await windows(page);
+    const size = (selector) => `dt.all(${JSON.stringify(selector)}).map((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, what: e.className || e.nodeName }; })`;
+    const targets = await page.evaluate(`[...${size('.dotab-tab-strip__close')}, ...${size('.dotab-window__control')}, ...${size('.dotab-launcher__toggle')}, ...${size('.dotab-topbar button')}, ...${size('.dotab-topbar select')}]`);
+    rec.check('look.targets', 'a close mark, every window control, the "+" and every button and select of the bar offer the pointer at least 24 by 24 pixels',
+      targets.length > 15 && targets.every((t) => t.w >= 24 && t.h >= 24), targets.filter((t) => t.w < 24 || t.h < 24));
+    const headers = await page.evaluate(`${size('.dotab-window__header')}.map((h) => h.h)`);
+    rec.check('look.header', "a window's heading stays within 34 pixels", headers.length === 3 && headers.every((h) => h <= 34), headers);
+
+    const strip = (windowId) => page.evaluate(`dt.all('.dotab-window[data-window-id="${windowId}"] .dotab-tab-strip__tab').map((t) => { const s = getComputedStyle(t), l = getComputedStyle(t.querySelector('.dotab-tab-strip__select')); return { id: t.dataset.tabId, front: t.classList.contains('dotab-tab-strip__tab--active'), ground: s.backgroundColor, line: s.boxShadow, weight: l.fontWeight, ink: l.color, w: Math.round(t.getBoundingClientRect().width * 10) / 10 }; })`);
+    const before = await strip(left.id);
+    const [front, behind] = before;
+    rec.check('look.front-tab', 'the tab in front has a tinted ground, a weightier label in the main ink and a line along its top, and a tab behind none of them',
+      front.front && !behind.front && front.ground !== behind.ground && behind.ground === 'rgba(0, 0, 0, 0)' && front.weight === '600' && behind.weight === '400'
+        && front.ink !== behind.ink && /inset/.test(front.line) && /2px/.test(front.line) && behind.line === 'none', before);
+    await page.evaluate(`dt.select(${JSON.stringify(behind.id)})`);
+    await page.frames();
+    const after = await strip(left.id);
+    rec.check('look.front-tab-steady', 'a tab coming to the front, and the one leaving it, keep their widths: nothing on the strip moves',
+      after[1].front && same(after.map((t) => t.w), before.map((t) => t.w)), { before: before.map((t) => t.w), after: after.map((t) => t.w) });
+    await page.evaluate(`dt.select(${JSON.stringify(front.id)})`);
+
+    const heads = await page.evaluate(`dt.all('.dotab-window').map((w) => { const s = getComputedStyle(w.querySelector('.dotab-window__header')); return { focused: w.classList.contains('dotab-window--focused'), tint: s.backgroundImage, line: s.boxShadow }; })`);
+    const focusedHead = heads.find((h) => h.focused);
+    const otherHeads = heads.filter((h) => !h.focused);
+    rec.check('look.focused-window', "the focused window's heading is tinted and carries a 2-pixel line across its top; the others neither",
+      focusedHead !== undefined && focusedHead.tint !== 'none' && /inset/.test(focusedHead.line) && /2px/.test(focusedHead.line)
+        && otherHeads.length === 2 && otherHeads.every((h) => h.tint === 'none' && h.line === 'none'), heads);
+
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('controls')`);
+    await page.frames();
+    const controlsId = (await windows(page))[0].active;
+    await page.waitFor('the controls', `!!${inTab(controlsId, '.dotab-table')}`);
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    const small = await page.evaluate(`dt.all('[class*="dotab-"]').filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() !== '') && e.getClientRects().length > 0).map((e) => ({ what: e.className, text: e.textContent.trim().slice(0, 20), size: parseFloat(getComputedStyle(e).fontSize) })).filter((e) => e.size < 12)`);
+    rec.check('look.type-floor', 'nothing the desk, the bar, the launcher or the controls draw is smaller than 12 pixels', small.length === 0, small);
+    await page.press('Escape');
+    const type = await page.evaluate(`(() => { const body = dt.body(${JSON.stringify(controlsId)}); const style = (selector) => getComputedStyle(body.querySelector(selector)); return { cell: style('.dotab-table td').fontSize, head: style('.dotab-table th').fontSize, label: style('.dotab-field__label').fontSize, badge: style('.dotab-badge').fontFamily, page: getComputedStyle(document.querySelector('.dotab-frame')).fontFamily, danger: [style('.dotab-button--danger').backgroundColor, style('.dotab-button--danger').color] }; })()`);
+    rec.check('look.type', "a table's cells are 13 pixels and its headings 12, a field's label 12, a badge is set in the interface's face, which names a Korean face, and a destructive button is filled",
+      type.cell === '13px' && type.head === '12px' && type.label === '12px' && type.badge === type.page && /Noto Sans CJK KR/.test(type.page) && type.danger[0] !== 'rgba(0, 0, 0, 0)' && type.danger[0] !== type.danger[1], type);
+
+    // On paper: the controls are in front of the focused window, taller than the window shows them.
+    await page.viewport(1440, 500);
+    const screen = await page.evaluate(`({ body: dt.box(dt.body(${JSON.stringify(controlsId)})), scroll: dt.body(${JSON.stringify(controlsId)}).scrollHeight, focused: dt.body(${JSON.stringify(controlsId)}).classList.contains('dotab-tab-body--focused'), marked: dt.all('.dotab-tab-body--focused').length })`);
+    await page.media('print');
+    const paper = await page.evaluate(`(() => {
+      const shown = (selector) => dt.all(selector).filter((e) => getComputedStyle(e).display !== 'none').length;
+      const body = dt.body(${JSON.stringify(controlsId)});
+      const root = getComputedStyle(document.documentElement);
+      return {
+        bar: shown('.dotab-topbar'), windows: shown('.dotab-plane__window'), dividers: shown('.dotab-divider'),
+        bodies: dt.all('.dotab-tab-body').filter((b) => getComputedStyle(b).display !== 'none').map((b) => b.dataset.tabId),
+        height: Math.round(body.getBoundingClientRect().height), scroll: body.scrollHeight, client: body.clientHeight,
+        page: root.getPropertyValue('--dotab-bg').trim(), ink: getComputedStyle(document.querySelector('.dotab-frame')).color, theme: document.documentElement.dataset.theme,
+      };
+    })()`);
+    await page.media('');
+    await page.viewport(1440, 900);
+    rec.check('look.print', 'on paper, in the dark theme, only the tab in front of the focused window is printed, whole and taller than its window, dark on white, without the bar, the strips or the dividers',
+      screen.focused && screen.marked === 1 && screen.scroll > screen.body.h
+        && paper.bar === 0 && paper.windows === 0 && paper.dividers === 0 && same(paper.bodies, [controlsId])
+        && paper.height > screen.body.h && paper.scroll <= paper.client + 1 && paper.page === '#ffffff' && paper.ink === 'rgb(22, 32, 43)' && paper.theme === 'dark',
+      { screen, paper });
+
+    quiet(page, 'look');
+    await page.close();
+  },
+
   /* ── The same desk in a page with no React of its own ──────────────────────────────────── */
   async plain() {
     const page = await open('/vanilla.html');

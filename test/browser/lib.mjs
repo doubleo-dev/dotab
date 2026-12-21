@@ -181,6 +181,11 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
     async frames() {
       await page.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
     },
+    /** The page laid out for another medium (`'print'`), or for the screen again with `''`. */
+    async media(name) {
+      await send('Emulation.setEmulatedMedia', { media: name });
+      await page.frames();
+    },
     async viewport(w, h) {
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
       await sleep(120);
