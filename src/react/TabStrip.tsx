@@ -186,6 +186,22 @@ export function TabStrip(props: TabStripProps) {
     setRoving(null);
   }, [activeTabId]);
 
+  // A menu whose anchor is gone (the list's button, once the strip fits; a tab, once it closes)
+  // closes with it, and the keyboard it held (in the menu, or dropped to the page when the entry
+  // it stood on went first) goes to the strip's tab in the Tab order.
+  const tabIdsKey = props.tabIds.join(' ');
+  useEffect(() => {
+    const listGone = listOpen !== null && !scroll.overflows;
+    const tabGone = tabMenuAt !== null && !props.tabIds.includes(tabMenuAt.tabId);
+    if (!listGone && !tabGone) return;
+    const focus = document.activeElement;
+    const held = focus === null || focus === document.body || focus.closest(`.dotab-menu[data-menu="${listGone ? 'tabs' : 'tab'}"]`) !== null;
+    if (listGone) setListOpen(null);
+    if (tabGone) setTabMenuAt(null);
+    if (held) focusNext.current = tabbable;
+    // The anchors alone say when to look: the strip's overflow and its tabs.
+  }, [scroll.overflows, tabIdsKey]);
+
   useLayoutEffect(() => {
     const wanted = focusNext.current;
     if (wanted === null) return;

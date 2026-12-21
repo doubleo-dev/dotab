@@ -1508,6 +1508,41 @@ const suites = {
     await page.close();
   },
 
+  /* ── Menus whose anchor goes ──────────────────────────────────────────────────────────── */
+  async stale() {
+    const page = await open('/vanilla.html');
+    await page.evaluate(`document.querySelector('.dotab-window__empty .dotab-launcher__entry[data-tab-type="counter"]').click()`);
+    await page.frames();
+    for (let opened = 0; opened < 16; opened += 1) await page.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    await page.frames();
+    const where = () => page.evaluate(`({ menu: document.querySelector('.dotab-menu')?.dataset.menu ?? null, role: document.activeElement?.getAttribute('role') ?? document.activeElement?.nodeName, overflows: !!document.querySelector('.dotab-tab-bar__list') })`);
+
+    // The list, open from the keyboard, while the program closes tabs until the strip fits.
+    await page.evaluate(`document.querySelector('.dotab-tab-bar__list').focus()`);
+    await page.press('Enter');
+    await page.waitFor('the list', `!!document.querySelector('.dotab-menu[data-menu="tabs"]')`);
+    await page.evaluate(`(() => { for (const tab of plainDemo.desk.getSession().tabs.slice(3)) plainDemo.desk.actions.closeTab(tab.id); return true; })()`);
+    await page.frames();
+    await page.frames();
+    const listGone = await where();
+
+    // A tab's menu, open on a tab the program then closes.
+    const [, second] = (await page.evaluate(`plainDemo.desk.getSession().tabs.map((tab) => tab.id)`));
+    await page.evaluate(`dt.tab(${JSON.stringify(second)}).focus()`);
+    await page.press('ContextMenu');
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="tab"]')`);
+    await page.frames();
+    await page.evaluate(`plainDemo.desk.actions.closeTab(${JSON.stringify(second)})`);
+    await page.frames();
+    await page.frames();
+    const tabGone = await where();
+    rec.check('stale.menus', 'a menu whose anchor goes closes with it, the list once the strip fits and a tab\'s menu once its tab closes, and the keyboard it held goes to the strip\'s tab',
+      same(listGone, { menu: null, role: 'tab', overflows: false }) && same(tabGone, { menu: null, role: 'tab', overflows: false }), { listGone, tabGone });
+
+    quiet(page, 'stale');
+    await page.close();
+  },
+
   /* ── The same desk in a page with no React of its own ──────────────────────────────────── */
   async plain() {
     const page = await open('/vanilla.html');
