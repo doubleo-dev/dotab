@@ -35,7 +35,8 @@ other programs can share it. It is a library with no run-time dependency but Rea
 - **A narrow viewport collapses, never removes.** At 767 pixels and narrower every tab gathers into one
   strip; widened again, every window is back where it was.
 - **One look.** Dark and light themes from one set of tokens, the desk's chrome, and the controls
-  a surface is built from (panels, forms, buttons, tables, badges, banners, a dialog).
+  a surface is built from (panels, forms, buttons, tables, badges, banners, a dialog), held to
+  their contrast and to a least size, and a print sheet that puts the tab in front on paper.
 - **Five languages** for the desk's own words: English, Korean, Vietnamese, Uzbek and Kazakh.
 
 ## Getting started
@@ -272,7 +273,14 @@ colour scheme by itself. A program changes the look in one place by setting toke
 :root { --dotab-accent: #7aa2f7; --dotab-accent-strong: #9bb8ff; --dotab-accent-soft: rgba(122, 162, 247, 0.18); }
 ```
 
-`docs/look.md` lists the tokens and the classes.
+Every text colour reads at 4.5:1 or more on every surface in both themes, and what must be seen
+without being text (a close mark, a field's edge, the line of the tab in front) at 3:1, a test
+computing the ratios from the tokens. Nothing is drawn smaller than 12 pixels, a table's cells
+are 13, Korean faces are named after the system's own, and every small target of the chrome
+offers the pointer 24 by 24 pixels. On paper the desk prints the tab in front of the focused
+window, whole and in the light theme, and nothing of the chrome.
+
+`docs/look.md` lists the tokens and the classes, the sizes, and the print rules.
 
 | Dark | Light | At 767 pixels and narrower |
 |---|---|---|
