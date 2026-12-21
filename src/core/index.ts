@@ -38,6 +38,7 @@ export type {
 
 export {
   SESSION_VERSION,
+  closeOtherTabs,
   closeTab,
   closeWindow,
   createDefaultSession,

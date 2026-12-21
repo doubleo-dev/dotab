@@ -12,6 +12,7 @@ import {
 } from '../core/linkGroups.ts';
 import type { SessionStore } from '../core/persistence.ts';
 import {
+  closeOtherTabs,
   closeTab,
   closeWindow,
   createDefaultSession,
@@ -54,6 +55,8 @@ export interface DotabActions<S = unknown, G = unknown> {
   readonly dispatch: (operation: (session: Session<S, G>) => Session<S, G>) => void;
   readonly openTab: (args: OpenTabArgs<S>) => void;
   readonly closeTab: (tabId: string) => void;
+  /** Closes every other tab of the window holding this one, which is left in front and focused. */
+  readonly closeOtherTabs: (tabId: string) => void;
   readonly focusTab: (tabId: string) => void;
   readonly moveTab: (args: MoveTabArgs) => void;
   /** A tab dropped on a window's edge: the window splits and the tab takes the new half. */
@@ -176,6 +179,7 @@ export function useDotabSession<S = unknown, G = unknown>(options: UseDotabSessi
     dispatch,
     openTab: (args) => dispatch((prev) => openTab(prev, args, lookup)),
     closeTab: (tabId) => dispatch((prev) => closeTab(prev, { tabId })),
+    closeOtherTabs: (tabId) => dispatch((prev) => closeOtherTabs(prev, { tabId })),
     focusTab: (tabId) => dispatch((prev) => focusTab(prev, { tabId })),
     moveTab: (args) => dispatch((prev) => moveTab(prev, args)),
     moveTabIntoSplit: (args) => dispatch((prev) => moveTabIntoSplit(prev, args)),

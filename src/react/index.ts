@@ -49,6 +49,8 @@ export { defineTabType, launcherGroups, paletteSlot, tabElementIds, tabGlyph, ta
 export type { LauncherCategory, LauncherGroup, TabTypeDefinition } from './types.ts';
 
 /* The parts the desk is composed of, for a program that composes one of its own. */
+export { DeskMenu } from './DeskMenu.tsx';
+export type { DeskMenuItem, DeskMenuProps } from './DeskMenu.tsx';
 export { DeskWindow } from './DeskWindow.tsx';
 export type { DeskWindowProps } from './DeskWindow.tsx';
 export { TabStrip, readTabDrag, tabDragPayload } from './TabStrip.tsx';

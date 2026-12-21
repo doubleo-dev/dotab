@@ -33,5 +33,10 @@ export const kk: DotabAllLabels = {
   tabList: 'Осы терезенің барлық {count} қойындысы',
   windowName: '{number}-терезе',
   tabsOf: '{window} қойындылары',
+  tabMenu: '{tab} қойындысының мәзірі',
+  moveTabTo: '{window} ішіне жылжыту',
+  splitTabRight: 'Оң жақтағы жаңа терезеге',
+  splitTabDown: 'Төмендегі жаңа терезеге',
+  closeOtherTabs: 'Басқа қойындыларды жабу',
   linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };

@@ -12,6 +12,7 @@ import {
   createDefaultSession,
   findTab,
   openTab,
+  closeOtherTabs,
   closeTab,
   focusTab,
   lookupTabTypes,
@@ -242,6 +243,39 @@ describe('a single-instance reopen that names what to show', () => {
     assert.equal(listWindows(attempted.tree).length, 2);
     assert.equal(attempted.focusedTabId, notes.id);
     assert.deepEqual(findTab(attempted, notes.id)!.state, { folder: 'sent' });
+  });
+});
+
+describe('closeOtherTabs', () => {
+  test('every other tab of the window goes, with its record and its group membership; the tab is left in front and focused', () => {
+    let session = openTab(createDefaultSession(), { typeId: 'notes' }, TYPES);
+    session = openTab(session, { typeId: 'mail' }, TYPES);
+    session = openTab(session, { typeId: 'calendar' }, TYPES);
+    const [notes, mail, calendar] = session.tabs.map((record) => record.id) as [string, string, string];
+    session = { ...session, linkGroups: [group('lg-1', [mail]), group('lg-2', [notes, calendar])] };
+
+    const closed = closeOtherTabs(session, { tabId: notes });
+    const window = listWindows(closed.tree)[0]!;
+    assert.deepEqual(window.tabIds, [notes]);
+    assert.equal(window.activeTabId, notes);
+    assert.equal(closed.focusedTabId, notes);
+    assert.deepEqual(closed.tabs.map((record) => record.id), [notes]);
+    assert.deepEqual(closed.linkGroups.map((linkGroup) => [linkGroup.id, linkGroup.members]), [['lg-2', [notes]]]);
+  });
+
+  test('the tabs of other windows stay', () => {
+    const session = twoWindowSession();
+    const notes = session.tabs.find((record) => record.typeId === 'notes')!.id;
+    const withMail = openTab(session, { typeId: 'mail', windowId: firstWindowId(session) }, TYPES);
+    const closed = closeOtherTabs(withMail, { tabId: notes });
+    assert.deepEqual(closed.tabs.map((record) => record.typeId).sort(), ['calendar', 'notes']);
+    assert.equal(listWindows(closed.tree).length, 2);
+  });
+
+  test("a window's only tab, and a tab that is not open, are no-ops returning the same reference", () => {
+    const session = twoWindowSession();
+    assert.equal(closeOtherTabs(session, { tabId: session.tabs[0]!.id }), session);
+    assert.equal(closeOtherTabs(session, { tabId: 'tab-99' }), session);
   });
 });
 

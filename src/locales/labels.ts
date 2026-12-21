@@ -57,6 +57,15 @@ export interface DotabExtraLabels {
   /** A window's tab strip, for a screen reader; `{window}` is the window's name. */
   readonly tabsOf: string;
   /**
+   * The menu of a tab (the pointer's other button, Shift+F10 or the Menu key) and its entries:
+   * `{tab}` is the tab's name, `{window}` the name of another window to move it to.
+   */
+  readonly tabMenu: string;
+  readonly moveTabTo: string;
+  readonly splitTabRight: string;
+  readonly splitTabDown: string;
+  readonly closeOtherTabs: string;
+  /**
    * The names a new link group is given, one for each of the eight tints in order (Amber, Cyan,
    * Violet, Lime, Rose, Slate, Teal, Coral in English). A group keeps the name it was given when
    * the language changes, and a person may rename it.
@@ -108,5 +117,10 @@ export const DEFAULT_LABELS: DotabAllLabels = {
   tabList: 'All {count} tabs of this window',
   windowName: 'Window {number}',
   tabsOf: 'Tabs of {window}',
+  tabMenu: 'Menu of {tab}',
+  moveTabTo: 'Move to {window}',
+  splitTabRight: 'Split to the right',
+  splitTabDown: 'Split downwards',
+  closeOtherTabs: 'Close the other tabs',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

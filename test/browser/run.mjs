@@ -537,6 +537,72 @@ const suites = {
     await page.close();
   },
 
+  /* ── A tab's menu ──────────────────────────────────────────────────────────────────────── */
+  async tabmenu() {
+    const page = await open();
+    let seen = await windows(page);
+    const [left, top, bottom] = seen;
+    const [viewerId, notesId] = left.tabs;
+    const menu = () => page.evaluate(`(() => { const m = document.querySelector('.dotab-menu'); if (!m) return null; const r = m.getBoundingClientRect(); return { kind: m.dataset.menu, name: m.getAttribute('aria-label'), x: Math.round(r.left), y: Math.round(r.top), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, entries: dt.all('.dotab-menu__item', m).map((e) => [e.dataset.menuItem, e.textContent, e.disabled]), focused: document.activeElement?.dataset?.menuItem ?? null }; })()`);
+    const focusedTab = () => page.evaluate(`document.activeElement?.closest('[role="tab"]')?.dataset.tabId ?? null`);
+
+    // The pointer's other button, on a tab behind another.
+    const at = await page.evaluate(`(() => { const r = dt.tab(${JSON.stringify(notesId)}).getBoundingClientRect(); dt.tab(${JSON.stringify(notesId)}).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 })); return [Math.round(r.left + 20), Math.round(r.top + 10)]; })()`);
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu')`);
+    await page.frames();
+    const opened = await menu();
+    rec.check('tabmenu.pointer', "the pointer's other button opens a tab's menu where it stands: to each other window by its name, split to the right and downwards, close, close the others",
+      opened.kind === 'tab' && opened.name === 'Menu of Notes' && opened.x === at[0] && opened.y === at[1] && opened.inside
+        && same(opened.entries.map(([id]) => id), [`move:${top.id}`, `move:${bottom.id}`, 'split-right', 'split-down', 'close', 'close-others'])
+        && opened.entries[0][1] === 'Move to Window 2: Outline' && opened.entries[1][1] === 'Move to Window 3: Tasks' && opened.entries.every(([, , disabled]) => !disabled), opened);
+    await page.evaluate(`document.querySelector('.dotab-menu [data-menu-item="move:${top.id}"]').click()`);
+    await page.frames();
+    seen = await windows(page);
+    rec.check('tabmenu.move', 'Move to another window moves the tab there, in front and focused, with the keyboard on it',
+      same(seen[1].tabs, [top.tabs[0], notesId]) && seen[1].active === notesId && seen[1].focused && await focusedTab() === notesId && await menu() === null, { seen, focus: await focusedTab() });
+
+    await page.press('F10', { shift: true });
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu')`);
+    await page.frames();
+    const byKeys = await menu();
+    const tabBox = await page.evaluate(`dt.box(dt.tab(${JSON.stringify(notesId)}))`);
+    for (let step = 0; step < 6 && (await menu()).focused !== 'split-right'; step += 1) await page.press('ArrowDown');
+    await page.press('Enter');
+    await page.frames();
+    seen = await windows(page);
+    const split = seen.find((w) => w.tabs.includes(notesId));
+    const from = seen.find((w) => w.id === top.id);
+    rec.check('tabmenu.keyboard', 'Shift+F10 opens the menu under the tab with the keyboard on its first entry, and Split to the right, chosen by the keys, puts the tab in a new window at the right',
+      byKeys.focused === `move:${left.id}` && byKeys.y === tabBox.y + tabBox.h && same(split.tabs, [notesId]) && split.x === from.x + from.w + 6 && split.y === from.y && split.focused && await focusedTab() === notesId,
+      { byKeys, tabBox, split, from });
+
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('pulse')`);
+    await page.frames();
+    await page.evaluate(`dt.tab(${JSON.stringify(viewerId)}).focus()`);
+    await page.press('ContextMenu');
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu')`);
+    await page.press('Escape');
+    const escaped = { menu: await menu(), focus: await focusedTab() };
+    await page.press('ContextMenu');
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu')`);
+    await page.evaluate(`document.querySelector('.dotab-menu [data-menu-item="close-others"]').click()`);
+    await page.frames();
+    seen = await windows(page);
+    const alone = seen.find((w) => w.id === left.id);
+    await page.press('ContextMenu');
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu')`);
+    const single = await menu();
+    await page.press('Escape');
+    rec.check('tabmenu.close-others', 'the Menu key opens it too, and Escape closes it with the keyboard back on the tab; Close the other tabs leaves the tab alone in its window, where a split and closing the others are then not offered',
+      escaped.menu === null && escaped.focus === viewerId && same(alone.tabs, [viewerId])
+        && same(single.entries.filter(([, , disabled]) => disabled).map(([id]) => id), ['split-right', 'split-down', 'close-others']), { escaped, alone, single });
+
+    quiet(page, 'tabmenu');
+    await page.close();
+  },
+
   /* ── Tabs that move together ───────────────────────────────────────────────────────────── */
   async links() {
     const page = await open();

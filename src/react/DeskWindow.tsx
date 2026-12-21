@@ -5,6 +5,7 @@ import type { LinkGroup, TabRecord } from '../core/session.ts';
 import type { SplitDirection, WindowLeaf } from '../core/windowTree.ts';
 import { DEFAULT_LABELS, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
 import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
+import type { DeskMenuItem } from './DeskMenu.tsx';
 import { TabStrip, readTabDrag } from './TabStrip.tsx';
 import type { TabTypeDefinition } from './types.ts';
 
@@ -65,6 +66,8 @@ export interface DeskWindowProps {
   readonly name?: string;
   /** The desk's prefix of element ids, which a tab and its body share. */
   readonly idPrefix?: string;
+  /** The entries of a tab's menu; without it a tab has none. */
+  readonly tabMenu?: (tabId: string) => readonly DeskMenuItem[];
 }
 
 /**
@@ -189,6 +192,7 @@ export function DeskWindow(props: DeskWindowProps) {
           dragScope={props.dragScope}
           windowName={props.name}
           idPrefix={props.idPrefix}
+          tabMenu={props.tabMenu}
         />
         <div className="dotab-window__controls">
           <button

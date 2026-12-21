@@ -18,13 +18,16 @@ other programs can share it. It is a library with no run-time dependency but Rea
 - **Tabs.** Each window has a tab strip ending in a "+" launcher that lists the surfaces on offer.
   Tabs reorder within a strip, move between windows, and split a window when dropped on one of its
   edges. A strip whose tabs do not fit scrolls, with a button at each end and a list of every tab
-  of the window, and its "+" stays in view. A tab type opens once or many times, as it declares. Every open tab stays mounted, so
+  of the window, and its "+" stays in view. A menu on each tab (the pointer's other button,
+  Shift+F10 or the Menu key) moves it to another window, splits it off into a new window to the
+  right or below, closes it, or closes the other tabs of its window: no drag is needed. A tab type opens once or many times, as it declares. Every open tab stays mounted, so
   nothing a person set up is lost by looking at another tab, and one tab that fails shows a panel
   with a retry while every other goes on working. A surface loaded on demand that failed to load
   is loaded again by that retry.
 - **The keyboard.** Each tab strip is one stop of the Tab order, named after its window, as the
   WAI-ARIA tabs pattern has it: Left and Right move along it, Home and End go to its ends, Enter
-  or Space bring a tab to the front and Delete closes it; a tab names its body, a tab panel.
+  or Space bring a tab to the front and Delete closes it, and Shift+F10 or the Menu key opens its
+  menu; a tab names its body, a tab panel.
 - **Linked tabs.** Tabs join named, colour-coded link groups. The members of a group share one
   state (a cursor, a selection): any member drives it and the others follow. The group and what it
   shares survive a reload.

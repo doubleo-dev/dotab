@@ -33,5 +33,10 @@ export const uz: DotabAllLabels = {
   tabList: 'Bu oynaning barcha {count} ta varagʻi',
   windowName: '{number}-oyna',
   tabsOf: '{window} varaqlari',
+  tabMenu: '{tab} varagʻi menyusi',
+  moveTabTo: '{window}ga koʻchirish',
+  splitTabRight: 'Oʻngdagi yangi oynaga',
+  splitTabDown: 'Pastdagi yangi oynaga',
+  closeOtherTabs: 'Boshqa varaqlarni yopish',
   linkGroupNames: ['Qahrabo', 'Feruza', 'Binafsha', 'Och yashil', 'Pushti', 'Kulrang', 'Zangori', 'Marjon'],
 };

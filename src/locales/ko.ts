@@ -33,5 +33,10 @@ export const ko: DotabAllLabels = {
   tabList: '이 창의 탭 {count}개 모두',
   windowName: '창 {number}',
   tabsOf: '{window}의 탭',
+  tabMenu: '{tab} 탭 메뉴',
+  moveTabTo: '{window}(으)로 옮기기',
+  splitTabRight: '오른쪽 새 창으로',
+  splitTabDown: '아래쪽 새 창으로',
+  closeOtherTabs: '다른 탭 모두 닫기',
   linkGroupNames: ['호박', '하늘', '보라', '연두', '장미', '회색', '청록', '산호'],
 };

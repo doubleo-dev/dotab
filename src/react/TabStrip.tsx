@@ -4,7 +4,7 @@ import type { LinkGroup, TabRecord } from '../core/session.ts';
 import { tabTitle } from '../core/tabTitle.ts';
 import { DEFAULT_LABELS, formatLabel, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
 import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
-import { DeskMenu } from './DeskMenu.tsx';
+import { DeskMenu, type DeskMenuItem } from './DeskMenu.tsx';
 import { paletteSlot, tabElementIds, tabGlyph, tabNameOf, type TabTypeDefinition } from './types.ts';
 
 /**
@@ -58,6 +58,11 @@ export interface TabStripProps {
   readonly windowName?: string;
   /** The desk's prefix of element ids, which a tab and its body share (`tabElementIds`). */
   readonly idPrefix?: string;
+  /**
+   * The entries of a tab's menu, which the pointer's other button, Shift+F10 and the Menu key open
+   * on it. Without it a tab has no menu and the browser's own is left alone.
+   */
+  readonly tabMenu?: (tabId: string) => readonly DeskMenuItem[];
 }
 
 /** What the strip knows of its own scroll: whether its tabs do not fit, and whether it stands at an end. */
@@ -87,7 +92,8 @@ const SCROLL_STEP = 0.8;
  * From the keyboard the strip is one stop of the Tab order, as the WAI-ARIA tabs pattern has it:
  * the tab in front takes the focus, Left and Right move it along the strip (Home and End to its
  * ends), Enter or Space brings the tab holding it to the front, and Delete closes it. A tab names
- * its body (`aria-controls`), and the strip is named after its window.
+ * its body (`aria-controls`), and the strip is named after its window. A tab's menu (`tabMenu`)
+ * opens at the pointer by its other button, and at the tab by Shift+F10 or the Menu key.
  *
  * Presentation only: every mutation is a callback the session hook hands down; the local state is
  * the drop-target highlight, the strip's scroll, the tab the keyboard is on and which menu is open.
@@ -104,6 +110,8 @@ export function TabStrip(props: TabStripProps) {
   // once it is drawn (the neighbour of a tab closed by Delete).
   const [roving, setRoving] = useState<string | null>(null);
   const focusNext = useRef<string | null>(null);
+  // The tab whose menu is open, and where it opened.
+  const [tabMenuAt, setTabMenuAt] = useState<{ readonly tabId: string; readonly anchor: { left: number; top: number; right: number; bottom: number } } | null>(null);
 
   const measure = useCallback(() => {
     const strip = stripRef.current;
@@ -201,6 +209,10 @@ export function TabStrip(props: TabStripProps) {
     else if (event.key === 'Home') moveTo(ids[0]);
     else if (event.key === 'End') moveTo(ids[ids.length - 1]);
     else if (event.key === 'Enter' || event.key === ' ') props.onFocusTab(tabId);
+    else if ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu') {
+      if (props.tabMenu === undefined) return;
+      setTabMenuAt({ tabId, anchor: event.currentTarget.getBoundingClientRect() });
+    }
     else if (event.key === 'Delete') {
       const neighbour = ids[at + 1] ?? ids[at - 1] ?? null;
       focusNext.current = neighbour;
@@ -305,6 +317,11 @@ export function TabStrip(props: TabStripProps) {
               tabIndex={tabId === tabbable ? 0 : -1}
               data-tab-id={tabId}
               onKeyDown={(event) => handleTabKeyDown(event, tabId)}
+              onContextMenu={(event) => {
+                if (props.tabMenu === undefined) return;
+                event.preventDefault();
+                setTabMenuAt({ tabId, anchor: { left: event.clientX, top: event.clientY, right: event.clientX, bottom: event.clientY } });
+              }}
               className={[
                 'dotab-tab-strip__tab',
                 active ? 'dotab-tab-strip__tab--active' : '',
@@ -387,6 +404,19 @@ export function TabStrip(props: TabStripProps) {
         </>
       )}
       {props.launcher}
+      {tabMenuAt !== null && props.tabMenu !== undefined && entries.some((entry) => entry.tabId === tabMenuAt.tabId) && (
+        <DeskMenu
+          kind="tab"
+          label={formatLabel(labels.tabMenu, { tab: entries.find((entry) => entry.tabId === tabMenuAt.tabId)!.title.text })}
+          anchor={tabMenuAt.anchor}
+          items={props.tabMenu(tabMenuAt.tabId)}
+          onClose={(restoreFocus) => {
+            const { tabId } = tabMenuAt;
+            setTabMenuAt(null);
+            if (restoreFocus) tabElement(tabId)?.focus();
+          }}
+        />
+      )}
       {listOpen !== null && (
         <DeskMenu
           kind="tabs"

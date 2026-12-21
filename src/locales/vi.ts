@@ -33,5 +33,10 @@ export const vi: DotabAllLabels = {
   tabList: 'Tất cả {count} thẻ của cửa sổ này',
   windowName: 'Cửa sổ {number}',
   tabsOf: 'Các thẻ của {window}',
+  tabMenu: 'Menu của thẻ {tab}',
+  moveTabTo: 'Chuyển sang {window}',
+  splitTabRight: 'Sang cửa sổ mới bên phải',
+  splitTabDown: 'Sang cửa sổ mới bên dưới',
+  closeOtherTabs: 'Đóng các thẻ khác',
   linkGroupNames: ['Hổ phách', 'Lục lam', 'Tím', 'Xanh chanh', 'Hồng', 'Xám', 'Xanh mòng két', 'San hô'],
 };

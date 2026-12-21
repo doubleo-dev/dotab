@@ -288,6 +288,25 @@ export function closeTab<S, G>(session: Session<S, G>, args: { readonly tabId: s
   };
 }
 
+/**
+ * Closes every other tab of the window holding `tabId`, which is left in front and focused: their
+ * records go, their link-group memberships are stripped and groups thereby emptied are pruned. A
+ * no-op (same reference) for a tab that is not open or is its window's only one.
+ */
+export function closeOtherTabs<S, G>(session: Session<S, G>, args: { readonly tabId: string }): Session<S, G> {
+  const holder = windowHoldingTab(session.tree, args.tabId);
+  if (!holder || !findTab(session, args.tabId) || holder.tabIds.length <= 1) return session;
+  const removed = new Set(holder.tabIds.filter((id) => id !== args.tabId));
+  const tree = mapWindows(session.tree, (leaf) => (leaf.id === holder.id ? { ...leaf, tabIds: [args.tabId], activeTabId: args.tabId } : leaf));
+  return {
+    ...session,
+    tree,
+    tabs: session.tabs.filter((record) => !removed.has(record.id)),
+    linkGroups: groupsWithout(session.linkGroups, removed),
+    focusedTabId: args.tabId,
+  };
+}
+
 /** Focuses a tab (session focus plus its window's strip). Unknown tabs are a no-op. */
 export function focusTab<S, G>(session: Session<S, G>, args: { readonly tabId: string }): Session<S, G> {
   if (!findTab(session, args.tabId)) return session;

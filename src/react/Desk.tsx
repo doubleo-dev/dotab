@@ -19,15 +19,17 @@ import {
 import { collapsedDropTarget, projectSession, sessionWindowId } from '../core/collapse.ts';
 import { offeredDropZone, splitForZone } from '../core/dropZone.ts';
 import type { LinkGroup, TabRecord } from '../core/session.ts';
+import { tabTitle } from '../core/tabTitle.ts';
 import { layoutWindowTree, listWindows, retainLaidOutWindows, type WindowLeaf } from '../core/windowTree.ts';
 import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
 import { useDotab, useDotabEnvironment } from './context.tsx';
+import type { DeskMenuItem } from './DeskMenu.tsx';
 import { DeskWindow } from './DeskWindow.tsx';
 import { TabProvider, type TabHandle } from './tab.tsx';
 import { TabBodyLayer } from './TabBodyLayer.tsx';
 import { TabErrorBoundary } from './TabErrorBoundary.tsx';
 import { TabLauncher } from './TabLauncher.tsx';
-import type { LauncherCategory, TabTypeDefinition } from './types.ts';
+import { tabElementIds, tabNameOf, type LauncherCategory, type TabTypeDefinition } from './types.ts';
 import type { DotabActions } from './useDotabSession.ts';
 import { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 import { WindowPlane } from './WindowPlane.tsx';
@@ -141,6 +143,66 @@ export function Desk(props: DeskProps) {
   // Each window is named by its place in the layout, as the keyboard and the menus count them.
   const windowNames = new Map(layout.windows.map((slot, index) => [slot.id, formatLabel(labels.windowName, { number: index + 1 })]));
 
+  /** A window as a menu names it: its name, and the title of the tab it shows. */
+  function describeWindow(window: WindowLeaf): string {
+    const name = windowNames.get(window.id) ?? window.id;
+    const tab = window.activeTabId === null ? undefined : handle.session.tabs.find((record) => record.id === window.activeTabId);
+    if (tab === undefined) return name;
+    const type = typeOf(tab.typeId);
+    return `${name}: ${tabTitle(tab, type ? type.title : tab.typeId, tabNameOf(type, tab)).text}`;
+  }
+
+  // After a menu's action the keyboard goes to the focused tab: the one moved, split off or left.
+  const [focusAsked, setFocusAsked] = useState(0);
+  const focusedTabId = handle.session.focusedTabId;
+  useEffect(() => {
+    if (focusAsked === 0 || focusedTabId === null) return;
+    document.getElementById(tabElementIds(idPrefix, focusedTabId).tab)?.focus();
+    // Asked for by a menu alone: a focus that moves for any other reason leaves the keyboard be.
+  }, [focusAsked]);
+  const thenFocus = (act: () => void) => () => {
+    act();
+    setFocusAsked((asked) => asked + 1);
+  };
+
+  /**
+   * A tab's menu: to another window, each named; into a new window to the right or below; closed,
+   * or the only tab of its window. The collapsed strip, which stands for every window and shows
+   * none, offers closing alone.
+   */
+  function tabMenuFor(window: WindowLeaf) {
+    return (tabId: string): readonly DeskMenuItem[] => {
+      const alone = window.tabIds.length <= 1;
+      const items: DeskMenuItem[] = [];
+      if (!plan.collapsed) {
+        for (const slot of layout.windows) {
+          if (slot.id === window.id) continue;
+          items.push({
+            id: `move:${slot.id}`,
+            label: formatLabel(labels.moveTabTo, { window: describeWindow(slot.window) }),
+            onSelect: thenFocus(() => {
+              handle.moveTab({ tabId, toWindowId: slot.id });
+              handle.focusTab(tabId);
+            }),
+          });
+        }
+        items.push({
+          id: 'split-right', label: labels.splitTabRight, disabled: alone, separated: items.length > 0,
+          onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'row', placement: 'after' })),
+        });
+        items.push({
+          id: 'split-down', label: labels.splitTabDown, disabled: alone,
+          onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'column', placement: 'after' })),
+        });
+      }
+      items.push({ id: 'close', label: labels.closeTab, separated: items.length > 0, onSelect: thenFocus(() => handle.closeTab(tabId)) });
+      if (!plan.collapsed) {
+        items.push({ id: 'close-others', label: labels.closeOtherTabs, disabled: alone, onSelect: thenFocus(() => handle.closeOtherTabs(tabId)) });
+      }
+      return items;
+    };
+  }
+
   function renderWindow(window: WindowLeaf) {
     return (
       <DeskWindow
@@ -148,6 +210,7 @@ export function Desk(props: DeskProps) {
         window={window}
         name={windowNames.get(window.id)}
         idPrefix={idPrefix}
+        tabMenu={tabMenuFor(window)}
         tabs={handle.session.tabs}
         linkGroups={handle.session.linkGroups}
         typeOf={typeOf}
