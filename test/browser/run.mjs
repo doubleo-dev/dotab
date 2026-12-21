@@ -467,6 +467,32 @@ const suites = {
     rec.check('overflow.list-escape', 'Escape closes the list and gives the keyboard back to its button',
       await page.settles(`!document.querySelector('.dotab-menu') && document.activeElement === ${win}.querySelector('.dotab-tab-bar__list')`), null);
 
+    // A stored desk whose front tab is the last of an overflowing strip: after the first layout,
+    // with the strip narrowed by its buttons, the tab lies wholly in view; and so after every change
+    // of the strip's width, the window resized, a tab opened or closed.
+    const edges = () => page.evaluate(`(() => { const s = ${strip}, box = s.getBoundingClientRect(), active = s.querySelector('.dotab-tab-strip__tab--active').getBoundingClientRect(); return { left: Math.round(active.left - box.left), right: Math.round(box.right - active.right), scroll: [Math.round(s.scrollLeft), s.scrollWidth - s.clientWidth], buttons: !!${win}.querySelector('.dotab-tab-bar__list') }; })()`);
+    const whole = (seen) => seen.left >= -1 && seen.right >= -1 && seen.buttons;
+    const lastId = (await windows(page))[0].tabs.at(-1);
+    await page.evaluate(`dt.select(${JSON.stringify(lastId)})`);
+    await page.frames();
+    await page.reload();
+    await page.frames();
+    const loaded = await edges();
+    await page.viewport(1200, 900);
+    const narrower = await edges();
+    await page.viewport(1440, 900);
+    const wider = await edges();
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('pulse')`);
+    await page.frames();
+    const opened = await edges();
+    await page.evaluate(`dt.close((dt.windows()[0].tabs)[0])`);
+    await page.frames();
+    const closed = await edges();
+    rec.check('overflow.front-in-view-loaded', 'a stored desk with the last of many tabs in front shows that tab wholly in view once laid out, and again after the window is resized and a tab opened or closed',
+      [loaded, narrower, wider, opened, closed].every(whole), { loaded, narrower, wider, opened, closed });
+
     quiet(page, 'overflow');
     await page.close();
   },

@@ -123,15 +123,39 @@ export function TabStrip(props: TabStripProps) {
     setScroll((previous) => (previous.overflows === next.overflows && previous.atStart === next.atStart && previous.atEnd === next.atEnd ? previous : next));
   }, []);
 
-  // Measured after every render (a tab came, went or was renamed) and whenever the strip resizes.
+  // The tab in front, brought wholly into view within the strip alone: nothing around it (the
+  // plane, the page) is scrolled for it. Read through a ref, so the observer below always finds
+  // the tab in front now.
+  const activeRef = useRef(props.activeTabId);
+  useLayoutEffect(() => {
+    activeRef.current = props.activeTabId;
+  });
+  const revealActive = useCallback(() => {
+    const strip = stripRef.current;
+    const activeTabId = activeRef.current;
+    if (strip === null || activeTabId === null) return;
+    const tab = ([...strip.children] as HTMLElement[]).find((child) => child.dataset.tabId === activeTabId);
+    if (tab === undefined) return;
+    const box = strip.getBoundingClientRect();
+    const rect = tab.getBoundingClientRect();
+    if (rect.left < box.left) strip.scrollLeft -= box.left - rect.left;
+    else if (rect.right > box.right) strip.scrollLeft += rect.right - box.right;
+  }, []);
+
+  // Measured after every render (a tab came, went or was renamed) and whenever the strip resizes;
+  // a strip whose width changed (the window resized, its buttons come or gone) shows its tab in
+  // front again.
   useLayoutEffect(measure);
   useEffect(() => {
     const strip = stripRef.current;
     if (strip === null || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => {
+      measure();
+      revealActive();
+    });
     observer.observe(strip);
     return () => observer.disconnect();
-  }, [measure]);
+  }, [measure, revealActive]);
 
   // The wheel scrolls a strip that does not fit sideways, as its buttons do.
   useEffect(() => {
@@ -146,19 +170,11 @@ export function TabStrip(props: TabStripProps) {
     return () => strip.removeEventListener('wheel', onWheel);
   }, []);
 
-  // The tab that comes to the front is brought into view, within the strip alone: nothing around
-  // it (the plane, the page) is scrolled for it.
+  // The tab that comes to the front is brought into view; so is the tab in front when a tab comes
+  // or goes, and when the strip begins or stops overflowing, which its buttons narrow or widen it
+  // for. Run once the buttons are drawn, so the room they take is already gone.
   const { activeTabId } = props;
-  useLayoutEffect(() => {
-    const strip = stripRef.current;
-    if (strip === null || activeTabId === null) return;
-    const tab = [...strip.children].find((child) => (child as HTMLElement).dataset.tabId === activeTabId);
-    if (tab === undefined) return;
-    const box = strip.getBoundingClientRect();
-    const rect = tab.getBoundingClientRect();
-    if (rect.left < box.left) strip.scrollLeft -= box.left - rect.left;
-    else if (rect.right > box.right) strip.scrollLeft += rect.right - box.right;
-  }, [activeTabId, props.tabIds.length]);
+  useLayoutEffect(revealActive, [activeTabId, props.tabIds.length, scroll.overflows, revealActive]);
 
   // The keyboard follows the tab in front whenever that changes.
   useEffect(() => {
