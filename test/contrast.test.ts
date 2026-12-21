@@ -114,7 +114,7 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
       }
     });
 
-    test('the label set on the accent and on the danger colour reads at 4.5:1: a primary button, the skip link, a destructive button', () => {
+    test('the label set on the accent and on the danger colour reads at 4.5:1: a primary button, the skip link, a destructive confirmation (dotab-button--destructive)', () => {
       holds('--dotab-on-accent', '--dotab-accent', colour('--dotab-accent'), 4.5);
       holds('--dotab-on-danger', '--dotab-danger', colour('--dotab-danger'), 4.5);
     });

@@ -207,8 +207,15 @@
   color: var(--dotab-on-accent);
   font-weight: 600;
 }
-/* A destructive confirmation: filled in the danger colour, its label in the ink set on it. */
+/* A destructive action: an outline in the danger colour, quiet enough for a button on every row. */
 .dotab-button--danger {
+  background: transparent;
+  border-color: var(--dotab-danger);
+  color: var(--dotab-danger);
+}
+/* The confirmation of an action that destroys or cannot be undone: filled in the danger colour,
+   its label in the ink set on it. */
+.dotab-button--destructive {
   background: var(--dotab-danger);
   border-color: var(--dotab-danger);
   color: var(--dotab-on-danger);

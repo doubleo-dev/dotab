@@ -177,9 +177,16 @@ describe('targets', () => {
 });
 
 describe('a destructive button', () => {
-  test('is filled in the danger colour and labelled in the ink set on it', () => {
-    assert.equal(declared(controls, '.dotab-button--danger', 'background'), 'var(--dotab-danger)');
-    assert.equal(declared(controls, '.dotab-button--danger', 'color'), 'var(--dotab-on-danger)');
+  test('the danger button is the outline it always was: a program that uses it sees no change', () => {
+    assert.equal(declared(controls, '.dotab-button--danger', 'background'), 'transparent');
+    assert.equal(declared(controls, '.dotab-button--danger', 'border-color'), 'var(--dotab-danger)');
+    assert.equal(declared(controls, '.dotab-button--danger', 'color'), 'var(--dotab-danger)');
+    assert.equal(declared(controls, '.dotab-button--danger', 'font-weight'), undefined);
+  });
+
+  test('the confirmation of what destroys is filled in the danger colour and labelled in the ink set on it', () => {
+    assert.equal(declared(controls, '.dotab-button--destructive', 'background'), 'var(--dotab-danger)');
+    assert.equal(declared(controls, '.dotab-button--destructive', 'color'), 'var(--dotab-on-danger)');
   });
 });
 

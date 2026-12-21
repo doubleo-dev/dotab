@@ -19,6 +19,7 @@ export default function ControlsTab() {
           <button type="button" className="dotab-button">Default</button>
           <button type="button" className="dotab-button dotab-button--primary">Primary</button>
           <button type="button" className="dotab-button dotab-button--danger">Danger</button>
+          <button type="button" className="dotab-button dotab-button--destructive">Delete for good</button>
           <button type="button" className="dotab-button" disabled>Disabled</button>
           <button type="button" className="dotab-button dotab-button--small">Small</button>
           <button type="button" className="dotab-button dotab-button--small dotab-button--active">Active</button>

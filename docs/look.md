@@ -169,7 +169,7 @@ last, the refresh.
 | `dotab-form-grid`, `--compact`, `--tight`, `--panel-inset` | Fields in a wrapping row, aligned at their base. |
 | `dotab-field`, `--inline`, `--checkbox`, `__label` | A label over (or beside) an `input` or a `select`. The control takes the field's face, size and colour at the weight of an element, so a class on the control itself (`dotab-table__mono` on an input that holds a code, say) has the last word. A `textarea` is the surface's own to draw. |
 | `dotab-radio-option` | One radio button with its words. |
-| `dotab-button`, `--primary`, `--danger`, `--small`, `--active` | A button; the primary action; a destructive confirmation, filled in the danger colour; a small one; a toggle that is on. |
+| `dotab-button`, `--primary`, `--danger`, `--destructive`, `--small`, `--active` | A button; the primary action; a destructive action, an outline in the danger colour, quiet enough for a button on every row; the confirmation of an action that destroys or cannot be undone, filled in the danger colour with its label in `--dotab-on-danger`; a small one; a toggle that is on. |
 | `dotab-table`, `--compact`, `__mono`, `__empty`, `__actions`, `__action-stack`, `__fit` | A data table. Row actions go in an action stack inside the actions cell, so a label never wraps letter by letter. |
 | `dotab-badge`, `--ok`, `--info`, `--warn`, `--danger`, `--muted`, `--live` | A small state label, in the interface's face; `--live` carries a dot for something happening now. |
 | `dotab-progress`, `__fill`, `__fill--failed`, `__fill--paused` | A progress bar; set the fill's width. |
