@@ -111,6 +111,7 @@ The model: plain data and pure functions, with no React and no DOM.
 
 ### `src/core/tabTitle.ts`
 
+- **`tabFullName(title, typeTitle)`** (function): The whole name of a tab, as its tooltip gives it. A tab named after what it shows says its kind first ("Viewer: Warehouse handbook"), unless the name already begins with that kind followed by a colon or a space, or is the kind alone ("사업: 초격차26-1" of the type "사업"): then the kind is not said twice. The two are compared without the spaces around them. Any other tab: its title.
 - **`tabTitle(tab, typeTitle, name)`** (function): The title of `tab`: its own when a person gave it one, else `name` (the name of the one thing it shows, when its type can say), else `typeTitle`.
 - **`TabTitle`** (interface): What a tab shows on its strip, and whether it is the name of the thing the tab shows.
 

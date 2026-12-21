@@ -962,6 +962,14 @@ const suites = {
     rec.check('topics.strip-long-name', 'a long name is cut with an ellipsis at no more than the width of 28 characters, and its tooltip holds the kind and the whole name',
       cut.width <= cut.width28 + 1 && cut.cut && cut.overflow === 'ellipsis' && cut.tip === `Task: ${long}`, cut);
 
+    // A name that already begins with its kind keeps it once in the tooltip.
+    const prefixed = 'Task: count aisle 6';
+    await page.evaluate(`dt.setValue(${inTab(firstTask, '[data-testid="task-title"]')}, ${JSON.stringify(prefixed)})`);
+    await page.evaluate(`${inTab(firstTask, '[data-testid="task-save"]')}.click()`);
+    await page.waitFor('the prefixed name on the strip', `dt.tab(${JSON.stringify(firstTask)}).querySelector('.dotab-tab-strip__title').textContent === ${JSON.stringify(prefixed)}`);
+    const onceTip = await page.evaluate(`dt.tab(${JSON.stringify(firstTask)}).querySelector('.dotab-tab-strip__select').getAttribute('title')`);
+    rec.check('topics.tooltip-once', 'a name that already begins with its kind ("Task: …") has its tooltip say the kind once', onceTip === prefixed, onceTip);
+
     const readsBefore = await page.evaluate(`${inTab(tasksId, '[data-testid="tasks-reads"]')}.textContent`);
     await page.evaluate(`document.querySelector('[data-testid="dotab-refresh"]').click()`);
     const rested = await page.evaluate(`document.querySelector('[data-testid="dotab-refresh"]').disabled`);

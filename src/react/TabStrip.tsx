@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 
 import type { LinkGroup, TabRecord } from '../core/session.ts';
-import { tabTitle } from '../core/tabTitle.ts';
+import { tabFullName, tabTitle } from '../core/tabTitle.ts';
 import { DEFAULT_EXTRA_LABELS, DEFAULT_LABELS, formatLabel, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
 import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
 import { DeskMenu, type DeskMenuItem } from './DeskMenu.tsx';
@@ -278,8 +278,8 @@ export function TabStrip(props: TabStripProps) {
     return [{
       tabId,
       title,
-      // A tab named after what it shows says its kind with its name; every tab its whole name.
-      tooltip: title.named ? `${typeTitle}: ${title.text}` : title.text,
+      // Every tab its whole name: one named after what it shows says its kind first, once.
+      tooltip: tabFullName(title, typeTitle),
       glyph: tabGlyph(definition),
       group: props.linkGroups.find((candidate) => candidate.members.includes(tabId)) ?? null,
     }];

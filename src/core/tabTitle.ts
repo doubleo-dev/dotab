@@ -30,3 +30,18 @@ export function tabTitle(tab: Pick<TabRecord, 'title'>, typeTitle: string, name:
   if (name !== null && name.trim() !== '') return { text: name, named: true };
   return { text: typeTitle, named: false };
 }
+
+/**
+ * The whole name of a tab, as its tooltip gives it. A tab named after what it shows says its kind
+ * first ("Viewer: Warehouse handbook"), unless the name already begins with that kind followed by
+ * a colon or a space, or is the kind alone ("사업: 초격차26-1" of the type "사업"): then the kind is
+ * not said twice. The two are compared without the spaces around them. Any other tab: its title.
+ */
+export function tabFullName(title: TabTitle, typeTitle: string): string {
+  if (!title.named) return title.text;
+  const kind = typeTitle.trim();
+  const name = title.text.trim();
+  if (kind === '') return title.text;
+  if (name === kind || name.startsWith(`${kind}:`) || (name.startsWith(kind) && /^\s/u.test(name.slice(kind.length)))) return title.text;
+  return `${typeTitle}: ${title.text}`;
+}

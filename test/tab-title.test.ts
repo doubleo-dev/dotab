@@ -7,7 +7,7 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { tabTitle } from '../src/core/tabTitle.ts';
+import { tabFullName, tabTitle } from '../src/core/tabTitle.ts';
 import { createDefaultSession, openTab, renameTab, resetTabIdCounterForTests } from '../src/core/session.ts';
 import { resetWindowIdCounterForTests } from '../src/core/windowTree.ts';
 import { TYPES } from './helpers/types.ts';
@@ -60,5 +60,28 @@ describe('a tab\'s title on the strip', () => {
   test('a title or a name is shown as given, untrimmed', () => {
     assert.deepEqual(tabTitle({ title: ' Mine ' }, 'Viewer', 'a.bin'), { text: ' Mine ', named: false });
     assert.deepEqual(tabTitle({ title: null }, 'Viewer', ' a.bin'), { text: ' a.bin', named: true });
+  });
+});
+
+describe('tabFullName', () => {
+  test('a tab named after what it shows says its kind first', () => {
+    assert.equal(tabFullName({ text: 'Warehouse handbook', named: true }, 'Viewer'), 'Viewer: Warehouse handbook');
+    assert.equal(tabFullName({ text: '초격차26-1', named: true }, '사업'), '사업: 초격차26-1');
+  });
+
+  test('a name that already begins with its kind, by a colon or a space, or is the kind alone, does not say it twice', () => {
+    assert.equal(tabFullName({ text: '사업: 초격차26-1', named: true }, '사업'), '사업: 초격차26-1');
+    assert.equal(tabFullName({ text: '사업 초격차26-1', named: true }, '사업'), '사업 초격차26-1');
+    assert.equal(tabFullName({ text: '  Viewer:Warehouse handbook', named: true }, ' Viewer '), '  Viewer:Warehouse handbook');
+    assert.equal(tabFullName({ text: '사업', named: true }, '사업'), '사업');
+  });
+
+  test('a name that merely begins with the same letters is another word: the kind is said', () => {
+    assert.equal(tabFullName({ text: '사업계획서', named: true }, '사업'), '사업: 사업계획서');
+  });
+
+  test('a tab under its own or its type\'s title is that title alone', () => {
+    assert.equal(tabFullName({ text: 'Notes', named: false }, 'Notes'), 'Notes');
+    assert.equal(tabFullName({ text: 'Monday', named: false }, 'Notes'), 'Monday');
   });
 });
