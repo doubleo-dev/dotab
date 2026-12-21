@@ -42,16 +42,17 @@ programs on one origin that keep the default share the choice.
 | `--dotab-bg-panel` | `#141920` | `#ffffff` | a window, a panel |
 | `--dotab-bg-panel-muted` | `#10141a` | `#eef1f4` | the desk between windows, a muted panel |
 | `--dotab-border` | `#232a33` | `#dce1e7` | lines |
-| `--dotab-border-strong` | `#2f3947` | `#c3ccd6` | the edge of a control |
+| `--dotab-border-strong` | `#2f3947` | `#c3ccd6` | the edge of a button, a badge, a menu |
+| `--dotab-border-field` | `#5f6b79` | `#7c8794` | the edge of a field a person types in or chooses from |
 | `--dotab-text` | `#e6eaf0` | `#16202b` | what is read |
 | `--dotab-text-muted` | `#93a0b0` | `#55636f` | what accompanies it |
-| `--dotab-text-faint` | `#5c6773` | `#8994a1` | labels, glyphs at rest |
+| `--dotab-text-faint` | `#808b99` | `#626e7c` | labels, glyphs at rest, close marks, window controls |
 | `--dotab-accent` | `#4fd1c5` | `#0d9488` | focus, the active tab, a primary button |
-| `--dotab-accent-strong` | `#6ee7db` | `#0f766e` | links |
+| `--dotab-accent-strong` | `#6ee7db` | `#0f766e` | links, the label of a toggle that is on |
 | `--dotab-accent-soft` | 18 % of the accent | 14 % | a drop zone, a selection |
-| `--dotab-on-accent` | `#04231f` | the same | text set on the accent |
+| `--dotab-on-accent` | `#011412` | the same | text set on the accent |
 | `--dotab-overlay` | 55 % black | 35 % ink | behind a dialog |
-| `--dotab-ok`, `--dotab-warn`, `--dotab-danger`, `--dotab-info` | `#3ecf8e`, `#e8b93f`, `#e85f5f`, `#5b9cf6` | `#1a9d63`, `#b07d0a`, `#cf3d3d`, `#2f6fd6` | states |
+| `--dotab-ok`, `--dotab-warn`, `--dotab-danger`, `--dotab-info` | `#3ecf8e`, `#e8b93f`, `#e85f5f`, `#5b9cf6` | `#137a39`, `#a84d08`, `#b91c1c`, `#2563c9` | states, and the ink of their badges and banners |
 | `--dotab-ok-soft`, `--dotab-warn-soft`, `--dotab-danger-soft`, `--dotab-info-soft` | 10 % of each dark state colour | the same | a banner's ground |
 | `--dotab-font-sans`, `--dotab-font-mono` | the system's interface and monospaced fonts | | text; glyphs, codes and badges |
 | `--dotab-font-size`, `--dotab-line-height` | `14px`, `1.5` | | the base text |
@@ -63,6 +64,14 @@ programs on one origin that keep the default share the choice.
 | `--dotab-shadow-menu`, `--dotab-shadow-dialog` | | | what floats |
 
 A state is never shown by colour alone: a word or a shape says it too.
+
+Every colour is held to its contrast, in both themes, by `test/contrast.test.ts`, which computes
+the ratios from the tokens themselves. Text reads at 4.5:1 or more on every surface it is drawn on
+(the four `--dotab-bg…` tokens, and a state's ink on its own
+soft ground); the label on the accent does too. What is not text but
+must be seen (a close mark, a window control, the divider's grip, a field's edge) stands at 3:1
+or more. A program that sets tokens
+again takes that care over.
 
 To change the look, set tokens after the sheet:
 
@@ -166,7 +175,7 @@ A program rarely writes these, but its own styles and its tests may name them.
 |---|---|
 | `dotab-desk` | The desk: it fills its parent, which must have a height. |
 | `dotab-plane`, `dotab-plane--dragging`, `dotab-plane__window` | The plane windows are placed on; `--dragging` while a tab or a window of this desk is dragged. |
-| `dotab-divider`, `--row`, `--column` | The bar between two windows. |
+| `dotab-divider`, `--row`, `--column` | The bar between two windows, with a grip at its middle. |
 | `dotab-window`, `--focused`, `__header`, `__controls`, `__control`, `__drag-handle`, `__body`, `__empty`, `__empty-hint` | A window and its parts; the hint is what an empty window says when it has no launcher to show. Its element carries `data-window-id`. |
 | `dotab-window__drop-zone`, `--left`, `--right`, `--top`, `--bottom`, `--centre`, `__drop-zone-label` | The zone a dragged tab is over. |
 | `dotab-tab-strip`, `__tab`, `__tab--active`, `__tab--drop-target`, `__select`, `__glyph`, `__title`, `__title--name`, `__close` | A tab strip and a tab on it. A tab's element carries `data-tab-id`. |

@@ -129,7 +129,7 @@
 }
 .dotab-topbar__item select {
   background: var(--dotab-bg-panel);
-  border: 1px solid var(--dotab-border);
+  border: 1px solid var(--dotab-border-field);
   color: var(--dotab-text);
   border-radius: var(--dotab-radius);
   padding: 4px 6px;
@@ -187,7 +187,7 @@
 }
 .dotab-locale-switch select {
   background: var(--dotab-bg-panel);
-  border: 1px solid var(--dotab-border);
+  border: 1px solid var(--dotab-border-field);
   color: var(--dotab-text);
   border-radius: var(--dotab-radius);
   padding: 4px 6px;
@@ -255,6 +255,29 @@
 .dotab-divider:hover,
 .dotab-divider:active {
   background: var(--dotab-accent);
+}
+/* A grip at the divider's middle, in the ink of the window controls: the bar itself is a quiet
+   line, the grip is what says it can be taken. */
+.dotab-divider::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 1px;
+  background: var(--dotab-text-faint);
+  transform: translate(-50%, -50%);
+}
+.dotab-divider--row::after {
+  width: 2px;
+  height: 24px;
+}
+.dotab-divider--column::after {
+  width: 24px;
+  height: 2px;
+}
+.dotab-divider:hover::after,
+.dotab-divider:active::after {
+  background: var(--dotab-on-accent);
 }
 
 /* ── A window ─────────────────────────────────────────────────────────────────────────────── */
@@ -532,7 +555,7 @@
 .dotab-link-control__rename {
   width: 110px;
   background: var(--dotab-bg-panel);
-  border: 1px solid var(--dotab-border);
+  border: 1px solid var(--dotab-border-field);
   color: var(--dotab-text);
   border-radius: var(--dotab-radius);
   padding: 3px 6px;

@@ -1,0 +1,116 @@
+/**
+ * The colours are held to their contrast, computed from the tokens themselves (WCAG 2.2: the
+ * relative luminance of sRGB, no rounding), so that no later change of a token can fall below it.
+ * Text reads at 4.5:1 on every ground it is drawn on; a mark that is not text (a close mark, a
+ * window control, the divider's grip, a field's edge) at 3:1.
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const sheet = readFileSync(join(root, 'src', 'styles', 'tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** The declarations of the first block whose head is exactly `head`. */
+function block(head: string): Map<string, string> {
+  const at = sheet.indexOf(`${head} {`);
+  assert.notEqual(at, -1, `${head} is in the sheet`);
+  const body = sheet.slice(sheet.indexOf('{', at) + 1, sheet.indexOf('}', at));
+  const declarations = new Map<string, string>();
+  for (const line of body.split(';')) {
+    const colon = line.indexOf(':');
+    if (colon > 0) declarations.set(line.slice(0, colon).trim(), line.slice(colon + 1).trim().replace(/\s+/g, ' '));
+  }
+  return declarations;
+}
+
+const dark = block(':root');
+const light = new Map([...dark, ...block(':root[data-theme="light"]')]);
+
+/** A colour as red, green and blue from 0 to 255, and its opacity. */
+interface Colour {
+  readonly rgb: readonly [number, number, number];
+  readonly alpha: number;
+}
+
+function parse(value: string): Colour {
+  const hex = /^#([0-9a-f]{6})$/i.exec(value);
+  if (hex) {
+    const digits = hex[1]!;
+    return { rgb: [0, 2, 4].map((at) => parseInt(digits.slice(at, at + 2), 16)) as unknown as [number, number, number], alpha: 1 };
+  }
+  const rgba = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(value);
+  if (rgba) return { rgb: [Number(rgba[1]), Number(rgba[2]), Number(rgba[3])], alpha: Number(rgba[4]) };
+  throw new Error(`not a colour this test reads: ${value}`);
+}
+
+/** A colour laid over an opaque ground, as the browser composites it. */
+function over(colour: Colour, ground: Colour): Colour {
+  assert.equal(ground.alpha, 1, 'a ground is opaque');
+  const a = colour.alpha;
+  return { rgb: colour.rgb.map((channel, at) => channel * a + ground.rgb[at]! * (1 - a)) as unknown as [number, number, number], alpha: 1 };
+}
+
+function luminance({ rgb }: Colour): number {
+  const [r, g, b] = rgb.map((channel) => {
+    const c = channel / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function ratio(a: Colour, b: Colour): number {
+  assert.equal(a.alpha, 1, 'an ink is opaque');
+  const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+const SURFACES = ['--dotab-bg', '--dotab-bg-raised', '--dotab-bg-panel', '--dotab-bg-panel-muted'];
+const TEXT = ['--dotab-text', '--dotab-text-muted', '--dotab-text-faint', '--dotab-accent-strong'];
+const STATES = ['ok', 'warn', 'danger', 'info'];
+
+for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
+  const colour = (name: string): Colour => {
+    const value = tokens.get(name);
+    assert.ok(value !== undefined, `${name} is defined`);
+    return parse(value);
+  };
+  const holds = (ink: string, groundName: string, ground: Colour, least: number) => {
+    const seen = ratio(colour(ink), ground);
+    assert.ok(seen >= least, `${ink} on ${groundName}: ${seen.toFixed(2)}:1, under ${least}:1`);
+  };
+
+  describe(`the ${theme} theme`, () => {
+    test('every text colour reads at 4.5:1 on every surface', () => {
+      for (const ink of [...TEXT, ...STATES.map((state) => `--dotab-${state}`)]) {
+        for (const surface of SURFACES) holds(ink, surface, colour(surface), 4.5);
+      }
+    });
+
+    test("a state's ink reads at 4.5:1 on its own soft ground, laid over every surface: a banner", () => {
+      for (const state of STATES) {
+        for (const surface of SURFACES) {
+          holds(`--dotab-${state}`, `--dotab-${state}-soft over ${surface}`, over(colour(`--dotab-${state}-soft`), colour(surface)), 4.5);
+        }
+      }
+    });
+
+    test('the label set on the accent reads at 4.5:1: a primary button, the skip link', () => {
+      holds('--dotab-on-accent', '--dotab-accent', colour('--dotab-accent'), 4.5);
+    });
+
+    test("the close marks and the window controls stand at 3:1 on a window's heading", () => {
+      holds('--dotab-text-faint', '--dotab-bg-raised', colour('--dotab-bg-raised'), 3);
+    });
+
+    test("a field's edge stands at 3:1 on every surface", () => {
+      for (const surface of SURFACES) holds('--dotab-border-field', surface, colour(surface), 3);
+    });
+
+    test("the divider's grip stands at 3:1 on the divider", () => {
+      holds('--dotab-text-faint', '--dotab-border', colour('--dotab-border'), 3);
+    });
+  });
+}

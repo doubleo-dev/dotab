@@ -162,7 +162,7 @@
 .dotab-field input,
 .dotab-field select {
   background: var(--dotab-bg-raised);
-  border: 1px solid var(--dotab-border-strong);
+  border: 1px solid var(--dotab-border-field);
   border-radius: var(--dotab-radius);
   padding: 7px 9px;
 }
@@ -208,10 +208,10 @@
   padding: 0.1rem 0.45rem;
   font-size: 0.78rem;
 }
-/* A toggle that is on. */
+/* A toggle that is on: the accent's edge, and its label in the accent's ink for text. */
 .dotab-button--active {
   border-color: var(--dotab-accent);
-  color: var(--dotab-accent);
+  color: var(--dotab-accent-strong);
 }
 
 /* ── Tables ───────────────────────────────────────────────────────────────────────────────── */
@@ -433,7 +433,7 @@
 .dotab-dialog__hint {
   margin: 0.9rem 0 0;
   font-size: 0.85rem;
-  opacity: 0.6;
+  color: var(--dotab-text-muted);
 }
 
 /* ── A surface's own drag bar ─────────────────────────────────────────────────────────────── */
