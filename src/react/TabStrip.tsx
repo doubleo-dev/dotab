@@ -222,6 +222,8 @@ export function TabStrip(props: TabStripProps) {
   function handleTabKeyDown(event: ReactKeyboardEvent<HTMLElement>, tabId: string) {
     // A key pressed in something a program put on the tab is that thing's.
     if (event.target !== event.currentTarget && !(event.target as HTMLElement).matches('.dotab-tab-strip__select, .dotab-tab-strip__close')) return;
+    // With Alt, Ctrl or the command key a key is the browser's or the system's (Alt+Left is Back).
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const ids = entries.map((entry) => entry.tabId);
     const at = ids.indexOf(tabId);
     const step = (by: number) => ids[(at + by + ids.length) % ids.length];
@@ -234,7 +236,7 @@ export function TabStrip(props: TabStripProps) {
       if (props.tabMenu === undefined) return;
       setTabMenuAt({ tabId, anchor: event.currentTarget.getBoundingClientRect() });
     }
-    else if (event.key === 'Delete') {
+    else if (event.key === 'Delete' && !event.shiftKey) {
       const neighbour = ids[at + 1] ?? ids[at - 1] ?? null;
       focusNext.current = neighbour;
       setRoving(neighbour);

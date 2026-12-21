@@ -638,6 +638,22 @@ const suites = {
     rec.check('keyboard.f6-guarded', 'F6 that something in a tab has taken already, or that comes through a portal from one of the desk\'s menus, moves nothing',
       taken === viewerId && inMenu !== null, { taken, inMenu });
 
+    // With Alt, Ctrl or the command key, and Delete with Shift, a key is not the strip's.
+    const modified = await page.evaluate(`(() => {
+      const tab = document.querySelector('.dotab-window [role="tab"][tabindex="0"]');
+      tab.focus();
+      const seen = {};
+      for (const [name, init] of [['alt', { key: 'ArrowRight', altKey: true }], ['ctrl', { key: 'End', ctrlKey: true }], ['meta', { key: 'Home', metaKey: true }], ['shift-delete', { key: 'Delete', shiftKey: true }]]) {
+        const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+        tab.dispatchEvent(event);
+        seen[name] = [event.defaultPrevented, document.activeElement === tab, tab.isConnected];
+      }
+      return seen;
+    })()`);
+    await page.frames();
+    rec.check('keyboard.modifiers', 'Alt+Left or Right (the browser\'s Back and Forward), Ctrl+Home or End, the command key, and Shift+Delete are left to the browser: the strip neither takes them nor acts',
+      Object.values(modified).every((seen) => same(seen, [false, true, true])) && (await windows(page)).length === 3, modified);
+
     // Delete on a window's last tab: the window goes, and the keyboard goes where the desk's focus is.
     seen = await windows(page);
     const lone = seen[2].tabs[0];
