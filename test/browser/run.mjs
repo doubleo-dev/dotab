@@ -702,6 +702,8 @@ const suites = {
     await page.frames();
     const movedRight = (await windows(page))[0].tabs;
     const disabled = (seen) => seen.entries.filter(([, , off]) => off).map(([id]) => id);
+    rec.check('tabmenu.roving', 'the tab moved by the menu, which holds the keyboard, is its strip\'s one stop of the Tab order',
+      await page.evaluate(`dt.tab(${JSON.stringify(notesId)}).tabIndex === 0 && dt.all('[role="tab"][tabindex="0"]', dt.tab(${JSON.stringify(notesId)}).parentElement).length === 1`), null);
     rec.check('tabmenu.reorder', 'Move left puts the tab one place left along its strip, as a drag does, without bringing it forward and with the keyboard on it; Move right puts it back; each is disabled at its end of the strip',
       same(disabled(atEnd), ['move-right']) && same(movedLeft, { tabs: [notesId, viewerId], front: viewerId, focus: notesId })
         && same(disabled(atStart), ['move-left']) && same(movedRight, [viewerId, notesId]),

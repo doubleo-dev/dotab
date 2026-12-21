@@ -345,6 +345,10 @@ export function TabStrip(props: TabStripProps) {
               tabIndex={tabId === tabbable ? 0 : -1}
               data-tab-id={tabId}
               onKeyDown={(event) => handleTabKeyDown(event, tabId)}
+              // The tab the keyboard is on is the strip's stop, however it came there (a menu, a move).
+              onFocus={() => {
+                if (roving !== tabId) setRoving(tabId);
+              }}
               onContextMenu={(event) => {
                 if (props.tabMenu === undefined) return;
                 event.preventDefault();
