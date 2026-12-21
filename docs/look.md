@@ -217,4 +217,6 @@ A program rarely writes these, but its own styles and its tests may name them.
 
 The glyphs on a tab and in the launcher are two letters in the monospaced font, dense information
 rather than a decorative icon set. A type gives its own (`icon: 'NT'`) or gets the initials of its
-title.
+title; a type whose tabs are named by what they show, so that the name already says what kind of
+tab it is, may ask for none (`icon: null`), and its tabs and its launcher entry are drawn without a
+glyph.

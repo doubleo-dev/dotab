@@ -105,6 +105,7 @@ export function TabStrip(props: TabStripProps) {
         const typeTitle = definition ? definition.title : tab.typeId;
         const title = tabTitle(tab, typeTitle, tabNameOf(definition, tab));
         const active = tabId === props.activeTabId;
+        const glyph = tabGlyph(definition);
         return (
           <div
             key={tabId}
@@ -128,7 +129,7 @@ export function TabStrip(props: TabStripProps) {
               title={title.named ? `${typeTitle}: ${title.text}` : undefined}
               onClick={() => props.onFocusTab(tabId)}
             >
-              <span className="dotab-tab-strip__glyph" aria-hidden="true">{tabGlyph(definition)}</span>
+              {glyph !== '' && <span className="dotab-tab-strip__glyph" aria-hidden="true">{glyph}</span>}
               {/* The text again as an attribute: the sheet keeps the room of its weightier form with it. */}
               <span className={`dotab-tab-strip__title${title.named ? ' dotab-tab-strip__title--name' : ''}`} data-text={title.text}>
                 {title.text}

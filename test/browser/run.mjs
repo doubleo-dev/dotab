@@ -850,7 +850,7 @@ const suites = {
     const logo = () => page.evaluate(`(() => { const img = document.querySelector('.dotab-topbar img.dotab-brand__logo'); return { alt: img.alt, ink: /fill%3D%22%23(e6eaf0|16202b)%22/.exec(img.src)?.[1] ?? null, height: Math.round(img.getBoundingClientRect().height) }; })()`);
     const darkLogo = await logo();
 
-    const about = () => page.evaluate(`({ pressed: document.querySelector('[data-testid="demo-about"]').getAttribute('aria-pressed'), kept: dt.stored(${JSON.stringify(DESK_KEY)}).aboutOpen, tab: dt.tabId('About') })`);
+    const about = () => page.evaluate(`({ pressed: document.querySelector('[data-testid="demo-about"]').getAttribute('aria-pressed'), kept: dt.stored(${JSON.stringify(DESK_KEY)}).aboutOpen, tab: dt.tabId('About'), glyphs: dt.tab('About')?.querySelectorAll('.dotab-tab-strip__glyph').length ?? null })`);
     const before = await about();
     await page.evaluate(`document.querySelector('[data-testid="demo-about"]').click()`);
     await page.frames();
@@ -861,6 +861,7 @@ const suites = {
     rec.check('chrome.reconcile', 'a rule of the program\'s own holds after every operation: its value beside the session says whether the About tab is open',
       same([before.pressed, before.kept], ['false', false]) && same([opened.pressed, opened.kept], ['true', true]) && opened.tab !== null && same([closedAgain.pressed, closedAgain.kept, closedAgain.tab], ['false', false, null]),
       { before, opened, closedAgain });
+    rec.check('chrome.no-glyph', 'a type that asks for no glyph is drawn on the strip without one', opened.glyphs === 0, opened);
 
     const dark = { theme: await page.evaluate('document.documentElement.dataset.theme'), bar: await barColour() };
     await page.evaluate(`document.querySelector('[data-testid="dotab-theme-toggle"]').click()`);

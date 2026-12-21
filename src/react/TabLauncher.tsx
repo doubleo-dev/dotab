@@ -110,7 +110,7 @@ export function TabLauncher(props: TabLauncherProps) {
                   data-tab-type={tabType.id}
                   onClick={() => choose(tabType.id)}
                 >
-                  <span className="dotab-launcher__glyph" aria-hidden="true">{tabGlyph(tabType)}</span>
+                  {tabGlyph(tabType) !== '' && <span className="dotab-launcher__glyph" aria-hidden="true">{tabGlyph(tabType)}</span>}
                   <span className="dotab-launcher__label">{tabType.title}</span>
                 </button>
               </li>

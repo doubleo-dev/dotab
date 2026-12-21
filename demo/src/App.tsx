@@ -126,7 +126,8 @@ function makeTypes(words: Words): readonly TabTypeDefinition[] {
     defineTabType({ id: 'fault', title: words.fault, icon: 'FT', category: 'checks', multiInstance: true, component: FaultTab }),
     defineTabType({ id: 'late', title: words.late, icon: 'LD', category: 'checks', load: loadLate }),
     defineTabType({ id: 'flaky', title: words.flaky, icon: 'FL', category: 'checks', load: loadFlaky }),
-    defineTabType({ id: 'about', title: words.about, icon: 'AB', launchable: false, component: AboutTab }),
+    // Its name says what it is: no glyph.
+    defineTabType({ id: 'about', title: words.about, icon: null, launchable: false, component: AboutTab }),
   ];
 }
 

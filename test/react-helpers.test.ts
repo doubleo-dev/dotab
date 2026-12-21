@@ -30,6 +30,10 @@ describe('tabGlyph', () => {
     assert.equal(tabGlyph({ icon: '', title: 'Link groups' }), 'LG');
   });
 
+  test('a type that asks for no glyph (icon: null) has the empty string, which is drawn as none', () => {
+    assert.equal(tabGlyph({ icon: null, title: 'Notes' }), '');
+  });
+
   test('a title of two words or more gives the initials of its first two, in capitals', () => {
     assert.equal(tabGlyph({ title: 'Link groups' }), 'LG');
     assert.equal(tabGlyph({ title: 'event monitor log' }), 'EM');

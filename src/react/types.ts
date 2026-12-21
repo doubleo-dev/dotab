@@ -20,9 +20,11 @@ export interface TabTypeDefinition<S = unknown> extends TabTypeRule {
   readonly title: string;
   /**
    * A short glyph shown on the tab and in the launcher: two letters in the house style, dense
-   * information rather than a decorative icon set. Left out, it is made from the title.
+   * information rather than a decorative icon set. Left out, it is made from the title; `null`
+   * for none, where the tab's name already says what it is: the strip and the launcher then draw
+   * no glyph.
    */
-  readonly icon?: string;
+  readonly icon?: string | null;
   /** The launcher's grouping: the id of one of the desk's `categories`. */
   readonly category?: string;
   /**
@@ -99,9 +101,13 @@ export function tabNameOf(type: TabTypeDefinition | null | undefined, tab: TabRe
   }
 }
 
-/** The glyph of a type: its own, else the initials of its title, else two question marks. */
+/**
+ * The glyph of a type: its own, else the initials of its title, else two question marks; the
+ * empty string for a type that asks for none (`icon: null`), which is drawn without one.
+ */
 export function tabGlyph(type: Pick<TabTypeDefinition, 'icon' | 'title'> | null | undefined): string {
   if (!type) return '??';
+  if (type.icon === null) return '';
   if (type.icon !== undefined && type.icon !== '') return type.icon;
   const words = type.title.trim().split(/\s+/u).filter((word) => word.length > 0);
   const letters = words.length >= 2
