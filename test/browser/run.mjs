@@ -493,6 +493,11 @@ const suites = {
     rec.check('overflow.front-in-view-loaded', 'a stored desk with the last of many tabs in front shows that tab wholly in view once laid out, and again after the window is resized and a tab opened or closed',
       [loaded, narrower, wider, opened, closed].every(whole), { loaded, narrower, wider, opened, closed });
 
+    // A strip that scrolls is no Tab stop of its own (Firefox makes a scroller one); a strip that fits is left as it is.
+    const stops = await page.evaluate(`dt.windows().map((w) => { const s = document.querySelector('.dotab-window[data-window-id="' + w.id + '"] .dotab-tab-strip'); return { overflows: s.scrollWidth > s.clientWidth + 1, tabindex: s.getAttribute('tabindex') }; })`);
+    rec.check('overflow.scroller-no-stop', 'the tab list of a strip that scrolls is taken out of the Tab order (tabindex -1), and one that fits carries no tabindex',
+      stops.some((w) => w.overflows) && stops.every((w) => (w.overflows ? w.tabindex === '-1' : w.tabindex === null)), stops);
+
     quiet(page, 'overflow');
     await page.close();
   },

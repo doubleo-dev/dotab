@@ -315,6 +315,9 @@ export function TabStrip(props: TabStripProps) {
         ref={stripRef}
         className="dotab-tab-strip"
         role="tablist"
+        // A scroller is a Tab stop of its own in some browsers (Firefox): one that scrolls is taken
+        // out of the order, which its roving tab and the buttons beside it keep. One that fits is left be.
+        tabIndex={scroll.overflows ? -1 : undefined}
         aria-label={props.windowName === undefined ? undefined : formatLabel(labels.tabsOf, { window: props.windowName })}
         onScroll={measure}
         onDragOver={(event) => handleDragOver(event, props.tabIds.length)}
