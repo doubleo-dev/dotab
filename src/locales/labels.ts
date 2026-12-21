@@ -97,8 +97,12 @@ export function formatLabel(template: string, values: Readonly<Record<string, st
   return template.replace(/\{([a-z]+)\}/gi, (whole, name: string) => (Object.hasOwn(values, name) ? String(values[name]) : whole));
 }
 
-/** English, the set every other falls back to. */
-export const DEFAULT_LABELS: DotabAllLabels = {
+/**
+ * English, the first set, which every other falls back to. Its words are those of `DotabLabels`
+ * and no more, so a program that lists its keys (to check a dictionary of its own covers them)
+ * finds the same keys as before; the words added since are `DEFAULT_EXTRA_LABELS`.
+ */
+export const DEFAULT_LABELS: DotabLabels = {
   newTab: 'New tab',
   closeTab: 'Close tab',
   tabFailed: 'This tab failed to render.',
@@ -125,6 +129,10 @@ export const DEFAULT_LABELS: DotabAllLabels = {
   refresh: 'Refresh everything',
   refreshing: 'Refreshing…',
   language: 'Language',
+};
+
+/** English, the words added since the first set (`DotabExtraLabels`), which the others fall back to. */
+export const DEFAULT_EXTRA_LABELS: DotabExtraLabels = {
   scrollTabsStart: 'Scroll the tabs back',
   scrollTabsEnd: 'Scroll the tabs on',
   tabList: 'All {count} tabs of this window',

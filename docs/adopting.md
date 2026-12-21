@@ -29,8 +29,10 @@ behaviour map.
 8. **Give the words**: `labels={labelsFor(locale)}` from `dotab/locales`, or a set of the
    program's own for a language dotab does not hold. The words added since the first set (the
    names of new link groups, and those of the menus and the keyboard) are a type of their own,
-   `DotabExtraLabels`, so a dictionary checked to cover every key of `DotabLabels` keeps compiling;
-   whatever a program leaves out of them is English.
+   `DotabExtraLabels` with its English in `DEFAULT_EXTRA_LABELS`, apart from the first set and
+   `DEFAULT_LABELS`, whose keys are as they were: a dictionary checked to cover every key of
+   `DotabLabels`, by its type or by the keys of `DEFAULT_LABELS`, keeps passing, and whatever a
+   program leaves out of the new words is English.
 9. **Test the program's own gestures** as pure functions over a session, importing the model from
    `dotab/core`: no browser is needed for them.
 

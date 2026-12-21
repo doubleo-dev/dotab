@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { createLocalStorageStore, type DecodeOptions, type SessionStore } from '../core/persistence.ts';
 import { pageTopics, type TopicBus } from '../core/topics.ts';
-import { DEFAULT_LABELS, type DotabAllLabels } from '../locales/labels.ts';
+import { DEFAULT_EXTRA_LABELS, DEFAULT_LABELS, type DotabAllLabels } from '../locales/labels.ts';
 import { DotabEnvironmentContext, DotabHandleContext, type DotabEnvironment } from './context.tsx';
 import { createLinkedStore } from './linkedStore.ts';
 import { useDotabSession, type DotabHandle, type UseDotabSessionOptions } from './useDotabSession.ts';
@@ -62,7 +62,7 @@ export function DotabProvider<S = unknown, G = unknown>(props: DotabProviderProp
 
   // The words are compared by value: a program that builds its label set inline hands a new
   // object on every render, and that alone must not re-render the whole desk.
-  const words = JSON.stringify({ ...DEFAULT_LABELS, ...definedOnly(labels) });
+  const words = JSON.stringify({ ...DEFAULT_LABELS, ...DEFAULT_EXTRA_LABELS, ...definedOnly(labels) });
   const environment = useMemo<DotabEnvironment>(
     () => ({ labels: JSON.parse(words) as DotabAllLabels, topics, linked, dragScope }),
     [words, topics, linked, dragScope],

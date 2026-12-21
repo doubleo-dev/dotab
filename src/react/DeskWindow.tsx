@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDr
 import { dropZoneAt, offeredDropZone, type DropZone } from '../core/dropZone.ts';
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import type { SplitDirection, WindowLeaf } from '../core/windowTree.ts';
-import { DEFAULT_LABELS, formatLabel, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
+import { DEFAULT_EXTRA_LABELS, DEFAULT_LABELS, formatLabel, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
 import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
 import { DeskMenu, type DeskMenuItem } from './DeskMenu.tsx';
 import { TabStrip, readTabDrag } from './TabStrip.tsx';
@@ -95,7 +95,7 @@ export interface DeskWindowProps {
  * divider do by dragging.
  */
 export function DeskWindow(props: DeskWindowProps) {
-  const labels = { ...DEFAULT_LABELS, ...props.labels };
+  const labels = { ...DEFAULT_LABELS, ...DEFAULT_EXTRA_LABELS, ...props.labels };
   // Where the window's menu opened, while it is open.
   const [menuAt, setMenuAt] = useState<DOMRect | null>(null);
   const handleRef = useRef<HTMLButtonElement | null>(null);

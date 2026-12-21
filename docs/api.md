@@ -316,7 +316,8 @@ The desk for a page that is not a React program, and the theme as plain function
 
 ### `src/locales/labels.ts`
 
-- **`DEFAULT_LABELS`** (constant): English, the set every other falls back to.
+- **`DEFAULT_EXTRA_LABELS`** (constant): English, the words added since the first set (`DotabExtraLabels`), which the others fall back to.
+- **`DEFAULT_LABELS`** (constant): English, the first set, which every other falls back to. Its words are those of `DotabLabels` and no more, so a program that lists its keys (to check a dictionary of its own covers them) finds the same keys as before; the words added since are `DEFAULT_EXTRA_LABELS`.
 - **`DotabAllLabels`** (type): Every word of the desk: the first set and those added since.
 - **`DotabExtraLabels`** (interface): The desk's words added since its first set, apart from `DotabLabels` so that a program that maps every key of that set (a dictionary of its own, checked to cover it) keeps compiling. A program hands them to the provider with the others; any it leaves out are English.
 - **`DotabLabels`** (interface): The words of the desk and the top bar. A program hands the provider the set of its interface's language (`dotab/locales` holds five), or any part of one to change a word; what is left out is English.
@@ -366,7 +367,7 @@ The desk's words in five languages.
 
 - **`DOTAB_LOCALES`** (constant): The five languages, in the order a language switch lists them.
 - **`DotabLocale`** (type): The languages this package holds label sets for.
-- **`en`** (constant): English: the default set under its language tag.
+- **`en`** (constant): English: the default words, the first set and those added since, under its language tag.
 - **`labelsFor(locale)`** (function): The label set of a locale tag, by its language; English for one this package does not hold.
 - **`LOCALE_NAMES`** (constant): Each language's name, written in that language.
 
@@ -380,7 +381,8 @@ The desk's words in five languages.
 
 ### `src/locales/labels.ts`
 
-- **`DEFAULT_LABELS`** (constant): English, the set every other falls back to.
+- **`DEFAULT_EXTRA_LABELS`** (constant): English, the words added since the first set (`DotabExtraLabels`), which the others fall back to.
+- **`DEFAULT_LABELS`** (constant): English, the first set, which every other falls back to. Its words are those of `DotabLabels` and no more, so a program that lists its keys (to check a dictionary of its own covers them) finds the same keys as before; the words added since are `DEFAULT_EXTRA_LABELS`.
 - **`DotabAllLabels`** (type): Every word of the desk: the first set and those added since.
 - **`DotabExtraLabels`** (interface): The desk's words added since its first set, apart from `DotabLabels` so that a program that maps every key of that set (a dictionary of its own, checked to cover it) keeps compiling. A program hands them to the provider with the others; any it leaves out are English.
 - **`DotabLabels`** (interface): The words of the desk and the top bar. A program hands the provider the set of its interface's language (`dotab/locales` holds five), or any part of one to change a word; what is left out is English.

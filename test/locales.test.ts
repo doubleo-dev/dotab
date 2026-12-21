@@ -8,17 +8,29 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { LINK_GROUP_PALETTE } from '../src/core/palette.ts';
-import { DEFAULT_LABELS, DOTAB_LOCALES, LOCALE_NAMES, en, formatLabel, kk, ko, labelsFor, uz, vi, type DotabAllLabels, type DotabLabels } from '../src/locales/index.ts';
+import {
+  DEFAULT_EXTRA_LABELS, DEFAULT_LABELS, DOTAB_LOCALES, LOCALE_NAMES, en, formatLabel, kk, ko, labelsFor, uz, vi,
+  type DotabAllLabels,
+} from '../src/locales/index.ts';
 
 const SETS: readonly (readonly [string, DotabAllLabels])[] = [['en', en], ['ko', ko], ['vi', vi], ['uz', uz], ['kk', kk]];
-const KEYS = Object.keys(DEFAULT_LABELS).sort();
+const KEYS = Object.keys(en).sort();
 /** The words that are lists, not strings: the names of new link groups. */
 const LISTS = ['linkGroupNames'];
 
 describe('the five label sets', () => {
-  test('English is the default set', () => {
-    assert.equal(en, DEFAULT_LABELS);
+  test('English is the default words: the first set and those added since', () => {
+    assert.deepEqual(en, { ...DEFAULT_LABELS, ...DEFAULT_EXTRA_LABELS });
     assert.ok(KEYS.length >= 20, `the default set has ${KEYS.length} words`);
+  });
+
+  test('the first set holds the words it held and no more: a program that lists its keys finds no new one', () => {
+    assert.deepEqual(Object.keys(DEFAULT_LABELS).sort(), [
+      'closeTab', 'closeWindow', 'dropBottom', 'dropCentre', 'dropLeft', 'dropRight', 'dropTop', 'emptyWindow', 'language',
+      'linkGroup', 'loading', 'moveWindow', 'newLinkGroup', 'newTab', 'noLinkGroup', 'refresh', 'refreshing', 'renameLinkGroup',
+      'retry', 'skipToContent', 'splitDown', 'splitRight', 'tabFailed', 'toDarkTheme', 'toLightTheme', 'toggleTheme',
+    ]);
+    for (const key of Object.keys(DEFAULT_EXTRA_LABELS)) assert.ok(!Object.hasOwn(DEFAULT_LABELS, key), key);
   });
 
   test('every set has every word of the default set, each a non-empty string, and no word beside them', () => {
@@ -45,7 +57,7 @@ describe('the five label sets', () => {
   test('a word with blanks to fill keeps every blank of the English one in each language', () => {
     for (const key of KEYS.filter((name) => !LISTS.includes(name))) {
       const blanks = (word: string) => [...word.matchAll(/\{([a-z]+)\}/gi)].map((match) => match[1]).sort();
-      const english = blanks((DEFAULT_LABELS as unknown as Record<string, string>)[key]!);
+      const english = blanks((en as unknown as Record<string, string>)[key]!);
       for (const [code, labels] of SETS) assert.deepEqual(blanks((labels as unknown as Record<string, string>)[key]!), english, `${code}.${key}`);
     }
   });
@@ -57,7 +69,7 @@ describe('the five label sets', () => {
 
   test('each of the four translated sets differs from English in at least 20 of its words', () => {
     for (const [code, labels] of SETS.filter(([code]) => code !== 'en')) {
-      const differing = KEYS.filter((key) => labels[key as keyof DotabLabels] !== DEFAULT_LABELS[key as keyof DotabLabels]);
+      const differing = KEYS.filter((key) => labels[key as keyof DotabAllLabels] !== en[key as keyof DotabAllLabels]);
       assert.ok(differing.length >= 20, `${code} differs from English in ${differing.length} words`);
     }
   });
@@ -92,13 +104,13 @@ describe('labelsFor', () => {
   });
 
   test('a language the package does not hold, or no tag at all, answers English', () => {
-    assert.equal(labelsFor('fr'), DEFAULT_LABELS);
-    assert.equal(labelsFor('fr-KR'), DEFAULT_LABELS);
-    assert.equal(labelsFor(''), DEFAULT_LABELS);
-    assert.equal(labelsFor('-ko'), DEFAULT_LABELS, 'the language is what comes before the first separator');
+    assert.equal(labelsFor('fr'), en);
+    assert.equal(labelsFor('fr-KR'), en);
+    assert.equal(labelsFor(''), en);
+    assert.equal(labelsFor('-ko'), en, 'the language is what comes before the first separator');
   });
 
   test('a tag named like an object\'s built-in key is no language: English', () => {
-    for (const tag of ['constructor', 'toString', '__proto__', 'hasOwnProperty-x']) assert.equal(labelsFor(tag), DEFAULT_LABELS, tag);
+    for (const tag of ['constructor', 'toString', '__proto__', 'hasOwnProperty-x']) assert.equal(labelsFor(tag), en, tag);
   });
 });

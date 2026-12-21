@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
 import { pageTopics, type TopicBus } from '../core/topics.ts';
-import { DEFAULT_LABELS, type DotabAllLabels } from '../locales/labels.ts';
+import { DEFAULT_EXTRA_LABELS, DEFAULT_LABELS, type DotabAllLabels } from '../locales/labels.ts';
 import type { LinkedStore } from './linkedStore.ts';
 import type { DotabHandle } from './useDotabSession.ts';
 
@@ -44,8 +44,11 @@ export function useDotabEnvironment(): DotabEnvironment {
  * bar, a theme toggle) work in a page that has no desk at all.
  */
 export function useDotabLabels(): DotabAllLabels {
-  return useContext(DotabEnvironmentContext)?.labels ?? DEFAULT_LABELS;
+  return useContext(DotabEnvironmentContext)?.labels ?? ENGLISH;
 }
+
+/** Every English word, for a component drawn outside a provider. */
+const ENGLISH: DotabAllLabels = { ...DEFAULT_LABELS, ...DEFAULT_EXTRA_LABELS };
 
 /**
  * The topic bus in use: the provider's, which is the page's own unless the provider was handed

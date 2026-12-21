@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEve
 
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import { tabTitle } from '../core/tabTitle.ts';
-import { DEFAULT_LABELS, formatLabel, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
+import { DEFAULT_EXTRA_LABELS, DEFAULT_LABELS, formatLabel, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
 import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
 import { DeskMenu, type DeskMenuItem } from './DeskMenu.tsx';
 import { paletteSlot, tabElementIds, tabGlyph, tabNameOf, type TabTypeDefinition } from './types.ts';
@@ -99,7 +99,7 @@ const SCROLL_STEP = 0.8;
  * the drop-target highlight, the strip's scroll, the tab the keyboard is on and which menu is open.
  */
 export function TabStrip(props: TabStripProps) {
-  const labels = { ...DEFAULT_LABELS, ...props.labels };
+  const labels = { ...DEFAULT_LABELS, ...DEFAULT_EXTRA_LABELS, ...props.labels };
   const dragType = dragTypes(props.dragScope ?? DEFAULT_DRAG_SCOPE).tab;
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [scroll, setScroll] = useState<StripScroll>(FITS);
