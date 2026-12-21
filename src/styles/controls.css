@@ -42,10 +42,13 @@
   color: var(--dotab-text-muted);
   font-size: 13px;
 }
-/* Inside a tab the header is a strapline: the tab strip already names the surface. */
+/* Inside a tab the header is smaller, since the tab strip already names the surface, but it is
+   still the strongest text of the page: in the main ink and at the house weight, whatever the
+   element that carries it. */
 .dotab-page-header--tab .dotab-page-header__title {
-  font-size: 14px;
-  color: var(--dotab-text-muted);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--dotab-text);
 }
 .dotab-page-header--tab .dotab-page-header__subtitle {
   margin-top: 2px;
@@ -129,10 +132,15 @@
   min-width: 200px;
 }
 .dotab-field__label {
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--dotab-text-faint);
+}
+/* Spaced for Latin capitals; Hangul and Han keep the face's own spacing. */
+.dotab-field__label:is(:lang(ko), :lang(ja), :lang(zh)),
+.dotab-table th:is(:lang(ko), :lang(ja), :lang(zh)) {
+  letter-spacing: normal;
 }
 .dotab-field--inline {
   flex-direction: row;
@@ -219,13 +227,13 @@
 .dotab-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .dotab-table th {
   text-align: left;
   color: var(--dotab-text-faint);
   text-transform: uppercase;
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   padding: 6px 8px;
   border-bottom: 1px solid var(--dotab-border-strong);
@@ -241,7 +249,7 @@
 /* A table of many short rows: a listing, a log. */
 .dotab-table--compact td {
   padding: 2px 6px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .dotab-table__mono {
   font-family: var(--dotab-font-mono);

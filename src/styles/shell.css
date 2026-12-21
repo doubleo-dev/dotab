@@ -135,7 +135,7 @@
   padding: 4px 6px;
 }
 .dotab-topbar__label {
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--dotab-text-faint);
@@ -180,7 +180,7 @@
   padding: 0 8px;
 }
 .dotab-locale-switch__label {
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--dotab-text-faint);
@@ -504,7 +504,8 @@
 }
 .dotab-tab-strip__glyph {
   font-family: var(--dotab-font-mono);
-  font-size: 10px;
+  font-size: 12px;
+  line-height: 1.25;
   font-weight: 700;
   letter-spacing: 0.02em;
   padding: 1px 4px;
@@ -607,7 +608,7 @@
   background: none;
 }
 .dotab-launcher__category-title {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -637,12 +638,21 @@
 }
 .dotab-launcher__glyph {
   font-family: var(--dotab-font-mono);
-  font-size: 10px;
+  font-size: 12px;
+  line-height: 1.25;
   font-weight: 700;
   padding: 1px 4px;
   border-radius: var(--dotab-radius);
   background: var(--dotab-bg-panel-muted);
   border: 1px solid var(--dotab-border);
+}
+
+/* ── Korean, Japanese and Chinese ───────────────────────────────────────────────────────────── */
+
+/* The small capitals of the labels are spaced for Latin letters; Hangul and Han set that way read
+   as gaps, so in those languages the labels keep the face's own spacing. */
+:is(.dotab-topbar__label, .dotab-locale-switch__label, .dotab-launcher__category-title):is(:lang(ko), :lang(ja), :lang(zh)) {
+  letter-spacing: normal;
 }
 
 /* ── Narrow viewports ─────────────────────────────────────────────────────────────────────── */

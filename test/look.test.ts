@@ -1,6 +1,7 @@
 /**
- * The faces of the look, read from the stylesheets: Korean faces are named, and words are not set
- * in the monospaced face.
+ * The sizes and faces of the look, read from the stylesheets: nothing is drawn under 12 pixels, a
+ * table's cells are 13, a tab's page title is the strongest text of its page, Korean faces are
+ * named, and words are not set in the monospaced face.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -87,6 +88,51 @@ function declared(rules: readonly Rule[], selector: string, property: string): s
   for (const rule of rules) if (rule.media === null && rule.selector === selector && rule.declarations.has(property)) value = rule.declarations.get(property);
   return value;
 }
+
+/** A font size in pixels: `px` as it is, `rem` at the browser's 16 pixels, the base size token as the sheet gives it. */
+function pixels(size: string): number | null {
+  if (size === 'var(--dotab-font-size)') return pixels(/--dotab-font-size:\s*([^;]+);/.exec(read('tokens.css'))?.[1] ?? '');
+  const match = /^([\d.]+)(px|rem)$/.exec(size);
+  if (!match) return null;
+  return Number(match[1]) * (match[2] === 'rem' ? 16 : 1);
+}
+
+describe('type', () => {
+  test('nothing is drawn under 12 pixels', () => {
+    let seen = 0;
+    for (const rule of every) {
+      const size = rule.declarations.get('font-size');
+      if (size === undefined || size === 'inherit') continue;
+      const value = pixels(size);
+      assert.ok(value !== null, `${rule.selector}: a size this test reads (${size})`);
+      assert.ok(value >= 12, `${rule.selector} is ${size}`);
+      seen += 1;
+    }
+    assert.ok(seen > 20, `${seen} sizes read`);
+  });
+
+  test("a table's cells are 13 pixels, its headings and a compact table's cells 12", () => {
+    assert.equal(declared(controls, '.dotab-table', 'font-size'), '13px');
+    assert.equal(declared(controls, '.dotab-table th', 'font-size'), '12px');
+    assert.equal(declared(controls, '.dotab-table--compact td', 'font-size'), '12px');
+  });
+
+  test("a tab's page title is 16 pixels, at the house weight, in the main ink", () => {
+    const title = '.dotab-page-header--tab .dotab-page-header__title';
+    assert.equal(declared(controls, title, 'font-size'), '16px');
+    assert.equal(declared(controls, title, 'font-weight'), '600');
+    assert.equal(declared(controls, title, 'color'), 'var(--dotab-text)');
+  });
+
+  test('a field label is 12 pixels in the faint ink, its capitals and spacing kept for Latin letters', () => {
+    assert.equal(declared(controls, '.dotab-field__label', 'font-size'), '12px');
+    assert.equal(declared(controls, '.dotab-field__label', 'color'), 'var(--dotab-text-faint)');
+    assert.equal(declared(controls, '.dotab-field__label', 'text-transform'), 'uppercase');
+    assert.equal(declared(controls, '.dotab-field__label', 'letter-spacing'), '0.05em');
+    const korean = controls.find((rule) => rule.selector.startsWith('.dotab-field__label:is(:lang(ko)'));
+    assert.equal(korean?.declarations.get('letter-spacing'), 'normal', 'Hangul keeps its own spacing');
+  });
+});
 
 describe('faces', () => {
   const tokens = read('tokens.css');
