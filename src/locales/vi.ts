@@ -45,5 +45,6 @@ export const vi: DotabAllLabels = {
   narrowWindow: 'Thu hẹp',
   heightenWindow: 'Cao hơn',
   shortenWindow: 'Thấp hơn',
+  resizeWindow: 'Kích thước của {window}',
   linkGroupNames: ['Hổ phách', 'Lục lam', 'Tím', 'Xanh chanh', 'Hồng', 'Xám', 'Xanh mòng két', 'San hô'],
 };

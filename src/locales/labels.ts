@@ -76,6 +76,8 @@ export interface DotabExtraLabels {
   readonly narrowWindow: string;
   readonly heightenWindow: string;
   readonly shortenWindow: string;
+  /** The divider between two windows, for a screen reader; `{window}` is the window before it. */
+  readonly resizeWindow: string;
   /**
    * The names a new link group is given, one for each of the eight tints in order (Amber, Cyan,
    * Violet, Lime, Rose, Slate, Teal, Coral in English). A group keeps the name it was given when
@@ -140,5 +142,6 @@ export const DEFAULT_LABELS: DotabAllLabels = {
   narrowWindow: 'Narrow',
   heightenWindow: 'Make taller',
   shortenWindow: 'Make shorter',
+  resizeWindow: 'Size of {window}',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

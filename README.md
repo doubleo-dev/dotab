@@ -30,7 +30,8 @@ other programs can share it. It is a library with no run-time dependency but Rea
 - **The keyboard.** Each tab strip is one stop of the Tab order, named after its window, as the
   WAI-ARIA tabs pattern has it: Left and Right move along it, Home and End go to its ends, Enter
   or Space bring a tab to the front and Delete closes it, and Shift+F10 or the Menu key opens its
-  menu; a tab names its body, a tab panel.
+  menu; a tab names its body, a tab panel. A divider is a focusable separator moved by the arrow
+  keys, and F6 and Shift+F6 take the keyboard from window to window.
 - **Linked tabs.** Tabs join named, colour-coded link groups. The members of a group share one
   state (a cursor, a selection): any member drives it and the others follow. The group and what it
   shares survive a reload.
@@ -340,10 +341,12 @@ temporary profile.
 ## Limits
 
 - **A tiling, not floating windows.** Every window is a slot of the tree.
-- **Drags are the browser's own drag-and-drop**, so tabs and windows are moved with a mouse or a
-  trackpad. There is no touch drag, and no keyboard way to move a tab, to resize a split or to
-  swap two windows: the divider cannot be focused, and the drag handle does nothing when pressed.
-  Opening, choosing and closing a tab and splitting and closing a window are buttons.
+- **Drags are the browser's own drag-and-drop**, so tabs and windows are dragged with a mouse or a
+  trackpad, not by touch. Every drag has a way without one: a tab's menu moves it to another
+  window or splits it off, a window's menu (its drag handle, pressed) trades its place and sizes
+  it, and a divider takes the arrow keys. Reordering the tabs of one strip is by dragging alone.
+- **The keyboard does what the WAI-ARIA patterns ask and no more**: the tab strips, the menus,
+  the dividers and F6 between windows. A program adds any shortcut of its own.
 - **One desk's tabs stay in that desk.** A tab cannot be dragged into another program or another
   browser window.
 - **Topics reach the page they are announced in**, not other browser tabs or other people.

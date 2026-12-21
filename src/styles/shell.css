@@ -260,8 +260,15 @@
   cursor: row-resize;
 }
 .dotab-divider:hover,
-.dotab-divider:active {
+.dotab-divider:active,
+.dotab-divider:focus-visible {
   background: var(--dotab-accent);
+}
+/* Taken by the keyboard, the divider is drawn in the accent, with a ring around it. */
+.dotab-divider:focus-visible {
+  outline: 2px solid var(--dotab-accent-strong);
+  outline-offset: 1px;
+  z-index: 1;
 }
 /* A grip at the divider's middle, in the ink of the window controls: the bar itself is a quiet
    line, the grip is what says it can be taken. */
@@ -283,7 +290,8 @@
   height: 2px;
 }
 .dotab-divider:hover::after,
-.dotab-divider:active::after {
+.dotab-divider:active::after,
+.dotab-divider:focus-visible::after {
   background: var(--dotab-on-accent);
 }
 

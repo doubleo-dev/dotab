@@ -45,5 +45,6 @@ export const ko: DotabAllLabels = {
   narrowWindow: '좁히기',
   heightenWindow: '높이기',
   shortenWindow: '낮추기',
+  resizeWindow: '{window} 크기',
   linkGroupNames: ['호박', '하늘', '보라', '연두', '장미', '회색', '청록', '산호'],
 };

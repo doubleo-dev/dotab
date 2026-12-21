@@ -1,4 +1,11 @@
-import { useEffect, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
 
 import type { LayoutRect, SplitSlot, WindowLayout, WindowLeaf } from '../core/windowTree.ts';
 import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
@@ -16,6 +23,12 @@ import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
  * In one keyed list a window keeps its element however the tree around it is rebuilt; only its
  * rectangle changes. There is no floating-window layer: every window is a slot of the tree.
  *
+ * A divider is a focusable `separator`, as the WAI-ARIA window splitter pattern has it: it says
+ * which way it runs and where it stands (its ratio as a percentage, between the tree's limits of
+ * 10 and 90), is named after the window before it, and moves by the arrow keys along its own axis
+ * (Left and Right for one between windows side by side, Up and Down otherwise), a twentieth of its
+ * split at a press, Home and End to its limits.
+ *
  * Presentation only: this file imports only TYPES from the model. Every mutation, the divider's
  * resize included, goes through a callback the session hook hands down.
  */
@@ -27,6 +40,8 @@ export interface WindowPlaneProps {
   readonly dragScope?: string;
   /** The tab-body layer, rendered on the same plane above the windows. */
   readonly children?: ReactNode;
+  /** A divider's name for a screen reader: the size of the window before it. */
+  readonly dividerName?: (split: SplitSlot) => string;
 }
 
 /** Fractions within this of the plane's edge ARE the plane's edge (the layout is floating point). */
@@ -101,7 +116,7 @@ function useDeskDragInProgress(dragScope: string): boolean {
 }
 
 /** The plane the windows, their dividers and the tab bodies are placed on. */
-export function WindowPlane({ layout, renderWindow, onResize, dragScope = DEFAULT_DRAG_SCOPE, children }: WindowPlaneProps) {
+export function WindowPlane({ layout, renderWindow, onResize, dragScope = DEFAULT_DRAG_SCOPE, children, dividerName }: WindowPlaneProps) {
   const dragging = useDeskDragInProgress(dragScope);
   return (
     <div className={`dotab-plane${dragging ? ' dotab-plane--dragging' : ''}`}>
@@ -111,14 +126,32 @@ export function WindowPlane({ layout, renderWindow, onResize, dragScope = DEFAUL
         </div>
       ))}
       {layout.splits.map((split) => (
-        <Divider key={split.id} split={split} onResize={(ratio) => onResize(split.id, ratio)} />
+        <Divider key={split.id} split={split} name={dividerName?.(split)} onResize={(ratio) => onResize(split.id, ratio)} />
       ))}
       {children}
     </div>
   );
 }
 
-function Divider({ split, onResize }: { readonly split: SplitSlot; readonly onResize: (ratio: number) => void }) {
+/** How far a press of an arrow key moves a divider: a twentieth of its split. */
+const DIVIDER_STEP = 0.05;
+/** The limits the tree keeps a split's ratio within (`resizeSplit`). */
+const DIVIDER_MIN = 0.1;
+const DIVIDER_MAX = 0.9;
+
+function Divider({ split, name, onResize }: { readonly split: SplitSlot; readonly name?: string; readonly onResize: (ratio: number) => void }) {
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const [back, on] = split.direction === 'row' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
+    let ratio: number;
+    if (event.key === back) ratio = split.ratio - DIVIDER_STEP;
+    else if (event.key === on) ratio = split.ratio + DIVIDER_STEP;
+    else if (event.key === 'Home') ratio = DIVIDER_MIN;
+    else if (event.key === 'End') ratio = DIVIDER_MAX;
+    else return;
+    event.preventDefault();
+    onResize(Math.min(DIVIDER_MAX, Math.max(DIVIDER_MIN, ratio)));
+  }
+
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     event.preventDefault();
     const divider = event.currentTarget;
@@ -153,8 +186,14 @@ function Divider({ split, onResize }: { readonly split: SplitSlot; readonly onRe
       className={`dotab-divider dotab-divider--${split.direction}`}
       style={dividerStyle(split)}
       onPointerDown={handlePointerDown}
+      onKeyDown={handleKeyDown}
       role="separator"
+      tabIndex={0}
       aria-orientation={split.direction === 'row' ? 'vertical' : 'horizontal'}
+      aria-valuenow={Math.round(split.ratio * 100)}
+      aria-valuemin={DIVIDER_MIN * 100}
+      aria-valuemax={DIVIDER_MAX * 100}
+      aria-label={name}
     />
   );
 }

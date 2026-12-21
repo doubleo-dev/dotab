@@ -12,14 +12,26 @@ empty desk, and a window just split open and not yet given a tab.
 
 Windows split right or down from their own controls, resize by dragging the divider between two
 of them, swap by dragging one window's drag handle onto another, and close from their controls;
-closing a window returns its room to its neighbour. A window whose last tab closes, or is dragged
+closing a window returns its room to its neighbour. None of it needs a drag: the drag handle,
+pressed, opens the window's menu (trade places, make the sides equal, widen, narrow, make taller
+or shorter by a twentieth of the split), and a divider taken by the keyboard moves by the arrow
+keys. A window whose last tab closes, or is dragged
 away, leaves the desk the same way when it has a neighbour; only the last window of the desk
 stays, empty, with the launcher.
 
 Tabs reorder by dragging within a strip and move between windows by dragging across strips.
 Dragging a tab onto a window's **body** lights one of five zones: the left, right, top or bottom
 quarter splits that window with the tab alone in the new half on that side, and the middle moves
-the tab into that window's strip.
+the tab into that window's strip. The same moves need no drag: a tab's menu (the pointer's other
+button, Shift+F10 or the Menu key) moves it to another window, named by its number and the tab it
+shows, splits it off into a new window to the right or below, closes it, or closes the other tabs
+of its window.
+
+From the keyboard each strip is one stop of the Tab order (the WAI-ARIA tabs pattern): the arrow
+keys move along it, Home and End go to its ends, Enter or Space bring a tab forward, Delete closes
+it; F6 and Shift+F6 go from window to window. A strip whose tabs do not fit, even at their least
+width, scrolls by a button at each end and by the wheel, and a button lists every tab of the window
+in a menu; the "+" stays in view, and every menu opens inside the viewport.
 
 None of these moves resets a tab. Splitting, resizing, swapping, closing a neighbour or moving a
 tab to another window leaves every surface exactly as it was, scroll position included. A tab

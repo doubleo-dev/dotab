@@ -45,5 +45,6 @@ export const kk: DotabAllLabels = {
   narrowWindow: 'Тарылту',
   heightenWindow: 'Биіктету',
   shortenWindow: 'Аласарту',
+  resizeWindow: '{window} өлшемі',
   linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };

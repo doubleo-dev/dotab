@@ -60,9 +60,10 @@ const suites = {
     const strips = await page.evaluate(`dt.windows().map((w) => { const strip = document.querySelector('.dotab-window[data-window-id="' + w.id + '"] .dotab-tab-strip'); return { role: strip.getAttribute('role'), tabs: dt.all('.dotab-tab-strip__tab', strip).map((t) => ({ role: t.getAttribute('role'), child: t.parentElement === strip, selected: t.getAttribute('aria-selected'), front: t.dataset.tabId === w.active })) }; })`);
     rec.check('first.strip-roles', 'every strip is a tab list holding its tabs, and the tab in front of its window is the one selected',
       strips.length === 3 && strips.every((s) => s.role === 'tablist' && s.tabs.length > 0 && s.tabs.every((t) => t.role === 'tab' && t.child && t.selected === String(t.front))), strips);
-    const dividers = await page.evaluate(`dt.all('.dotab-divider').map((d) => ({ role: d.getAttribute('role'), orientation: d.getAttribute('aria-orientation'), focusable: d.tabIndex >= 0, ...dt.box(d) }))`);
-    rec.check('first.divider-roles', 'every divider is a separator that says which way it runs, upright between windows side by side, and takes no focus',
-      dividers.length === 2 && dividers.every((d) => d.role === 'separator' && !d.focusable && d.orientation === (d.h > d.w ? 'vertical' : 'horizontal')), dividers);
+    const dividers = await page.evaluate(`dt.all('.dotab-divider').map((d) => ({ role: d.getAttribute('role'), orientation: d.getAttribute('aria-orientation'), focusable: d.tabIndex >= 0, value: [d.getAttribute('aria-valuenow'), d.getAttribute('aria-valuemin'), d.getAttribute('aria-valuemax')], name: d.getAttribute('aria-label'), ...dt.box(d) }))`);
+    rec.check('first.divider-roles', 'every divider is a focusable separator that says which way it runs (upright between windows side by side), where it stands between its limits, and the window before it',
+      dividers.length === 2 && dividers.every((d) => d.role === 'separator' && d.focusable && d.orientation === (d.h > d.w ? 'vertical' : 'horizontal') && same(d.value, ['50', '10', '90']))
+        && same(dividers.map((d) => d.name), ['Size of Window 1: Warehouse handbook', 'Size of Window 2: Outline']), dividers);
 
     const bodies = await page.evaluate(`dt.all('.dotab-tab-body').map((b) => ({ id: b.dataset.tabId, hidden: b.hidden, drawn: getComputedStyle(b).display !== 'none', ...dt.box(b), header: dt.box(dt.windowOf(b.dataset.tabId).querySelector('.dotab-window__header')), window: dt.box(dt.windowOf(b.dataset.tabId)) }))`);
     rec.check('first.bodies-mounted', 'every open tab has a body, and only the tab in front of each window is shown and drawn',
@@ -532,6 +533,42 @@ const suites = {
     seen = await windows(page);
     rec.check('keyboard.delete', 'Delete closes the tab the keyboard is on, and the keyboard goes to its neighbour',
       same(seen[0].tabs, [viewerId]) && await focusedTab() === viewerId, { tabs: seen[0].tabs, focus: await focusedTab() });
+
+    // The divider between the first window and the others, taken by the keyboard.
+    const divider = `document.querySelector('.dotab-divider--row')`;
+    const before = (await windows(page))[0].w;
+    await page.evaluate(`${divider}.focus()`);
+    await page.press('ArrowRight');
+    await page.press('ArrowRight');
+    await page.frames();
+    const wider = { w: (await windows(page))[0].w, now: await page.evaluate(`${divider}.getAttribute('aria-valuenow')`) };
+    await page.press('ArrowDown');
+    const ignored = await page.evaluate(`${divider}.getAttribute('aria-valuenow')`);
+    await page.press('Home');
+    await page.frames();
+    const least = await page.evaluate(`${divider}.getAttribute('aria-valuenow')`);
+    await page.press('End');
+    await page.frames();
+    const most = await page.evaluate(`${divider}.getAttribute('aria-valuenow')`);
+    const plane = await page.evaluate(`dt.box(document.querySelector('.dotab-plane'))`);
+    rec.check('keyboard.divider', 'a divider between windows side by side moves by Right and Left, a twentieth at a press, takes no notice of Up and Down, and goes to its limits by Home and End',
+      near(wider.w - before, plane.w * 0.1, 2) && wider.now === '60' && ignored === '60' && least === '10' && most === '90', { before, wider, ignored, least, most });
+    await page.press('Home');
+    await page.evaluate(`dt.all('.dotab-divider').forEach((d) => d.blur())`);
+
+    // F6 and Shift+F6, from inside a tab's body and from a strip.
+    seen = await windows(page);
+    await page.evaluate(`${inTab(viewerId, '[data-line="3"]')}.focus()`);
+    await page.press('F6');
+    const fromBody = await page.evaluate(`document.activeElement?.closest('.dotab-window')?.dataset.windowId ?? null`);
+    await page.press('F6');
+    const onward = await page.evaluate(`document.activeElement?.closest('.dotab-window')?.dataset.windowId ?? null`);
+    await page.press('F6');
+    const round = await page.evaluate(`document.activeElement?.closest('.dotab-window')?.dataset.windowId ?? null`);
+    await page.press('F6', { shift: true });
+    const back = { window: await page.evaluate(`document.activeElement?.closest('.dotab-window')?.dataset.windowId ?? null`), tab: await focusedTab() };
+    rec.check('keyboard.f6', 'F6 takes the keyboard from a tab\'s body to the tab in front of the next window, and on round the desk; Shift+F6 goes back',
+      fromBody === seen[1].id && onward === seen[2].id && round === seen[0].id && back.window === seen[2].id && back.tab === seen[2].active, { fromBody, onward, round, back, order: seen.map((w) => w.id) });
 
     quiet(page, 'keyboard');
     await page.close();

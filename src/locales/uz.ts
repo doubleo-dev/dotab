@@ -45,5 +45,6 @@ export const uz: DotabAllLabels = {
   narrowWindow: 'Toraytirish',
   heightenWindow: 'Balandroq qilish',
   shortenWindow: 'Pastroq qilish',
+  resizeWindow: '{window} oʻlchami',
   linkGroupNames: ['Qahrabo', 'Feruza', 'Binafsha', 'Och yashil', 'Pushti', 'Kulrang', 'Zangori', 'Marjon'],
 };

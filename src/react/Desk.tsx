@@ -12,6 +12,7 @@ import {
   useState,
   type ComponentType,
   type ErrorInfo,
+  type KeyboardEvent as ReactKeyboardEvent,
   type LazyExoticComponent,
   type ReactNode,
 } from 'react';
@@ -27,7 +28,9 @@ import {
   parentSplit,
   retainLaidOutWindows,
   type SplitAround,
+  type SplitSlot,
   type WindowLeaf,
+  type WindowNode,
 } from '../core/windowTree.ts';
 import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
 import { useDotab, useDotabEnvironment } from './context.tsx';
@@ -78,6 +81,10 @@ export interface DeskProps {
  * never feature removal. Every tab stays reachable and nothing here filters one out.
  *
  * The desk fills its parent, which must have a definite height (`AppFrame` gives it one).
+ *
+ * F6 and Shift+F6, pressed with the keyboard anywhere in the desk, take it to the next window and
+ * the one before, in the order the windows are laid out: to the tab in front of that window, or
+ * to the launcher of an empty one.
  */
 export function Desk(props: DeskProps) {
   const handle = useDotab();
@@ -258,6 +265,36 @@ export function Desk(props: DeskProps) {
     };
   }
 
+  /** A divider's name: the size of the first window of the split's first side. */
+  function dividerName(split: SplitSlot): string {
+    const node = splitNode(plan.tree, split.id);
+    const first = node === null || node.type === 'leaf' ? null : listWindows(node.first)[0] ?? null;
+    return formatLabel(labels.resizeWindow, { window: first === null ? split.id : describeWindow(first) });
+  }
+
+  /** F6 and Shift+F6: the keyboard to the next window, or the one before. */
+  function onDeskKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'F6' || event.altKey || event.ctrlKey || event.metaKey) return;
+    const order = layout.windows.map((slot) => slot.id);
+    const here = whereFocusIs(event.target as Element);
+    const at = here === null ? -1 : order.indexOf(here);
+    const next = order[(at + (event.shiftKey ? -1 : 1) + order.length) % order.length];
+    const window = next === undefined ? null : event.currentTarget.querySelector(`.dotab-window[data-window-id="${CSS.escape(next)}"]`);
+    const target = window?.querySelector<HTMLElement>('[role="tab"][tabindex="0"], .dotab-window__empty button');
+    if (target === null || target === undefined) return;
+    event.preventDefault();
+    target.focus();
+  }
+
+  /** The window the keyboard is in: the one holding the element, or holding the tab whose body holds it. */
+  function whereFocusIs(element: Element): string | null {
+    const window = element.closest<HTMLElement>('.dotab-window');
+    if (window !== null) return window.dataset.windowId ?? null;
+    const tabId = element.closest<HTMLElement>('.dotab-tab-body')?.dataset.tabId;
+    if (tabId === undefined) return null;
+    return layout.windows.find((slot) => slot.window.tabIds.includes(tabId))?.id ?? null;
+  }
+
   function renderWindow(window: WindowLeaf) {
     return (
       <DeskWindow
@@ -297,12 +334,12 @@ export function Desk(props: DeskProps) {
   }
 
   return (
-    <div className={`dotab-desk${props.className ? ` ${props.className}` : ''}`}>
+    <div className={`dotab-desk${props.className ? ` ${props.className}` : ''}`} onKeyDown={onDeskKeyDown}>
       {/* The tab bodies come after ALL the window chrome in document order, so the keyboard (Tab)
           and a screen reader reach every window's strip and controls before any body, whatever
           the windows' visual arrangement. Interleaving them would move a body among its siblings
           whenever its tab changed windows, and a moved element loses its scroll position. */}
-      <WindowPlane layout={layout} renderWindow={renderWindow} onResize={handle.resizeWindow} dragScope={dragScope}>
+      <WindowPlane layout={layout} renderWindow={renderWindow} onResize={handle.resizeWindow} dragScope={dragScope} dividerName={dividerName}>
        <LoadingContext.Provider value={props.loading}>
         <TabBodyLayer
           layout={layout}
@@ -328,6 +365,13 @@ export function Desk(props: DeskProps) {
       </WindowPlane>
     </div>
   );
+}
+
+/** The split of that id in the tree, or `null`. */
+function splitNode(node: WindowNode, splitId: string): WindowNode | null {
+  if (node.type === 'leaf') return null;
+  if (node.id === splitId) return node;
+  return splitNode(node.first, splitId) ?? splitNode(node.second, splitId);
 }
 
 /** The share of a split a window's menu widens or narrows it by. */
