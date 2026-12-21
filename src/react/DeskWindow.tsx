@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDr
 import { dropZoneAt, offeredDropZone, type DropZone } from '../core/dropZone.ts';
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import type { SplitDirection, WindowLeaf } from '../core/windowTree.ts';
-import { DEFAULT_LABELS, type DotabLabels } from '../locales/labels.ts';
+import { DEFAULT_LABELS, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
 import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
 import { TabStrip, readTabDrag } from './TabStrip.tsx';
 import type { TabTypeDefinition } from './types.ts';
@@ -58,8 +58,13 @@ export interface DeskWindowProps {
    * scrollbar and the header with it), so the tab-body layer starts exactly below it.
    */
   readonly onHeaderHeight: (windowId: string, height: number) => void;
-  readonly labels?: DotabLabels;
+  /** The desk's words; the ones added since the first set may be left out (English). */
+  readonly labels?: DotabLabels & Partial<DotabExtraLabels>;
   readonly dragScope?: string;
+  /** The window's name ("Window 2"), for a screen reader and the menus. */
+  readonly name?: string;
+  /** The desk's prefix of element ids, which a tab and its body share. */
+  readonly idPrefix?: string;
 }
 
 /**
@@ -182,6 +187,8 @@ export function DeskWindow(props: DeskWindowProps) {
           launcher={props.launcher}
           labels={labels}
           dragScope={props.dragScope}
+          windowName={props.name}
+          idPrefix={props.idPrefix}
         />
         <div className="dotab-window__controls">
           <button

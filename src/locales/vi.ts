@@ -31,5 +31,7 @@ export const vi: DotabAllLabels = {
   scrollTabsStart: 'Cuộn về các thẻ trước',
   scrollTabsEnd: 'Cuộn tới các thẻ sau',
   tabList: 'Tất cả {count} thẻ của cửa sổ này',
+  windowName: 'Cửa sổ {number}',
+  tabsOf: 'Các thẻ của {window}',
   linkGroupNames: ['Hổ phách', 'Lục lam', 'Tím', 'Xanh chanh', 'Hồng', 'Xám', 'Xanh mòng két', 'San hô'],
 };

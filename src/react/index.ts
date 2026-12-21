@@ -45,7 +45,7 @@ export { THEME_STORAGE_KEY, applyTheme, currentTheme, readStoredTheme, storeThem
 export type { Theme, ThemeOptions } from '../theme.ts';
 export { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 
-export { defineTabType, launcherGroups, paletteSlot, tabGlyph, tabNameOf } from './types.ts';
+export { defineTabType, launcherGroups, paletteSlot, tabElementIds, tabGlyph, tabNameOf } from './types.ts';
 export type { LauncherCategory, LauncherGroup, TabTypeDefinition } from './types.ts';
 
 /* The parts the desk is composed of, for a program that composes one of its own. */

@@ -52,6 +52,10 @@ export interface DotabExtraLabels {
   readonly scrollTabsEnd: string;
   /** The button that lists every tab of a window; `{count}` is how many there are. */
   readonly tabList: string;
+  /** A window as a screen reader and the menus name it; `{number}` counts the windows in the order they are laid out. */
+  readonly windowName: string;
+  /** A window's tab strip, for a screen reader; `{window}` is the window's name. */
+  readonly tabsOf: string;
   /**
    * The names a new link group is given, one for each of the eight tints in order (Amber, Cyan,
    * Violet, Lime, Rose, Slate, Teal, Coral in English). A group keeps the name it was given when
@@ -102,5 +106,7 @@ export const DEFAULT_LABELS: DotabAllLabels = {
   scrollTabsStart: 'Scroll the tabs back',
   scrollTabsEnd: 'Scroll the tabs on',
   tabList: 'All {count} tabs of this window',
+  windowName: 'Window {number}',
+  tabsOf: 'Tabs of {window}',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

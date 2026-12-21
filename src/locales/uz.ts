@@ -31,5 +31,7 @@ export const uz: DotabAllLabels = {
   scrollTabsStart: 'Oldingi varaqlarga',
   scrollTabsEnd: 'Keyingi varaqlarga',
   tabList: 'Bu oynaning barcha {count} ta varagʻi',
+  windowName: '{number}-oyna',
+  tabsOf: '{window} varaqlari',
   linkGroupNames: ['Qahrabo', 'Feruza', 'Binafsha', 'Och yashil', 'Pushti', 'Kulrang', 'Zangori', 'Marjon'],
 };

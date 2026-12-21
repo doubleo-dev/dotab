@@ -116,6 +116,16 @@ export function tabGlyph(type: Pick<TabTypeDefinition, 'icon' | 'title'> | null 
   return letters === '' ? '??' : letters.toLocaleUpperCase();
 }
 
+/**
+ * The ids of a tab's two elements, its tab on the strip and its body, under a desk's own prefix: a
+ * tab names its body (`aria-controls`) and a body is named by its tab (`aria-labelledby`). A tab's
+ * id may hold any character; what an element id should not is written as its code.
+ */
+export function tabElementIds(prefix: string, tabId: string): { readonly tab: string; readonly body: string } {
+  const safe = tabId.replace(/[^A-Za-z0-9_-]/g, (character) => `_${character.codePointAt(0)!.toString(16)}_`);
+  return { tab: `${prefix}tab-${safe}`, body: `${prefix}body-${safe}` };
+}
+
 /** The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds. */
 export function paletteSlot(paletteIndex: number): number {
   const index = Number.isFinite(paletteIndex) ? Math.trunc(paletteIndex) : 0;

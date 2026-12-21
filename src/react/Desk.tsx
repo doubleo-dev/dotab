@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -19,7 +20,7 @@ import { collapsedDropTarget, projectSession, sessionWindowId } from '../core/co
 import { offeredDropZone, splitForZone } from '../core/dropZone.ts';
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import { layoutWindowTree, listWindows, retainLaidOutWindows, type WindowLeaf } from '../core/windowTree.ts';
-import type { DotabAllLabels } from '../locales/labels.ts';
+import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
 import { useDotab, useDotabEnvironment } from './context.tsx';
 import { DeskWindow } from './DeskWindow.tsx';
 import { TabProvider, type TabHandle } from './tab.tsx';
@@ -71,6 +72,8 @@ export interface DeskProps {
 export function Desk(props: DeskProps) {
   const handle = useDotab();
   const { labels, dragScope } = useDotabEnvironment();
+  // Ids of the desk's own, so that a tab and its body can name each other with two desks on a page.
+  const idPrefix = `dotab${useId().replace(/[^A-Za-z0-9_-]/g, '')}-`;
   const collapsed = useViewportCollapsed(props.collapseQuery === undefined ? COLLAPSE_MEDIA_QUERY : props.collapseQuery);
   const plan = projectSession(handle.session, { collapsed });
   const layout = useMemo(() => layoutWindowTree(plan.tree), [plan.tree]);
@@ -135,11 +138,16 @@ export function Desk(props: DeskProps) {
     );
   }
 
+  // Each window is named by its place in the layout, as the keyboard and the menus count them.
+  const windowNames = new Map(layout.windows.map((slot, index) => [slot.id, formatLabel(labels.windowName, { number: index + 1 })]));
+
   function renderWindow(window: WindowLeaf) {
     return (
       <DeskWindow
         key={window.id}
         window={window}
+        name={windowNames.get(window.id)}
+        idPrefix={idPrefix}
         tabs={handle.session.tabs}
         linkGroups={handle.session.linkGroups}
         typeOf={typeOf}
@@ -182,6 +190,7 @@ export function Desk(props: DeskProps) {
           tabs={handle.session.tabs}
           headerHeights={headerHeights}
           focusedTabId={handle.session.focusedTabId}
+          idPrefix={idPrefix}
           renderTabBody={(tab, windowId) => (
             <TabBody
               key={tab.id}

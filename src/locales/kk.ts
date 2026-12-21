@@ -31,5 +31,7 @@ export const kk: DotabAllLabels = {
   scrollTabsStart: 'Алдыңғы қойындыларға',
   scrollTabsEnd: 'Келесі қойындыларға',
   tabList: 'Осы терезенің барлық {count} қойындысы',
+  windowName: '{number}-терезе',
+  tabsOf: '{window} қойындылары',
   linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };

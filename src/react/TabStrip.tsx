@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import { tabTitle } from '../core/tabTitle.ts';
 import { DEFAULT_LABELS, formatLabel, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
 import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
 import { DeskMenu } from './DeskMenu.tsx';
-import { paletteSlot, tabGlyph, tabNameOf, type TabTypeDefinition } from './types.ts';
+import { paletteSlot, tabElementIds, tabGlyph, tabNameOf, type TabTypeDefinition } from './types.ts';
 
 /**
  * A dragged tab as its payload carries it: the window it left and its id. `null` for a payload
@@ -54,6 +54,10 @@ export interface TabStripProps {
   /** The desk's words; the ones added since the first set may be left out (English). */
   readonly labels?: DotabLabels & Partial<DotabExtraLabels>;
   readonly dragScope?: string;
+  /** The window's name ("Window 2"): the strip is named after it for a screen reader. */
+  readonly windowName?: string;
+  /** The desk's prefix of element ids, which a tab and its body share (`tabElementIds`). */
+  readonly idPrefix?: string;
 }
 
 /** What the strip knows of its own scroll: whether its tabs do not fit, and whether it stands at an end. */
@@ -80,8 +84,13 @@ const SCROLL_STEP = 0.8;
  * count, to bring one to the front. The "+" stands outside the scrolling part, always in view,
  * and the tab that comes to the front is scrolled into view.
  *
+ * From the keyboard the strip is one stop of the Tab order, as the WAI-ARIA tabs pattern has it:
+ * the tab in front takes the focus, Left and Right move it along the strip (Home and End to its
+ * ends), Enter or Space brings the tab holding it to the front, and Delete closes it. A tab names
+ * its body (`aria-controls`), and the strip is named after its window.
+ *
  * Presentation only: every mutation is a callback the session hook hands down; the local state is
- * the drop-target highlight, the strip's scroll and which menu is open.
+ * the drop-target highlight, the strip's scroll, the tab the keyboard is on and which menu is open.
  */
 export function TabStrip(props: TabStripProps) {
   const labels = { ...DEFAULT_LABELS, ...props.labels };
@@ -91,6 +100,10 @@ export function TabStrip(props: TabStripProps) {
   const [listOpen, setListOpen] = useState<DOMRect | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLButtonElement | null>(null);
+  // The tab the keyboard stands on when it is not the one in front, and one to take the focus
+  // once it is drawn (the neighbour of a tab closed by Delete).
+  const [roving, setRoving] = useState<string | null>(null);
+  const focusNext = useRef<string | null>(null);
 
   const measure = useCallback(() => {
     const strip = stripRef.current;
@@ -139,6 +152,64 @@ export function TabStrip(props: TabStripProps) {
     else if (rect.right > box.right) strip.scrollLeft += rect.right - box.right;
   }, [activeTabId, props.tabIds.length]);
 
+  // The keyboard follows the tab in front whenever that changes.
+  useEffect(() => {
+    setRoving(null);
+  }, [activeTabId]);
+
+  useLayoutEffect(() => {
+    const wanted = focusNext.current;
+    if (wanted === null) return;
+    focusNext.current = null;
+    tabElement(wanted)?.focus();
+  });
+
+  function tabElement(tabId: string): HTMLElement | null {
+    const strip = stripRef.current;
+    if (strip === null) return null;
+    return ([...strip.children] as HTMLElement[]).find((child) => child.dataset.tabId === tabId) ?? null;
+  }
+
+  /** Brings a tab into view within the strip, and nothing around it. */
+  function reveal(tab: Element) {
+    const strip = stripRef.current;
+    if (strip === null) return;
+    const box = strip.getBoundingClientRect();
+    const rect = tab.getBoundingClientRect();
+    if (rect.left < box.left) strip.scrollLeft -= box.left - rect.left;
+    else if (rect.right > box.right) strip.scrollLeft += rect.right - box.right;
+  }
+
+  function moveTo(tabId: string | undefined) {
+    if (tabId === undefined) return;
+    setRoving(tabId);
+    const tab = tabElement(tabId);
+    if (tab !== null) {
+      tab.focus();
+      reveal(tab);
+    }
+  }
+
+  function handleTabKeyDown(event: ReactKeyboardEvent<HTMLElement>, tabId: string) {
+    // A key pressed in something a program put on the tab is that thing's.
+    if (event.target !== event.currentTarget && !(event.target as HTMLElement).matches('.dotab-tab-strip__select, .dotab-tab-strip__close')) return;
+    const ids = entries.map((entry) => entry.tabId);
+    const at = ids.indexOf(tabId);
+    const step = (by: number) => ids[(at + by + ids.length) % ids.length];
+    if (event.key === 'ArrowRight') moveTo(step(1));
+    else if (event.key === 'ArrowLeft') moveTo(step(-1));
+    else if (event.key === 'Home') moveTo(ids[0]);
+    else if (event.key === 'End') moveTo(ids[ids.length - 1]);
+    else if (event.key === 'Enter' || event.key === ' ') props.onFocusTab(tabId);
+    else if (event.key === 'Delete') {
+      const neighbour = ids[at + 1] ?? ids[at - 1] ?? null;
+      focusNext.current = neighbour;
+      setRoving(neighbour);
+      props.onCloseTab(tabId);
+    } else return;
+    event.preventDefault();
+  }
+
   function scrollBy(direction: 1 | -1) {
     const strip = stripRef.current;
     if (strip === null) return;
@@ -186,6 +257,10 @@ export function TabStrip(props: TabStripProps) {
     }];
   });
   const listLabel = formatLabel(labels.tabList, { count: entries.length });
+  // The one tab of the strip in the Tab order: the one the keyboard is on, else the one in front.
+  const tabbable = entries.some((entry) => entry.tabId === roving)
+    ? roving
+    : entries.some((entry) => entry.tabId === props.activeTabId) ? props.activeTabId : entries[0]?.tabId ?? null;
 
   return (
     // Dropped on the bar beyond the last tab, a tab goes to the strip's end.
@@ -212,18 +287,24 @@ export function TabStrip(props: TabStripProps) {
         ref={stripRef}
         className="dotab-tab-strip"
         role="tablist"
+        aria-label={props.windowName === undefined ? undefined : formatLabel(labels.tabsOf, { window: props.windowName })}
         onScroll={measure}
         onDragOver={(event) => handleDragOver(event, props.tabIds.length)}
         onDrop={(event) => handleDrop(event, props.tabIds.length)}
       >
         {entries.map(({ tabId, title, tooltip, glyph, group }, index) => {
           const active = tabId === props.activeTabId;
+          const ids = props.idPrefix === undefined ? null : tabElementIds(props.idPrefix, tabId);
           return (
             <div
               key={tabId}
               role="tab"
               aria-selected={active}
+              id={ids?.tab}
+              aria-controls={ids?.body}
+              tabIndex={tabId === tabbable ? 0 : -1}
               data-tab-id={tabId}
+              onKeyDown={(event) => handleTabKeyDown(event, tabId)}
               className={[
                 'dotab-tab-strip__tab',
                 active ? 'dotab-tab-strip__tab--active' : '',
@@ -234,7 +315,18 @@ export function TabStrip(props: TabStripProps) {
               onDragOver={(event) => handleDragOver(event, index)}
               onDrop={(event) => handleDrop(event, index)}
             >
-              <button type="button" className="dotab-tab-strip__select" title={tooltip} onClick={() => props.onFocusTab(tabId)}>
+              {/* The tab itself takes the keyboard: its two buttons are for the pointer, and the
+                  focus a press gives the first goes on to the tab. */}
+              <button
+                type="button"
+                className="dotab-tab-strip__select"
+                tabIndex={-1}
+                title={tooltip}
+                onClick={(event) => {
+                  props.onFocusTab(tabId);
+                  (event.currentTarget.parentElement as HTMLElement).focus();
+                }}
+              >
                 {glyph !== '' && <span className="dotab-tab-strip__glyph" aria-hidden="true">{glyph}</span>}
                 {/* The text again as an attribute: the sheet keeps the room of its weightier form with it. */}
                 <span className={`dotab-tab-strip__title${title.named ? ' dotab-tab-strip__title--name' : ''}`} data-text={title.text}>
@@ -251,6 +343,8 @@ export function TabStrip(props: TabStripProps) {
               <button
                 type="button"
                 className="dotab-tab-strip__close"
+                tabIndex={-1}
+                aria-hidden="true"
                 aria-label={labels.closeTab}
                 title={labels.closeTab}
                 onClick={(event) => {
@@ -304,7 +398,10 @@ export function TabStrip(props: TabStripProps) {
             label: title.text,
             glyph,
             checked: tabId === props.activeTabId,
-            onSelect: () => props.onFocusTab(tabId),
+            onSelect: () => {
+              props.onFocusTab(tabId);
+              focusNext.current = tabId;
+            },
           }))}
           onClose={(restoreFocus) => {
             setListOpen(null);

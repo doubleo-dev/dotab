@@ -31,5 +31,7 @@ export const ko: DotabAllLabels = {
   scrollTabsStart: '앞쪽 탭 보기',
   scrollTabsEnd: '뒤쪽 탭 보기',
   tabList: '이 창의 탭 {count}개 모두',
+  windowName: '창 {number}',
+  tabsOf: '{window}의 탭',
   linkGroupNames: ['호박', '하늘', '보라', '연두', '장미', '회색', '청록', '산호'],
 };

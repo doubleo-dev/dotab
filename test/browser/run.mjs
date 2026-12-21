@@ -458,8 +458,8 @@ const suites = {
     await page.press('Enter');
     await page.frames();
     const chosen = await state();
-    rec.check('overflow.list-chooses', 'Home goes to the first tab of the list, and choosing it brings it to the front, scrolled into view, and gives the keyboard back to the button',
-      onFirst === firstId && (await windows(page))[0].active === firstId && chosen.activeInView && await page.evaluate(`document.activeElement === ${win}.querySelector('.dotab-tab-bar__list')`), { onFirst, firstId, chosen });
+    rec.check('overflow.list-chooses', 'Home goes to the first tab of the list, and choosing it brings it to the front, scrolled into view, with the keyboard on it',
+      onFirst === firstId && (await windows(page))[0].active === firstId && chosen.activeInView && await page.evaluate(`document.activeElement === dt.tab(${JSON.stringify(firstId)})`), { onFirst, firstId, chosen });
     await page.evaluate(`${win}.querySelector('.dotab-tab-bar__list').click()`);
     await page.waitFor('the list', `!!document.querySelector('.dotab-menu[data-menu="tabs"]')`);
     await page.press('Escape');
@@ -467,6 +467,73 @@ const suites = {
       await page.settles(`!document.querySelector('.dotab-menu') && document.activeElement === ${win}.querySelector('.dotab-tab-bar__list')`), null);
 
     quiet(page, 'overflow');
+    await page.close();
+  },
+
+  /* ── The keyboard ──────────────────────────────────────────────────────────────────────── */
+  async keyboard() {
+    const page = await open();
+    let seen = await windows(page);
+    const [left, top] = seen;
+    const [viewerId, notesId] = left.tabs;
+    const focusedTab = () => page.evaluate(`document.activeElement?.closest('[role="tab"]')?.dataset.tabId ?? document.activeElement?.className ?? null`);
+
+    const aria = await page.evaluate(`dt.windows().map((w) => { const strip = document.querySelector('.dotab-window[data-window-id="' + w.id + '"] .dotab-tab-strip'); return { name: strip.getAttribute('aria-label'), tabs: dt.all('[role="tab"]', strip).map((t) => { const body = document.getElementById(t.getAttribute('aria-controls')); return { tabbable: t.tabIndex === 0, front: t.getAttribute('aria-selected') === 'true', panel: body?.getAttribute('role') ?? null, named: body?.getAttribute('aria-labelledby') === t.id && t.id !== '', same: body?.dataset.tabId === t.dataset.tabId, inner: dt.all('button', t).every((b) => b.tabIndex === -1), close: t.querySelector('.dotab-tab-strip__close').getAttribute('aria-hidden') }; }) }; })`);
+    rec.check('keyboard.roles', "each strip is named after its window and is one stop of the Tab order, at the tab in front; each tab names its body, a tab panel named by the tab, and its buttons take no stop",
+      same(aria.map((s) => s.name), ['Tabs of Window 1', 'Tabs of Window 2', 'Tabs of Window 3'])
+        && aria.every((s) => s.tabs.filter((t) => t.tabbable).length === 1 && s.tabs.every((t) => t.tabbable === t.front && t.panel === 'tabpanel' && t.named && t.same && t.inner && t.close === 'true')), aria);
+
+    // How many presses of Tab take the keyboard from the first window's strip to the second's.
+    const stopsBetween = async () => {
+      await page.evaluate(`document.querySelector('.dotab-window[data-window-id="${left.id}"] [role="tab"][tabindex="0"]').focus()`);
+      for (let presses = 1; presses <= 20; presses += 1) {
+        await page.press('Tab');
+        if (await page.evaluate(`!!document.activeElement?.closest('.dotab-window[data-window-id="${top.id}"] .dotab-tab-strip')`)) return presses;
+      }
+      return null;
+    };
+    const fewTabs = await stopsBetween();
+    for (let opened = 0; opened < 3; opened += 1) {
+      await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+      await page.waitFor('the menu', 'dt.menu() !== null');
+      await page.evaluate(`dt.choose('pulse')`);
+      await page.frames();
+    }
+    const moreTabs = await stopsBetween();
+    rec.check('keyboard.tab-order', 'the presses of Tab from one strip to the next do not grow with the tabs of the first', fewTabs !== null && fewTabs === moreTabs && fewTabs <= 6, { fewTabs, moreTabs });
+    for (const tabId of (await windows(page))[0].tabs.slice(2)) {
+      await page.evaluate(`dt.close(${JSON.stringify(tabId)})`);
+      await page.frames();
+    }
+
+    await page.evaluate(`dt.select(${JSON.stringify(viewerId)})`);
+    await page.frames();
+    const clicked = await focusedTab();
+    await page.press('ArrowRight');
+    const moved = { focus: await focusedTab(), front: (await windows(page))[0].active };
+    await page.press('Enter');
+    await page.frames();
+    const entered = { focus: await focusedTab(), front: (await windows(page))[0].active };
+    await page.press('Home');
+    await page.press(' ');
+    await page.frames();
+    const spaced = { focus: await focusedTab(), front: (await windows(page))[0].active };
+    await page.press('End');
+    const ended = await focusedTab();
+    await page.press('ArrowRight');
+    const wrapped = await focusedTab();
+    rec.check('keyboard.arrows', 'a tab pressed takes the keyboard; Right moves it on without bringing the tab forward, Enter and Space bring it forward, Home and End go to the ends, and Right past the end comes round to the start',
+      clicked === viewerId && same(moved, { focus: notesId, front: viewerId }) && same(entered, { focus: notesId, front: notesId }) && same(spaced, { focus: viewerId, front: viewerId }) && ended === notesId && wrapped === viewerId,
+      { clicked, moved, entered, spaced, ended, wrapped });
+
+    await page.press('ArrowRight');
+    await page.press('Delete');
+    await page.frames();
+    seen = await windows(page);
+    rec.check('keyboard.delete', 'Delete closes the tab the keyboard is on, and the keyboard goes to its neighbour',
+      same(seen[0].tabs, [viewerId]) && await focusedTab() === viewerId, { tabs: seen[0].tabs, focus: await focusedTab() });
+
+    quiet(page, 'keyboard');
     await page.close();
   },
 

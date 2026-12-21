@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { TabRecord } from '../core/session.ts';
 import type { WindowLayout, WindowSlot } from '../core/windowTree.ts';
 import { TabVisibleProvider } from './tab.tsx';
+import { tabElementIds } from './types.ts';
 import { planeRectStyle } from './WindowPlane.tsx';
 
 /**
@@ -24,6 +25,11 @@ export interface TabBodyLayerProps {
    * `dotab-tab-body--focused`: the one body printed, and what a program's print rules hang on.
    */
   readonly focusedTabId?: string | null;
+  /**
+   * The desk's prefix of element ids: each body is then a `tabpanel` with an id of its own, named
+   * by its tab on the strip (`tabElementIds`). Without one a body has no id and no role.
+   */
+  readonly idPrefix?: string;
 }
 
 /**
@@ -47,7 +53,7 @@ export interface TabBodyLayerProps {
  * (a moved element would lose its scroll position). Presentation only: the model is imported as
  * types alone.
  */
-export function TabBodyLayer({ layout, tabs, headerHeights, renderTabBody, focusedTabId = null }: TabBodyLayerProps) {
+export function TabBodyLayer({ layout, tabs, headerHeights, renderTabBody, focusedTabId = null, idPrefix }: TabBodyLayerProps) {
   const slotOfTab = new Map<string, WindowSlot>();
   for (const slot of layout.windows) {
     for (const tabId of slot.window.tabIds) {
@@ -67,11 +73,15 @@ export function TabBodyLayer({ layout, tabs, headerHeights, renderTabBody, focus
         const header = headerHeights.get(slot.id);
         const shown = tab.id === slot.window.activeTabId;
         const focused = shown && slot === focusedSlot;
+        const ids = idPrefix === undefined ? null : tabElementIds(idPrefix, tab.id);
         return (
           <div
             key={tab.id}
             className={`dotab-tab-body${focused ? ' dotab-tab-body--focused' : ''}`}
             data-tab-id={tab.id}
+            id={ids?.body}
+            role={ids ? 'tabpanel' : undefined}
+            aria-labelledby={ids?.tab}
             hidden={!shown}
             style={planeRectStyle(slot.rect, header === undefined ? 'var(--dotab-window-header-height)' : `${header}px`)}
           >

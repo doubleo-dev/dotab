@@ -22,6 +22,9 @@ other programs can share it. It is a library with no run-time dependency but Rea
   nothing a person set up is lost by looking at another tab, and one tab that fails shows a panel
   with a retry while every other goes on working. A surface loaded on demand that failed to load
   is loaded again by that retry.
+- **The keyboard.** Each tab strip is one stop of the Tab order, named after its window, as the
+  WAI-ARIA tabs pattern has it: Left and Right move along it, Home and End go to its ends, Enter
+  or Space bring a tab to the front and Delete closes it; a tab names its body, a tab panel.
 - **Linked tabs.** Tabs join named, colour-coded link groups. The members of a group share one
   state (a cursor, a selection): any member drives it and the others follow. The group and what it
   shares survive a reload.

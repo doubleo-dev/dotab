@@ -11,6 +11,7 @@ import {
   defineTabType,
   launcherGroups,
   paletteSlot,
+  tabElementIds,
   tabGlyph,
   tabNameOf,
   type LauncherGroup,
@@ -198,5 +199,17 @@ describe('defineTabType', () => {
   test('a definition comes back as it was handed in', () => {
     const definition = { id: 'notes', title: 'Notes', initialState: () => ({ folder: 'inbox' }) };
     assert.equal(defineTabType<{ folder: string }>(definition), definition);
+  });
+});
+
+describe('tabElementIds', () => {
+  test("a tab's element and its body share the desk's prefix and the tab's id", () => {
+    assert.deepEqual(tabElementIds('dotab1-', 'tab-4'), { tab: 'dotab1-tab-tab-4', body: 'dotab1-body-tab-4' });
+  });
+
+  test('a character an id should not hold is written as its code, so two ids never meet', () => {
+    const ids = tabElementIds('p-', 'a b/c');
+    assert.equal(ids.tab, 'p-tab-a_20_b_2f_c');
+    assert.notEqual(tabElementIds('p-', 'a.b').tab, tabElementIds('p-', 'a,b').tab);
   });
 });
