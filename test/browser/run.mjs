@@ -1497,6 +1497,13 @@ const suites = {
         && paper.height > screen.body.h && paper.scroll <= paper.client + 1 && paper.page === '#ffffff' && paper.ink === 'rgb(22, 32, 43)' && paper.theme === 'dark',
       { screen, paper });
 
+    // A desk composed without a focused tab marks no body: it prints as it is drawn, not blank.
+    await page.media('print');
+    const unmarked = await page.evaluate(`(() => { dt.all('.dotab-tab-body--focused').forEach((b) => b.classList.remove('dotab-tab-body--focused')); return { bodies: dt.all('.dotab-tab-body').filter((b) => getComputedStyle(b).display !== 'none').length, windows: dt.all('.dotab-plane__window').filter((w) => getComputedStyle(w).display !== 'none').length, bar: getComputedStyle(document.querySelector('.dotab-topbar')).display }; })()`);
+    await page.media('');
+    rec.check('look.print-unmarked', 'a desk with no body marked for paper prints its windows and their shown bodies as drawn, without the bar, rather than a blank page',
+      unmarked.bodies >= 1 && unmarked.windows >= 1 && unmarked.bar === 'none', unmarked);
+
     quiet(page, 'look');
     await page.close();
   },

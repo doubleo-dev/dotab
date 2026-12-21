@@ -920,26 +920,26 @@
 /* ── Print ────────────────────────────────────────────────────────────────────────────────── */
 
 /* On paper the desk is the tab in front of the focused window and nothing else: no bar, no strips,
-   no dividers, no other tab. That body is printed whole, at its own height, not cut at the
-   window's and with nothing left to scroll; the tokens give it the light theme on white
+   no dividers, no other tab, no menu. That body is printed whole, at its own height, not cut at
+   the window's and with nothing left to scroll; the tokens give it the light theme on white
    (`tokens.css`). A program's own print rules for what it draws hang on the same class,
-   `dotab-tab-body--focused`, inside its own `@media print`. */
+   `dotab-tab-body--focused`, inside its own `@media print`. The desk is laid out for paper only
+   where a body carries that class: a desk composed without a focused tab prints as it is drawn,
+   rather than as a blank page. */
 @media print {
-  .dotab-frame {
-    display: block;
-    height: auto;
-  }
   .dotab-frame__skip-link,
   .dotab-topbar,
   .dotab-launcher__menu,
-  .dotab-plane__window,
-  .dotab-divider,
-  .dotab-tab-body {
+  .dotab-menu {
     display: none;
   }
-  .dotab-frame__content,
-  .dotab-desk,
-  .dotab-plane {
+  .dotab-frame:has(.dotab-tab-body--focused) {
+    display: block;
+    height: auto;
+  }
+  .dotab-frame__content:has(.dotab-tab-body--focused),
+  .dotab-desk:has(.dotab-tab-body--focused),
+  .dotab-plane:has(.dotab-tab-body--focused) {
     display: block;
     height: auto;
     padding: 0;
@@ -947,6 +947,9 @@
     border-radius: 0;
     background: none;
     overflow: visible;
+  }
+  .dotab-plane:has(.dotab-tab-body--focused) > :is(.dotab-plane__window, .dotab-divider, .dotab-tab-body:not(.dotab-tab-body--focused)) {
+    display: none;
   }
   .dotab-tab-body.dotab-tab-body--focused {
     display: block;

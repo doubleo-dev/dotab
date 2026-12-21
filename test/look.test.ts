@@ -213,10 +213,18 @@ describe('print', () => {
   const printed = shell.filter((rule) => rule.media === '@media print');
   const display = (selector: string) => printed.find((rule) => rule.selector === selector)?.declarations.get('display');
 
-  test('the bar, the strips, the dividers and every tab body are not printed', () => {
-    for (const selector of ['.dotab-topbar', '.dotab-plane__window', '.dotab-divider', '.dotab-tab-body', '.dotab-frame__skip-link']) {
+  test('the bar, the menus and the skip link are never printed', () => {
+    for (const selector of ['.dotab-topbar', '.dotab-launcher__menu', '.dotab-menu', '.dotab-frame__skip-link']) {
       assert.equal(display(selector), 'none', selector);
     }
+  });
+
+  test('where a body is marked for paper, the strips, the dividers and every other body are not printed; where none is, the desk is left as drawn', () => {
+    const hidden = printed.find((rule) => rule.selector.startsWith('.dotab-plane:has(.dotab-tab-body--focused) >'));
+    assert.ok(hidden, 'the rule is scoped to a plane that holds a marked body');
+    assert.equal(hidden.declarations.get('display'), 'none');
+    for (const part of ['.dotab-plane__window', '.dotab-divider', '.dotab-tab-body:not(.dotab-tab-body--focused)']) assert.ok(hidden.selector.includes(part), part);
+    for (const selector of ['.dotab-plane__window', '.dotab-divider', '.dotab-tab-body']) assert.equal(display(selector), undefined, `${selector} is not hidden unscoped`);
   });
 
   test('but the body in front of the focused window, whole: at its own height, with nothing to scroll', () => {
@@ -227,7 +235,7 @@ describe('print', () => {
     assert.equal(body.declarations.get('height'), 'auto !important');
     assert.equal(body.declarations.get('overflow'), 'visible');
     for (const selector of ['.dotab-desk', '.dotab-plane', '.dotab-frame__content']) {
-      const rule = printed.find((candidate) => candidate.selector === selector);
+      const rule = printed.find((candidate) => candidate.selector === `${selector}:has(.dotab-tab-body--focused)`);
       assert.equal(rule?.declarations.get('overflow'), 'visible', selector);
       assert.equal(rule?.declarations.get('height'), 'auto', selector);
     }

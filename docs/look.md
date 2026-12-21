@@ -118,6 +118,10 @@ it draws hang on that class:
 }
 ```
 
+The desk is laid out for paper only where a body carries the class: a desk composed by hand
+without a focused tab prints as it is drawn, without the bar and the menus, rather than as a
+blank page.
+
 ## The chrome, as markup
 
 The React components draw this. A page rendered on a server writes it by hand and needs no
