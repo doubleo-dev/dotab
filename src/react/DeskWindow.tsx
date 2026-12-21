@@ -101,6 +101,15 @@ export function DeskWindow(props: DeskWindowProps) {
   // Where the window's menu opened, while it is open.
   const [menuAt, setMenuAt] = useState<DOMRect | null>(null);
   const handleRef = useRef<HTMLButtonElement | null>(null);
+  // A window menu that stops being offered while it is open (a program closed the other window)
+  // closes, and the keyboard it held, or dropped to the page with it, goes to the move control.
+  const offered = props.windowMenu !== undefined;
+  useEffect(() => {
+    if (offered || menuAt === null) return;
+    const focus = document.activeElement;
+    setMenuAt(null);
+    if (focus === null || focus === document.body || focus.closest('.dotab-menu[data-menu="window"]') !== null) handleRef.current?.focus();
+  }, [offered, menuAt]);
   const types = dragTypes(props.dragScope ?? DEFAULT_DRAG_SCOPE);
   const [dropZone, setDropZone] = useState<DropZone | null>(null);
   const activeTab =

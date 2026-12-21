@@ -853,6 +853,27 @@ const suites = {
     await page.viewport(1440, 900);
     rec.check('windowmenu.collapsed', 'the collapsed strip, which stands for every window, has no window menu', collapsed.popup === null && !collapsed.menu, collapsed);
 
+    // A window menu open while a program closes the other window: it closes, the keyboard on the move control, and stays closed.
+    for (let rounds = 0; rounds < 4 && (await windows(page)).length > 2; rounds += 1) {
+      await page.evaluate(`${control((await windows(page))[2].id, 'Close window')}.click()`);
+      await page.frames();
+    }
+    const [keep, other] = await windows(page);
+    await page.evaluate(`${handleOf(keep.id)}.focus()`);
+    await page.press('Enter');
+    await page.waitFor('the window menu', `!!document.querySelector('.dotab-menu[data-menu="window"]')`);
+    await page.frames();
+    await page.evaluate(`${control(other.id, 'Close window')}.click()`);
+    await page.frames();
+    await page.frames();
+    const gone = await page.evaluate(`({ menu: !!document.querySelector('.dotab-menu'), handle: document.activeElement === ${handleOf(keep.id)} })`);
+    await page.evaluate(`${control(keep.id, 'Split right')}.click()`);
+    await page.frames();
+    await page.frames();
+    const back = { windows: (await windows(page)).length, menu: await page.evaluate(`!!document.querySelector('.dotab-menu')`) };
+    rec.check('windowmenu.withdrawn', 'a window menu that stops being offered while open (the other window closed) closes, gives the keyboard to the move control, and does not come back with a second window',
+      same(gone, { menu: false, handle: true }) && same(back, { windows: 2, menu: false }), { gone, back });
+
     // The lone window of a desk would offer nothing to choose: it has no menu.
     for (let rounds = 0; rounds < 4 && (await windows(page)).length > 1; rounds += 1) {
       await page.evaluate(`${control((await windows(page))[1].id, 'Close window')}.click()`);
