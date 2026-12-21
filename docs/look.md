@@ -120,9 +120,10 @@ it draws hang on that class:
 }
 ```
 
-The desk is laid out for paper only where a body carries the class: a desk composed by hand
-without a focused tab prints as it is drawn, without the bar and the menus, rather than as a
-blank page.
+The desk is laid out for paper only where a body carries the class, and only in a browser that
+can ask for it (`@supports selector(:has(*))`): a desk composed by hand without a focused tab, or
+printed by an older browser, prints as it is drawn, without the bar and the menus, rather than as
+a blank page.
 
 ## The chrome, as markup
 

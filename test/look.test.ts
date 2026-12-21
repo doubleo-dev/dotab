@@ -15,26 +15,26 @@ const read = (name: string): string => readFileSync(join(root, 'src', 'styles', 
 
 interface Rule {
   /** The `@media` the rule stands in, or `null` at the top level. */
+  /** The at-rules the rule stands in, outermost first (`@media print @supports selector(:has(*))`), or `null` at the top level. */
   readonly media: string | null;
   readonly selector: string;
   readonly declarations: ReadonlyMap<string, string>;
 }
 
-/** Every rule of a sheet, one per selector of its list, with the `@media` it stands in. */
+/** Every rule of a sheet, one per selector of its list, with the at-rules (`@media`, `@supports`) it stands in. */
 function rulesOf(name: string): Rule[] {
   const sheet = read(name);
   const rules: Rule[] = [];
-  let media: string | null = null;
-  let depth = 0;
+  const within: string[] = [];
   let head = '';
   let at = 0;
   while (at < sheet.length) {
     const character = sheet[at]!;
+    const media = within.length === 0 ? null : within.join(' ');
     if (character === '{') {
-      const trimmed = head.trim();
-      if (trimmed.startsWith('@media')) {
-        media = trimmed;
-        depth += 1;
+      const trimmed = head.trim().replace(/\s+/g, ' ');
+      if (trimmed.startsWith('@')) {
+        within.push(trimmed);
         head = '';
         at += 1;
         continue;
@@ -51,8 +51,7 @@ function rulesOf(name: string): Rule[] {
       continue;
     }
     if (character === '}') {
-      depth -= 1;
-      if (depth === 0) media = null;
+      within.pop();
       head = '';
     } else {
       head += character;
@@ -210,8 +209,19 @@ describe('print', () => {
     }
   });
 
-  const printed = shell.filter((rule) => rule.media === '@media print');
-  const display = (selector: string) => printed.find((rule) => rule.selector === selector)?.declarations.get('display');
+  const PAPER = '@media print @supports selector(:has(*))';
+  const always = shell.filter((rule) => rule.media === '@media print');
+  const printed = shell.filter((rule) => rule.media === PAPER);
+  const display = (selector: string) => always.find((rule) => rule.selector === selector)?.declarations.get('display');
+
+  test('the layout for paper stands wholly under the condition that the browser can ask for the mark (:has): one that cannot prints the desk as drawn', () => {
+    assert.ok(printed.length >= 5, `${printed.length} rules for paper under the condition`);
+    for (const rule of always) {
+      assert.doesNotMatch(rule.selector, /:has\(|tab-body--focused/, `${rule.selector} stands outside the condition`);
+      assert.equal(rule.declarations.get('position'), undefined, `${rule.selector} places nothing outside the condition`);
+    }
+    assert.ok(printed.some((rule) => rule.selector === '.dotab-tab-body.dotab-tab-body--focused' && rule.declarations.get('position') === 'static'));
+  });
 
   test('the bar, the menus and the skip link are never printed', () => {
     for (const selector of ['.dotab-topbar', '.dotab-launcher__menu', '.dotab-menu', '.dotab-frame__skip-link']) {
