@@ -620,11 +620,13 @@
   color: var(--dotab-accent);
 }
 /* Portalled to document.body: fixed against the viewport (top and left come from the toggle's
-   rect), so the tab strip's overflow-x scroll container can never clip it. */
+   rect, towards the side that has room), so no pane can clip it; a menu taller than the room
+   scrolls within the height it is given. */
 .dotab-launcher__menu {
   position: fixed;
   z-index: 40;
   min-width: 240px;
+  overflow-y: auto;
   background: var(--dotab-bg-raised);
   border: 1px solid var(--dotab-border-strong);
   border-radius: var(--dotab-radius);

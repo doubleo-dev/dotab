@@ -70,6 +70,12 @@ The model: plain data and pure functions, with no React and no DOM.
 - **`SessionStore`** (interface): Where a session is kept between visits. Every method is best-effort and never throws.
 - **`StorageLike`** (interface): The part of the Web Storage API a store needs; `localStorage` and `sessionStorage` both are one.
 
+### `src/core/placement.ts`
+
+- **`MenuPlacement`** (interface): Where a menu stands: its top-left corner in the viewport, and the most height it may take before it scrolls.
+- **`PlacementRect`** (interface): A rectangle of the viewport in CSS pixels, as `getBoundingClientRect()` gives one.
+- **`placeMenu(anchor, size, viewport, margin)`** (function): The place of a menu of `size` opened from `anchor` (a button's rectangle, or a point given as a rectangle of no size) in a viewport of `viewport`, keeping `margin` pixels clear of its edges. Below the anchor and from its left edge when there is room. Towards the side that has room otherwise: its right edge on the anchor's right edge when it would run past the right of the viewport, above the anchor when it would run past the bottom and fits above. A menu taller than the room on both sides takes the side with more and scrolls within `maxHeight`; one wider than the viewport starts at its left margin. It never stands past an edge.
+
 ### `src/core/session.ts`
 
 - **`closeTab(session, args)`** (function): Closes a tab: its record goes, its link-group membership is stripped and a group thereby emptied is pruned. A window emptied by the close leaves the desk when it has a sibling (the sibling takes its space); the lone window of the desk stays, empty. If the closed tab was focused, focus falls to the tab its window activated in its stead, or, when the window went with it, to the first tab its sibling shows, else the first shown anywhere, or `null` when none is left.
@@ -181,7 +187,7 @@ The provider, the desk, the top bar and the hooks.
 
 ### `src/react/TabLauncher.tsx`
 
-- **`TabLauncher(props)`** (function): The launcher: a "+" on every window's tab strip opening a categorised menu of tab types, and, in its inline form, the empty-window state, so the one case with no strip to click still offers the same menu. Placement is answered by the click site: the new tab opens in the window whose "+" was clicked. The only local state is whether the menu is open, which is presentation, not session state. The dropdown renders through a portal to `document.body` with `position: fixed`, anchored from the toggle's `getBoundingClientRect()`. In the tree it would sit inside the tab strip, whose `overflow-x: auto` makes the strip a scroll container that clips its own dropdown (and the panes above it are `overflow: hidden`), so no z-index could surface it. The inline empty-window form has no scroll container to escape and stays in the tree.
+- **`TabLauncher(props)`** (function): The launcher: a "+" on every window's tab strip opening a categorised menu of tab types, and, in its inline form, the empty-window state, so the one case with no strip to click still offers the same menu. Placement is answered by the click site: the new tab opens in the window whose "+" was clicked. The only local state is whether the menu is open, which is presentation, not session state. The dropdown renders through a portal to `document.body` with `position: fixed`, anchored from the toggle's `getBoundingClientRect()`: below it and from its left edge when there is room, and towards the side that has room otherwise (`placeMenu`), so it never runs off the viewport. In the tree it would sit inside the window's heading, whose panes are `overflow: hidden`, so no z-index could surface it. The inline empty-window form has no scroll container to escape and stays in the tree. Worked from the keyboard as a menu button is: opened by Enter or Space, the focus goes to its first entry; Up and Down move, Home and End go to the ends, Escape closes and gives the focus back to the "+".
 - **`TabLauncherProps`** (interface): What the launcher takes: the types on offer, their headings, and what to do with a choice.
 
 ### `src/react/TabStrip.tsx`

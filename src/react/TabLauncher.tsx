@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 
+import { placeMenu } from '../core/placement.ts';
 import { DEFAULT_LABELS, type DotabLabels } from '../locales/labels.ts';
 import { launcherGroups, tabGlyph, type LauncherCategory, type TabTypeDefinition } from './types.ts';
 
@@ -29,25 +30,35 @@ export interface TabLauncherProps {
  * presentation, not session state.
  *
  * The dropdown renders through a portal to `document.body` with `position: fixed`, anchored from
- * the toggle's `getBoundingClientRect()`. In the tree it would sit inside the tab strip, whose
- * `overflow-x: auto` makes the strip a scroll container that clips its own dropdown (and the
- * panes above it are `overflow: hidden`), so no z-index could surface it. The inline
- * empty-window form has no scroll container to escape and stays in the tree.
+ * the toggle's `getBoundingClientRect()`: below it and from its left edge when there is room, and
+ * towards the side that has room otherwise (`placeMenu`), so it never runs off the viewport. In the
+ * tree it would sit inside the window's heading, whose panes are `overflow: hidden`, so no z-index
+ * could surface it. The inline empty-window form has no scroll container to escape and stays in
+ * the tree.
+ *
+ * Worked from the keyboard as a menu button is: opened by Enter or Space, the focus goes to its
+ * first entry; Up and Down move, Home and End go to the ends, Escape closes and gives the focus
+ * back to the "+".
  */
 export function TabLauncher(props: TabLauncherProps) {
   const labels = props.labels ?? DEFAULT_LABELS;
   const [open, setOpen] = useState(false);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; maxHeight?: number }>({ top: 0, left: 0 });
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  // Whether the menu was opened from the keyboard, which then goes into it.
+  const byKeyboard = useRef(false);
   const groups = launcherGroups(props.types, props.categories);
   const menuOpen = props.inline || open;
 
   const reposition = useCallback(() => {
     const toggle = toggleRef.current;
     if (!toggle) return;
-    const rect = toggle.getBoundingClientRect();
-    setMenuPosition({ top: rect.bottom, left: rect.left });
+    const menu = menuRef.current;
+    // The menu's whole height, not the height a placement before may have cut it to.
+    const size = menu ? { width: menu.offsetWidth, height: menu.scrollHeight } : { width: 0, height: 0 };
+    const placed = placeMenu(toggle.getBoundingClientRect(), size, { width: window.innerWidth, height: window.innerHeight });
+    setMenuPosition((previous) => (previous.top === placed.top && previous.left === placed.left && previous.maxHeight === placed.maxHeight ? previous : placed));
   }, []);
 
   // Position the menu BEFORE the browser paints its first frame. Done in a plain effect, the menu
@@ -58,6 +69,7 @@ export function TabLauncher(props: TabLauncherProps) {
   useLayoutEffect(() => {
     if (props.inline || !open) return;
     reposition();
+    if (byKeyboard.current) menuRef.current?.querySelector<HTMLElement>('.dotab-launcher__entry')?.focus();
   }, [props.inline, open, reposition]);
 
   useEffect(() => {
@@ -68,7 +80,9 @@ export function TabLauncher(props: TabLauncherProps) {
       setOpen(false);
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Escape') return;
+      if (menuRef.current?.contains(document.activeElement)) toggleRef.current?.focus();
+      setOpen(false);
     }
     // Capture-phase scroll: the tab strip's own scroll does not bubble, and any ancestor
     // scrolling moves the anchor, so the fixed menu must follow (or a resize reflow it).
@@ -89,13 +103,28 @@ export function TabLauncher(props: TabLauncherProps) {
     props.onOpen(typeId);
   }
 
+  function onMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const entries = [...event.currentTarget.querySelectorAll<HTMLElement>('.dotab-launcher__entry')];
+    const at = entries.indexOf(document.activeElement as HTMLElement);
+    const go = (index: number) => {
+      event.preventDefault();
+      entries[(index + entries.length) % entries.length]?.focus();
+    };
+    if (event.key === 'ArrowDown') go(at + 1);
+    else if (event.key === 'ArrowUp') go(at < 0 ? -1 : at - 1);
+    else if (event.key === 'Home') go(0);
+    else if (event.key === 'End') go(-1);
+    else if (event.key === 'Tab' && !props.inline) setOpen(false);
+  }
+
   const menu = menuOpen ? (
     <div
       ref={menuRef}
       className="dotab-launcher__menu"
       role="menu"
       aria-label={labels.newTab}
-      style={props.inline ? undefined : { top: menuPosition.top, left: menuPosition.left }}
+      style={props.inline ? undefined : menuPosition}
+      onKeyDown={onMenuKeyDown}
     >
       {groups.map((group) => (
         <section key={group.id ?? ''} className="dotab-launcher__category" data-category={group.id ?? undefined}>
@@ -132,7 +161,11 @@ export function TabLauncher(props: TabLauncherProps) {
           aria-expanded={menuOpen}
           aria-label={labels.newTab}
           title={labels.newTab}
-          onClick={() => setOpen((previous) => !previous)}
+          onClick={(event) => {
+            // A press of Enter or Space clicks with no pointer behind it: detail 0.
+            byKeyboard.current = event.detail === 0;
+            setOpen((previous) => !previous);
+          }}
         >
           +
         </button>

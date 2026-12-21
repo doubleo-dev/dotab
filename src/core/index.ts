@@ -107,6 +107,9 @@ export type { OpenIntent, OpenIntentOptions } from './openIntent.ts';
 export { createTopicBus, pageTopics } from './topics.ts';
 export type { TopicBus } from './topics.ts';
 
+export { placeMenu } from './placement.ts';
+export type { MenuPlacement, PlacementRect } from './placement.ts';
+
 export { tabTitle } from './tabTitle.ts';
 export type { TabTitle } from './tabTitle.ts';
 

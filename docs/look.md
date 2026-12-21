@@ -210,7 +210,7 @@ A program rarely writes these, but its own styles and its tests may name them.
 | `dotab-tab-strip`, `__tab`, `__tab--active`, `__tab--drop-target`, `__select`, `__glyph`, `__title`, `__title--name`, `__close` | A tab strip and a tab on it. The tab in front has a tinted ground, a weightier label and a line along its top; its title keeps the width of the weightier label, so no tab moves as another comes to the front. A tab's element carries `data-tab-id`. |
 | `dotab-tab-body`, `--focused`, `__pane` | A tab's body, mounted whether shown or not (`hidden` when not). It carries `data-tab-id`. The body in front of the focused window carries `--focused`: the one printed. |
 | `dotab-tab-loading`, `dotab-tab-unknown`, `dotab-tab-failed`, `__title`, `__detail`, `__retry` | What a tab shows while its surface arrives, for a type nobody registered, and after a failure. |
-| `dotab-launcher`, `--inline`, `__toggle`, `__menu`, `__category`, `__category-title`, `__list`, `__entry`, `__glyph`, `__label` | The "+" and its menu. An entry carries `data-tab-type`. |
+| `dotab-launcher`, `--inline`, `__toggle`, `__menu`, `__category`, `__category-title`, `__list`, `__entry`, `__glyph`, `__label` | The "+" and its menu, which opens inside the viewport, towards the side that has room, and scrolls when it is taller than the room. An entry carries `data-tab-type`. |
 | `dotab-link-badge`, `--0`, `--1`, `--2`, `--3`, `--4`, `--5`, `--6`, `--7` | A link group's tint on a tab, by its palette entry. |
 | `dotab-link-control`, `__current`, `__rename` | The control a surface joins, leaves, makes and renames groups with. |
 | `dotab-surface` | The element a surface drawn without React is given. |

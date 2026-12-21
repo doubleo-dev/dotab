@@ -182,20 +182,24 @@ const suites = {
     await page.frames();
     await page.evaluate(`dt.openLauncher(${JSON.stringify(top.id)})`);
     await page.waitFor('the menu', 'dt.menu() !== null');
-    const anchor = () => page.evaluate(`(() => { const toggle = ${toggleOf(top.id)}.getBoundingClientRect(); return { toggle: [Math.round(toggle.left), Math.round(toggle.bottom)], menu: [dt.menu().x, dt.menu().y] }; })()`);
-    const under = `(() => { const toggle = ${toggleOf(top.id)}.getBoundingClientRect(); const menu = dt.menu(); return Math.abs(menu.x - toggle.left) <= 1 && Math.abs(menu.y - toggle.bottom) <= 1; })()`;
+    // Where the menu stands against its "+": under it, from its left edge or, near the right of
+    // the viewport, with its right edge on the "+"'s; and inside the viewport either way.
+    const anchor = () => page.evaluate(`(() => { const toggle = ${toggleOf(top.id)}.getBoundingClientRect(); const menu = dt.menu(); return { toggle: [Math.round(toggle.left), Math.round(toggle.right), Math.round(toggle.bottom)], menu: [menu.x, menu.x + menu.w, menu.y], inner: innerWidth }; })()`);
+    const placedAt = (seen) => (near(seen.menu[0], seen.toggle[0]) || near(seen.menu[1], seen.toggle[1])) && near(seen.menu[2], seen.toggle[2]) && seen.menu[0] >= 0 && seen.menu[1] <= seen.inner;
+    const under = `(() => { const toggle = ${toggleOf(top.id)}.getBoundingClientRect(); const menu = dt.menu(); return (Math.abs(menu.x - toggle.left) <= 1 || Math.abs(menu.x + menu.w - toggle.right) <= 1) && Math.abs(menu.y - toggle.bottom) <= 1; })()`;
     const atOpen = await anchor();
     await page.evaluate(`${strip}.scrollLeft -= 80`);
     await page.settles(under, 1000);
     const scrolled = await anchor();
-    await page.viewport(1200, 900);
+    await page.viewport(1000, 900);
     await page.settles(under, 1000);
     const resized = await anchor();
     await page.press('Escape');
     await page.viewport(1440, 900);
-    const follows = (seen) => near(seen.menu[0], seen.toggle[0]) && near(seen.menu[1], seen.toggle[1]);
     rec.check('launcher.follows', 'the menu follows its "+" when the strip it sits in scrolls and when the window is resized',
-      follows(scrolled) && follows(resized) && Math.abs(scrolled.toggle[0] - atOpen.toggle[0]) >= 40 && Math.abs(resized.toggle[0] - scrolled.toggle[0]) >= 40, { atOpen, scrolled, resized });
+      placedAt(scrolled) && placedAt(resized) && Math.abs(scrolled.toggle[0] - atOpen.toggle[0]) >= 40 && Math.abs(resized.toggle[0] - scrolled.toggle[0]) >= 40, { atOpen, scrolled, resized });
+    rec.check('launcher.inside', 'opened from a "+" near the right of the viewport, the menu opens towards the left, its right edge on the "+"\'s, and stays inside the viewport',
+      placedAt(resized) && near(resized.menu[1], resized.toggle[1]) && resized.toggle[0] + 240 > resized.inner, resized);
 
     quiet(page, 'launcher');
     await page.close();
