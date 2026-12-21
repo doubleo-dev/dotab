@@ -98,7 +98,9 @@ Nothing the sheets draw is smaller than 12 pixels: labels, a table's headings, b
 a compact table's cells are 12, a table's cells 13, the text 14 (`--dotab-font-size`), and a tab's
 page title 16, at the house weight in the main ink. The small capitals of a label are spaced for
 Latin letters; in Korean, Japanese and Chinese (by the `lang` of the page or of the element) they
-keep the face's own spacing.
+keep the face's own spacing. Every small target of the chrome (a tab's close mark, the window
+controls, the "+", the bar's selects and buttons) offers the pointer at least 24 by 24 pixels, and
+a window's heading stays within 34 pixels.
 
 ## The chrome, as markup
 

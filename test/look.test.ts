@@ -1,7 +1,8 @@
 /**
- * The sizes and faces of the look, read from the stylesheets: nothing is drawn under 12 pixels, a
- * table's cells are 13, a tab's page title is the strongest text of its page, Korean faces are
- * named, and words are not set in the monospaced face.
+ * The sizes, faces and targets of the look, read from the stylesheets: nothing is drawn under 12
+ * pixels, a table's cells are 13, a tab's page title is the strongest text of its page, Korean
+ * faces are named, words are not set in the monospaced face, and every small target offers 24 by
+ * 24 pixels.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -157,5 +158,20 @@ describe('faces', () => {
     const mono = every.filter((rule) => rule.declarations.get('font-family') === 'var(--dotab-font-mono)').map((rule) => rule.selector);
     assert.ok(mono.length > 0);
     assert.deepEqual(mono.filter((selector) => !codes.has(selector)), []);
+  });
+});
+
+describe('targets', () => {
+  test('a close mark, a window control and the "+" offer the pointer at least 24 by 24 pixels', () => {
+    for (const selector of ['.dotab-tab-strip__close', '.dotab-window__control', '.dotab-launcher__toggle']) {
+      assert.equal(declared(shell, selector, 'min-width'), '24px', `${selector} min-width`);
+      assert.equal(declared(shell, selector, 'min-height'), '24px', `${selector} min-height`);
+    }
+  });
+
+  test("the bar's selects and the link control's field are at least 24 pixels high", () => {
+    for (const selector of ['.dotab-topbar__item select', '.dotab-locale-switch select', '.dotab-link-control__rename']) {
+      assert.equal(declared(shell, selector, 'min-height'), '24px', selector);
+    }
   });
 });
