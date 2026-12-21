@@ -59,12 +59,14 @@ export function DeskMenu({ label, anchor, items, onClose, kind, opener = null }:
     setPlacement(placeMenu(anchor, { width: rect.width, height: rect.height }, { width: window.innerWidth, height: window.innerHeight }));
   }, [anchor]);
 
-  // The keyboard is in the menu once it stands where it belongs.
+  // The keyboard is in the menu once it stands where it belongs: on the entry in force or the
+  // first, or on the menu itself when no entry may be chosen, so that Escape still closes it.
   useEffect(() => {
     if (placement === null) return;
     const entries = enabledEntries(menuRef.current);
     const chosen = entries.find((entry) => entry.getAttribute('aria-checked') === 'true') ?? entries[0];
-    chosen?.focus();
+    if (chosen !== undefined) chosen.focus();
+    else menuRef.current?.focus();
     // Once, when it is placed: a later placement must not take the focus from where it went.
   }, [placement === null]);
 
@@ -110,7 +112,19 @@ export function DeskMenu({ label, anchor, items, onClose, kind, opener = null }:
     : { left: placement.left, top: placement.top, maxHeight: placement.maxHeight };
 
   return createPortal(
-    <div ref={menuRef} className="dotab-menu" role="menu" aria-label={label} data-menu={kind} style={style} onKeyDown={onKeyDown}>
+    <div
+      ref={menuRef}
+      className="dotab-menu"
+      role="menu"
+      aria-label={label}
+      data-menu={kind}
+      style={style}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      // The Menu key may send its own press of the other button once the menu is open (Windows,
+      // on the key's release): over the menu it opens nothing more.
+      onContextMenu={(event) => event.preventDefault()}
+    >
       {items.map((item) => (
         <button
           key={item.id}

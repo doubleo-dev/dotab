@@ -263,11 +263,13 @@ export function Desk(props: DeskProps) {
   /**
    * A window's menu, from its move control: trade places with each other window, make the two
    * sides of its split equal, widen and narrow it, make it taller and shorter, each by a step of
-   * its split. What does not apply is listed disabled; the collapsed strip has none.
+   * its split. What does not apply is listed disabled. A window whose menu would offer nothing to
+   * choose (the lone window of a desk) has none, and its move control is a drag handle alone, as
+   * the collapsed strip's is.
    */
   function windowMenuFor(window: WindowLeaf): (() => readonly DeskMenuItem[]) | undefined {
     if (plan.collapsed) return undefined;
-    return () => {
+    const entries = (() => {
       const { tree } = handle.session;
       const items: DeskMenuItem[] = [];
       for (const slot of layout.windows) {
@@ -304,7 +306,8 @@ export function Desk(props: DeskProps) {
       items.push(step(down, WINDOW_STEP, 'taller', labels.heightenWindow));
       items.push(step(down, -WINDOW_STEP, 'shorter', labels.shortenWindow));
       return items;
-    };
+    })();
+    return entries.some((entry) => entry.disabled !== true) ? () => entries : undefined;
   }
 
   /** A divider's name: the size of the first window of the split's first side. */

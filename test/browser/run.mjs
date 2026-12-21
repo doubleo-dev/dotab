@@ -778,6 +778,23 @@ const suites = {
     await page.viewport(1440, 900);
     rec.check('windowmenu.collapsed', 'the collapsed strip, which stands for every window, has no window menu', collapsed.popup === null && !collapsed.menu, collapsed);
 
+    // The lone window of a desk would offer nothing to choose: it has no menu.
+    for (let rounds = 0; rounds < 4 && (await windows(page)).length > 1; rounds += 1) {
+      await page.evaluate(`${control((await windows(page))[1].id, 'Close window')}.click()`);
+      await page.frames();
+    }
+    const lone = await page.evaluate(`(() => { const h = document.querySelector('.dotab-window__drag-handle'); h.click(); return { windows: dt.windows().length, popup: h.getAttribute('aria-haspopup'), menu: !!document.querySelector('.dotab-menu') }; })()`);
+    rec.check('windowmenu.lone', "the lone window has no window menu, since nothing in it could be chosen: its move control is a drag handle alone", lone.windows === 1 && lone.popup === null && !lone.menu, lone);
+
+    // A menu with no entry to choose holds the keyboard itself, so Escape closes it; over a menu the other button opens nothing.
+    await page.evaluate(`demoMenu([{ id: 'none', label: 'Nothing to choose', disabled: true }])`);
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="check"]')`);
+    await page.frames();
+    const held = await page.evaluate(`({ self: document.activeElement === document.querySelector('.dotab-menu[data-menu="check"]'), other: (() => { const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); document.querySelector('.dotab-menu').dispatchEvent(event); return event.defaultPrevented; })() })`);
+    await page.press('Escape');
+    rec.check('windowmenu.nothing-to-choose', 'a menu with no entry to choose takes the keyboard itself and closes on Escape; the other button over a menu opens no menu of the browser\'s',
+      held.self && held.other && await page.settles(`!document.querySelector('.dotab-menu')`), held);
+
     quiet(page, 'windowmenu');
     await page.close();
   },
