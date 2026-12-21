@@ -28,5 +28,8 @@ export const kk: DotabAllLabels = {
   refresh: 'Барлығын жаңарту',
   refreshing: 'Жаңартылуда…',
   language: 'Тіл',
+  scrollTabsStart: 'Алдыңғы қойындыларға',
+  scrollTabsEnd: 'Келесі қойындыларға',
+  tabList: 'Осы терезенің барлық {count} қойындысы',
   linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };

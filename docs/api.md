@@ -194,7 +194,7 @@ The provider, the desk, the top bar and the hooks.
 
 - **`readTabDrag(dataTransfer, type)`** (function): A dragged tab as its payload carries it: the window it left and its id. `null` for a payload of another kind, or of another desk (whose type differs, so nothing is read).
 - **`tabDragPayload(fromWindowId, tabId)`** (function): A dragged tab's payload: the window it leaves and its id, as JSON, so an id may hold any character.
-- **`TabStrip(props)`** (function): One window's tab strip: a button per tab carrying the type glyph, the link-group colour badge and a close control, HTML5 drag-and-drop to reorder within the strip and to move between windows, the trailing launcher slot, and overflow scrolling (CSS `overflow-x`). Presentation only: every mutation is a callback the session hook hands down; the only local state is the drop-target highlight, which is drag presentation, not session state.
+- **`TabStrip(props)`** (function): One window's tab strip: a tab per id carrying the type glyph, the title, the link-group colour badge and a close control; HTML5 drag-and-drop to reorder within the strip and to move between windows; and the trailing launcher slot. Tabs keep a least and a greatest width: a title past 28 characters' width, or squeezed by a full strip, is cut with an ellipsis, and every tab carries its whole name as its tooltip. When the tabs do not fit even at their least width the strip scrolls: a button at each end scrolls it back and on (the wheel does too), and a button lists every tab of the window, with their count, to bring one to the front. The "+" stands outside the scrolling part, always in view, and the tab that comes to the front is scrolled into view. Presentation only: every mutation is a callback the session hook hands down; the local state is the drop-target highlight, the strip's scroll and which menu is open.
 - **`TabStripProps`** (interface): What a tab strip takes: its window's tab ids, the records and groups to draw them from, and a callback for each thing a person does to a tab.
 
 ### `src/react/TopBar.tsx`
@@ -308,6 +308,7 @@ The desk for a page that is not a React program, and the theme as plain function
 - **`DotabAllLabels`** (type): Every word of the desk: the first set and those added since.
 - **`DotabExtraLabels`** (interface): The desk's words added since its first set, apart from `DotabLabels` so that a program that maps every key of that set (a dictionary of its own, checked to cover it) keeps compiling. A program hands them to the provider with the others; any it leaves out are English.
 - **`DotabLabels`** (interface): The words of the desk and the top bar. A program hands the provider the set of its interface's language (`dotab/locales` holds five), or any part of one to change a word; what is left out is English.
+- **`formatLabel(template, values)`** (function): A word with its blanks filled: each `{name}` of `template` by the value of that name (`formatLabel('All {count} tabs', { count: 16 })`). A name with no value is left as it stands.
 
 ### `src/react/tab.tsx`
 
@@ -367,6 +368,7 @@ The desk's words in five languages.
 - **`DotabAllLabels`** (type): Every word of the desk: the first set and those added since.
 - **`DotabExtraLabels`** (interface): The desk's words added since its first set, apart from `DotabLabels` so that a program that maps every key of that set (a dictionary of its own, checked to cover it) keeps compiling. A program hands them to the provider with the others; any it leaves out are English.
 - **`DotabLabels`** (interface): The words of the desk and the top bar. A program hands the provider the set of its interface's language (`dotab/locales` holds five), or any part of one to change a word; what is left out is English.
+- **`formatLabel(template, values)`** (function): A word with its blanks filled: each `{name}` of `template` by the value of that name (`formatLabel('All {count} tabs', { count: 16 })`). A name with no value is left as it stands.
 
 ### `src/locales/uz.ts`
 

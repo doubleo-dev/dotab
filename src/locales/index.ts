@@ -12,7 +12,7 @@ import { vi } from './vi.ts';
 /** English: the default set under its language tag. */
 export const en: DotabAllLabels = DEFAULT_LABELS;
 export { kk, ko, uz, vi };
-export { DEFAULT_LABELS } from './labels.ts';
+export { DEFAULT_LABELS, formatLabel } from './labels.ts';
 export type { DotabAllLabels, DotabExtraLabels, DotabLabels } from './labels.ts';
 
 /** The languages this package holds label sets for. */

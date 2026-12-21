@@ -54,8 +54,8 @@ const suites = {
     rec.check('first.badges', 'the viewer and the outline carry the badge of one link group, named Amber, and the other tabs none',
       same(badges, [{ slot: 0, name: 'Amber' }, null, { slot: 0, name: 'Amber' }, null]), badges);
     const tips = await page.evaluate(`dt.all('.dotab-tab-strip__tab').map((t) => [t.querySelector('.dotab-tab-strip__title').textContent, t.querySelector('.dotab-tab-strip__select').getAttribute('title')])`);
-    rec.check('first.tooltip', "a tab named after what it shows has its kind and the whole name for a tooltip, and a tab under its type's title has none",
-      same(tips, [['Warehouse handbook', 'Viewer: Warehouse handbook'], ['Notes', null], ['Outline', null], ['Tasks', null]]), tips);
+    rec.check('first.tooltip', "every tab has its whole name for a tooltip, which a full strip may cut, and a tab named after what it shows its kind before it",
+      same(tips, [['Warehouse handbook', 'Viewer: Warehouse handbook'], ['Notes', 'Notes'], ['Outline', 'Outline'], ['Tasks', 'Tasks']]), tips);
 
     const strips = await page.evaluate(`dt.windows().map((w) => { const strip = document.querySelector('.dotab-window[data-window-id="' + w.id + '"] .dotab-tab-strip'); return { role: strip.getAttribute('role'), tabs: dt.all('.dotab-tab-strip__tab', strip).map((t) => ({ role: t.getAttribute('role'), child: t.parentElement === strip, selected: t.getAttribute('aria-selected'), front: t.dataset.tabId === w.active })) }; })`);
     rec.check('first.strip-roles', 'every strip is a tab list holding its tabs, and the tab in front of its window is the one selected',
@@ -169,8 +169,8 @@ const suites = {
       same(seen.find((w) => w.id === fresh.id)?.titles, ['Controls']), seen.map((w) => w.titles));
     await page.shot('controls-dark');
 
-    // The menu follows its "+" when the strip it sits in scrolls and when the window is resized:
-    // tabs enough for the strip to scroll, the strip scrolled to its end, and the menu opened there.
+    // A strip whose tabs do not fit scrolls, and its "+" stands outside the scrolling part: tabs
+    // enough for the strip to scroll, the strip scrolled to its end, and the menu opened there.
     const strip = `document.querySelector('.dotab-window[data-window-id="${top.id}"] .dotab-tab-strip')`;
     for (let opened = 0; opened < 12 && await page.evaluate(`${strip}.scrollWidth < ${strip}.clientWidth + 120`); opened += 1) {
       await page.evaluate(`dt.openLauncher(${JSON.stringify(top.id)})`);
@@ -184,22 +184,29 @@ const suites = {
     await page.waitFor('the menu', 'dt.menu() !== null');
     // Where the menu stands against its "+": under it, from its left edge or, near the right of
     // the viewport, with its right edge on the "+"'s; and inside the viewport either way.
-    const anchor = () => page.evaluate(`(() => { const toggle = ${toggleOf(top.id)}.getBoundingClientRect(); const menu = dt.menu(); return { toggle: [Math.round(toggle.left), Math.round(toggle.right), Math.round(toggle.bottom)], menu: [menu.x, menu.x + menu.w, menu.y], inner: innerWidth }; })()`);
+    const anchor = (windowId) => page.evaluate(`(() => { const toggle = ${toggleOf(windowId)}.getBoundingClientRect(); const menu = dt.menu(); return { toggle: [Math.round(toggle.left), Math.round(toggle.right), Math.round(toggle.bottom)], menu: [menu.x, menu.x + menu.w, menu.y], inner: innerWidth }; })()`);
     const placedAt = (seen) => (near(seen.menu[0], seen.toggle[0]) || near(seen.menu[1], seen.toggle[1])) && near(seen.menu[2], seen.toggle[2]) && seen.menu[0] >= 0 && seen.menu[1] <= seen.inner;
     const under = `(() => { const toggle = ${toggleOf(top.id)}.getBoundingClientRect(); const menu = dt.menu(); return (Math.abs(menu.x - toggle.left) <= 1 || Math.abs(menu.x + menu.w - toggle.right) <= 1) && Math.abs(menu.y - toggle.bottom) <= 1; })()`;
-    const atOpen = await anchor();
+    const atOpen = await anchor(top.id);
     await page.evaluate(`${strip}.scrollLeft -= 80`);
-    await page.settles(under, 1000);
-    const scrolled = await anchor();
+    await page.frames();
+    const scrolled = await anchor(top.id);
     await page.viewport(1000, 900);
     await page.settles(under, 1000);
-    const resized = await anchor();
+    const resized = await anchor(top.id);
     await page.press('Escape');
     await page.viewport(1440, 900);
-    rec.check('launcher.follows', 'the menu follows its "+" when the strip it sits in scrolls and when the window is resized',
-      placedAt(scrolled) && placedAt(resized) && Math.abs(scrolled.toggle[0] - atOpen.toggle[0]) >= 40 && Math.abs(resized.toggle[0] - scrolled.toggle[0]) >= 40, { atOpen, scrolled, resized });
+    rec.check('launcher.follows', 'the "+" of a strip that scrolls stays where it is while the strip scrolls, and its menu follows it when the window is resized',
+      placedAt(atOpen) && same(scrolled, atOpen) && placedAt(resized) && Math.abs(resized.toggle[0] - atOpen.toggle[0]) >= 40, { atOpen, scrolled, resized });
+
+    // The rightmost window's "+" is near the right edge of the viewport.
+    const rightmost = (await windows(page)).reduce((a, b) => (b.x + b.w > a.x + a.w ? b : a));
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(rightmost.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    const edge = await anchor(rightmost.id);
+    await page.press('Escape');
     rec.check('launcher.inside', 'opened from a "+" near the right of the viewport, the menu opens towards the left, its right edge on the "+"\'s, and stays inside the viewport',
-      placedAt(resized) && near(resized.menu[1], resized.toggle[1]) && resized.toggle[0] + 240 > resized.inner, resized);
+      placedAt(edge) && near(edge.menu[1], edge.toggle[1]) && edge.toggle[0] + (edge.menu[1] - edge.menu[0]) > edge.inner - 4, edge);
 
     quiet(page, 'launcher');
     await page.close();
@@ -393,6 +400,73 @@ const suites = {
     rec.check('tabs.close-neighbour', 'closing the tab in front brings its neighbour forward', same(seen[0].tabs, [notesId]) && seen[0].active === notesId, seen[0]);
 
     quiet(page, 'tabs');
+    await page.close();
+  },
+
+  /* ── A strip whose tabs do not fit ─────────────────────────────────────────────────────── */
+  async overflow() {
+    const page = await open();
+    const [left] = await windows(page);
+    for (let opened = 0; opened < 14; opened += 1) {
+      await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+      await page.waitFor('the menu', 'dt.menu() !== null');
+      await page.evaluate(`dt.choose('pulse')`);
+      await page.frames();
+    }
+    const win = `document.querySelector('.dotab-window[data-window-id="${left.id}"]')`;
+    const strip = `${win}.querySelector('.dotab-tab-strip')`;
+    const state = () => page.evaluate(`(() => {
+      const w = ${win}, s = ${strip}, box = s.getBoundingClientRect(), wbox = w.getBoundingClientRect();
+      const button = (selector) => { const b = w.querySelector(selector); return b ? { disabled: b.disabled, ...dt.box(b) } : null; };
+      const toggle = w.querySelector('.dotab-launcher__toggle').getBoundingClientRect();
+      const active = s.querySelector('.dotab-tab-strip__tab--active').getBoundingClientRect();
+      return {
+        tabs: dt.all('.dotab-tab-strip__tab', s).length, widths: dt.all('.dotab-tab-strip__tab', s).map((t) => Math.round(t.getBoundingClientRect().width)),
+        scroll: [Math.round(s.scrollLeft), s.scrollWidth, s.clientWidth], start: button('.dotab-tab-bar__scroll--start'), end: button('.dotab-tab-bar__scroll--end'),
+        list: w.querySelector('.dotab-tab-bar__list') ? { count: w.querySelector('.dotab-tab-bar__count').textContent, name: w.querySelector('.dotab-tab-bar__list').getAttribute('aria-label') } : null,
+        plus: toggle.left >= wbox.left && toggle.right <= wbox.right && toggle.left >= box.right - 1,
+        activeInView: active.left >= box.left - 1 && active.right <= box.right + 1,
+        tips: dt.all('.dotab-tab-strip__select', s).every((b) => b.getAttribute('title') === b.querySelector('.dotab-tab-strip__title').textContent || /: /.test(b.getAttribute('title'))),
+      };
+    })()`);
+    let seen = await state();
+    rec.check('overflow.least-width', 'sixteen tabs in one window keep their least width, and each has its whole name for a tooltip',
+      seen.tabs === 16 && seen.widths.every((w) => w >= 96) && seen.tips, seen.widths);
+    rec.check('overflow.buttons', 'the strip scrolls, with a button at each end, the one towards the end it stands at disabled, and a button that counts every tab of the window',
+      seen.scroll[1] > seen.scroll[2] && seen.start !== null && seen.end !== null && seen.list?.count === '16' && seen.list.name === 'All 16 tabs of this window'
+        && (seen.scroll[0] + seen.scroll[2] >= seen.scroll[1] - 1 ? seen.end.disabled : !seen.end.disabled) && (seen.scroll[0] <= 1) === seen.start.disabled, seen);
+    rec.check('overflow.front-in-view', 'the tab that came to the front last is in view, and the "+" stands after the scrolling part, inside its window', seen.activeInView && seen.plus, seen);
+
+    await page.evaluate(`${strip}.scrollLeft = 0`);
+    await page.frames();
+    const atStart = await state();
+    await page.evaluate(`${win}.querySelector('.dotab-tab-bar__scroll--end').click()`);
+    const moved = await page.settles(`${strip}.scrollLeft > 100`, 2000);
+    rec.check('overflow.scroll-button', 'at the start the back button is disabled, and the other scrolls the strip on', atStart.start.disabled && !atStart.end.disabled && moved, atStart);
+
+    // The list of the window's tabs: opened from the keyboard, the focus is on the tab in front.
+    const firstId = (await windows(page))[0].tabs[0];
+    await page.evaluate(`${win}.querySelector('.dotab-tab-bar__list').focus()`);
+    await page.press('Enter');
+    await page.waitFor('the list', `!!document.querySelector('.dotab-menu[data-menu="tabs"]')`);
+    await page.frames();
+    const list = await page.evaluate(`(() => { const m = document.querySelector('.dotab-menu[data-menu="tabs"]'); const r = m.getBoundingClientRect(); return { entries: dt.all('.dotab-menu__item', m).length, checked: dt.all('[aria-checked="true"]', m).map((e) => e.dataset.menuItem), focused: document.activeElement.dataset.menuItem ?? null, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, role: m.getAttribute('role') }; })()`);
+    rec.check('overflow.list', "the list holds every tab of the window, opens inside the viewport, and the keyboard lands on the tab in front",
+      list.entries === 16 && list.checked.length === 1 && list.focused === list.checked[0] && list.inside && list.role === 'menu', list);
+    await page.press('Home');
+    const onFirst = await page.evaluate('document.activeElement.dataset.menuItem');
+    await page.press('Enter');
+    await page.frames();
+    const chosen = await state();
+    rec.check('overflow.list-chooses', 'Home goes to the first tab of the list, and choosing it brings it to the front, scrolled into view, and gives the keyboard back to the button',
+      onFirst === firstId && (await windows(page))[0].active === firstId && chosen.activeInView && await page.evaluate(`document.activeElement === ${win}.querySelector('.dotab-tab-bar__list')`), { onFirst, firstId, chosen });
+    await page.evaluate(`${win}.querySelector('.dotab-tab-bar__list').click()`);
+    await page.waitFor('the list', `!!document.querySelector('.dotab-menu[data-menu="tabs"]')`);
+    await page.press('Escape');
+    rec.check('overflow.list-escape', 'Escape closes the list and gives the keyboard back to its button',
+      await page.settles(`!document.querySelector('.dotab-menu') && document.activeElement === ${win}.querySelector('.dotab-tab-bar__list')`), null);
+
+    quiet(page, 'overflow');
     await page.close();
   },
 
@@ -592,8 +666,8 @@ const suites = {
       probe.remove();
       return { width: title.getBoundingClientRect().width, width28, cut: title.scrollWidth > title.clientWidth, overflow: style.textOverflow, tip: title.closest('.dotab-tab-strip__select').getAttribute('title') };
     })()`);
-    rec.check('topics.strip-long-name', 'a long name is cut with an ellipsis at the width of 28 characters, and its tooltip holds the kind and the whole name',
-      near(cut.width, cut.width28) && cut.cut && cut.overflow === 'ellipsis' && cut.tip === `Task: ${long}`, cut);
+    rec.check('topics.strip-long-name', 'a long name is cut with an ellipsis at no more than the width of 28 characters, and its tooltip holds the kind and the whole name',
+      cut.width <= cut.width28 + 1 && cut.cut && cut.overflow === 'ellipsis' && cut.tip === `Task: ${long}`, cut);
 
     const readsBefore = await page.evaluate(`${inTab(tasksId, '[data-testid="tasks-reads"]')}.textContent`);
     await page.evaluate(`document.querySelector('[data-testid="dotab-refresh"]').click()`);

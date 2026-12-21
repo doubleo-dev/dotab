@@ -28,5 +28,8 @@ export const vi: DotabAllLabels = {
   refresh: 'Làm mới tất cả',
   refreshing: 'Đang làm mới…',
   language: 'Ngôn ngữ',
+  scrollTabsStart: 'Cuộn về các thẻ trước',
+  scrollTabsEnd: 'Cuộn tới các thẻ sau',
+  tabList: 'Tất cả {count} thẻ của cửa sổ này',
   linkGroupNames: ['Hổ phách', 'Lục lam', 'Tím', 'Xanh chanh', 'Hồng', 'Xám', 'Xanh mòng két', 'San hô'],
 };

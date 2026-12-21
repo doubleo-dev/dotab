@@ -132,6 +132,13 @@ export async function startChrome() {
   };
 }
 
+/** The keys the checks press: the key code a keyboard sends with each, the text it types, and its code's name. */
+const KEYS = {
+  Escape: [27], Enter: [13, '\r'], ' ': [32, ' ', 'Space'], Tab: [9],
+  ArrowLeft: [37], ArrowUp: [38], ArrowRight: [39], ArrowDown: [40], Home: [36], End: [35],
+  Delete: [46], F6: [117], F10: [121], ContextMenu: [93],
+};
+
 async function makePage({ send, sessions, sessionId, browserSend, browserContextId, width, height }) {
   const problems = [];
   sessions.set(sessionId, (message) => {
@@ -208,9 +215,12 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
     async mouse(type, x, y, buttons = 1) {
       await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
     },
-    async press(key) {
-      await send('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : key === 'Enter' ? 13 : 0 });
-      await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: key === 'Escape' ? 27 : key === 'Enter' ? 13 : 0 });
+    /** A key pressed and let go on the focused element, as a keyboard sends it; `shift` held with it when asked. */
+    async press(key, { shift = false } = {}) {
+      const [keyCode = 0, text = undefined, code = key] = KEYS[key] ?? [];
+      const sent = { key, code, windowsVirtualKeyCode: keyCode, modifiers: shift ? 8 : 0 };
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', ...sent, ...(text === undefined ? {} : { text }) });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...sent });
     },
     async type(text) {
       await send('Input.insertText', { text });

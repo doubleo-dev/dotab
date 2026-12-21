@@ -8,7 +8,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { LINK_GROUP_PALETTE } from '../src/core/palette.ts';
-import { DEFAULT_LABELS, DOTAB_LOCALES, LOCALE_NAMES, en, kk, ko, labelsFor, uz, vi, type DotabAllLabels, type DotabLabels } from '../src/locales/index.ts';
+import { DEFAULT_LABELS, DOTAB_LOCALES, LOCALE_NAMES, en, formatLabel, kk, ko, labelsFor, uz, vi, type DotabAllLabels, type DotabLabels } from '../src/locales/index.ts';
 
 const SETS: readonly (readonly [string, DotabAllLabels])[] = [['en', en], ['ko', ko], ['vi', vi], ['uz', uz], ['kk', kk]];
 const KEYS = Object.keys(DEFAULT_LABELS).sort();
@@ -40,6 +40,19 @@ describe('the five label sets', () => {
       for (const name of labels.linkGroupNames) assert.ok(typeof name === 'string' && name.trim() !== '', `${code}: ${name}`);
       if (code !== 'en') assert.equal(labels.linkGroupNames.filter((name) => LINK_GROUP_PALETTE.includes(name)).length, 0, `${code} names none in English`);
     }
+  });
+
+  test('a word with blanks to fill keeps every blank of the English one in each language', () => {
+    for (const key of KEYS.filter((name) => !LISTS.includes(name))) {
+      const blanks = (word: string) => [...word.matchAll(/\{([a-z]+)\}/gi)].map((match) => match[1]).sort();
+      const english = blanks((DEFAULT_LABELS as unknown as Record<string, string>)[key]!);
+      for (const [code, labels] of SETS) assert.deepEqual(blanks((labels as unknown as Record<string, string>)[key]!), english, `${code}.${key}`);
+    }
+  });
+
+  test('formatLabel fills each blank by its name and leaves one with no value as it stands', () => {
+    assert.equal(formatLabel('All {count} tabs of {window}', { count: 16 }), 'All 16 tabs of {window}');
+    assert.equal(formatLabel('{a}{a}', { a: 'x' }), 'xx');
   });
 
   test('each of the four translated sets differs from English in at least 20 of its words', () => {

@@ -153,7 +153,7 @@ describe('faces', () => {
   test('the monospaced face is kept for codes and glyphs alone', () => {
     const codes = new Set([
       '.dotab-brand__mark', '.dotab-tab-unknown', '.dotab-tab-failed__detail', '.dotab-tab-strip__glyph',
-      '.dotab-launcher__glyph', '.dotab-table__mono',
+      '.dotab-launcher__glyph', '.dotab-menu__glyph', '.dotab-table__mono',
     ]);
     const mono = every.filter((rule) => rule.declarations.get('font-family') === 'var(--dotab-font-mono)').map((rule) => rule.selector);
     assert.ok(mono.length > 0);

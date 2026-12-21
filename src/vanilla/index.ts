@@ -11,7 +11,7 @@ export type { Theme, ThemeOptions } from '../theme.ts';
 export { createLocalStorageStore, createMemoryStore } from '../core/persistence.ts';
 export { pageTopics } from '../core/topics.ts';
 export type { TopicBus } from '../core/topics.ts';
-export { DEFAULT_LABELS } from '../locales/labels.ts';
+export { DEFAULT_LABELS, formatLabel } from '../locales/labels.ts';
 export type { DotabAllLabels, DotabExtraLabels, DotabLabels } from '../locales/labels.ts';
 export type { TabHandle } from '../react/tab.tsx';
 export type { DotabActions } from '../react/useDotabSession.ts';

@@ -18,7 +18,8 @@
 .dotab-frame,
 .dotab-topbar,
 .dotab-desk,
-.dotab-launcher__menu {
+.dotab-launcher__menu,
+.dotab-menu {
   font-family: var(--dotab-font-sans);
   font-size: var(--dotab-font-size);
   line-height: var(--dotab-line-height);
@@ -472,19 +473,71 @@
 
 /* ── The tab strip ────────────────────────────────────────────────────────────────────────── */
 
-.dotab-tab-strip {
+/* The row of a window's heading that holds its tabs: the strip, which scrolls when its tabs do not
+   fit, the buttons that scroll it and list its tabs, and the "+", which stays in view. */
+.dotab-tab-bar {
   display: flex;
   align-items: stretch;
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
+.dotab-tab-bar__scroll,
+.dotab-tab-bar__list {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 4px;
+  background: none;
+  border: none;
+  color: var(--dotab-text-muted);
+  cursor: pointer;
+}
+.dotab-tab-bar__scroll {
+  font-size: 18px;
+  line-height: 1;
+}
+.dotab-tab-bar__scroll:disabled {
+  color: var(--dotab-text-faint);
+  opacity: 0.5;
+  cursor: default;
+}
+.dotab-tab-bar__list {
+  font-size: 12px;
+  padding: 0 6px;
+  border-left: 1px solid var(--dotab-border);
+}
+.dotab-tab-bar__scroll:hover:not(:disabled),
+.dotab-tab-bar__list:hover {
+  color: var(--dotab-text);
+}
+.dotab-tab-bar__count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The strip shows no scrollbar of its own: its buttons and the wheel scroll it, and the heading
+   keeps one height whatever the strip holds. */
+.dotab-tab-strip {
+  display: flex;
+  align-items: stretch;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dotab-tab-strip::-webkit-scrollbar {
+  display: none;
+}
+/* A tab gives up room to the others down to its least width, then the strip scrolls. */
 .dotab-tab-strip__tab {
   display: flex;
   align-items: center;
   border-right: 1px solid var(--dotab-border);
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 96px;
 }
 /* The tab in front of its window: a tinted ground, a weightier label and a line along its top. */
 .dotab-tab-strip__tab--active {
@@ -498,6 +551,8 @@
 .dotab-tab-strip__select {
   display: flex;
   align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
   gap: 6px;
   background: none;
   border: none;
@@ -519,6 +574,18 @@
   overflow: hidden;
   visibility: hidden;
   font-weight: 600;
+}
+/* A title is cut with an ellipsis past 28 characters' width, or sooner when the strip is full; the
+   whole name is the tab's tooltip. */
+.dotab-tab-strip__title {
+  min-width: 0;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dotab-tab-strip__glyph,
+.dotab-tab-strip__select .dotab-link-badge {
+  flex: none;
 }
 /* A tab named after what it shows (a file): a long name is shortened on the strip, and whole in the tooltip. */
 .dotab-tab-strip__title--name {
@@ -596,6 +663,83 @@
   border-radius: var(--dotab-radius);
   padding: 3px 6px;
   font-size: 12.5px;
+}
+
+/* ── A menu of the desk ───────────────────────────────────────────────────────────────────── */
+
+/* A tab's menu, a window's, the list of a window's tabs: drawn over the page at a place inside the
+   viewport, towards the side that has room, scrolling when it is taller than the room. */
+.dotab-menu {
+  position: fixed;
+  z-index: 40;
+  min-width: 200px;
+  max-width: min(28rem, calc(100vw - 8px));
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border-strong);
+  border-radius: var(--dotab-radius);
+  box-shadow: var(--dotab-shadow-menu);
+}
+.dotab-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  background: none;
+  border: none;
+  border-radius: var(--dotab-radius);
+  color: var(--dotab-text);
+  cursor: pointer;
+  text-align: left;
+}
+.dotab-menu__item:hover:not(:disabled),
+.dotab-menu__item:focus {
+  background: var(--dotab-accent-soft);
+  outline: none;
+}
+.dotab-menu__item:focus-visible {
+  outline: 2px solid var(--dotab-accent);
+  outline-offset: -2px;
+}
+.dotab-menu__item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* In a menu of choices the one in force is marked twice: a tick and the house weight. */
+.dotab-menu__item[aria-checked]::before {
+  content: '';
+  flex: none;
+  width: 1em;
+}
+.dotab-menu__item[aria-checked='true'] {
+  font-weight: 600;
+}
+.dotab-menu__item[aria-checked='true']::before {
+  content: '✓';
+}
+.dotab-menu__item--separated {
+  margin-top: 4px;
+  box-shadow: 0 -3px 0 -2px var(--dotab-border);
+}
+.dotab-menu__glyph {
+  flex: none;
+  font-family: var(--dotab-font-mono);
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: var(--dotab-radius);
+  background: var(--dotab-bg-panel-muted);
+  border: 1px solid var(--dotab-border);
+}
+.dotab-menu__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ── The launcher ─────────────────────────────────────────────────────────────────────────── */

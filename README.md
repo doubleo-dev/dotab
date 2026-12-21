@@ -17,7 +17,8 @@ other programs can share it. It is a library with no run-time dependency but Rea
   closes into its neighbour. It is a tiling, not a floating-window manager.
 - **Tabs.** Each window has a tab strip ending in a "+" launcher that lists the surfaces on offer.
   Tabs reorder within a strip, move between windows, and split a window when dropped on one of its
-  edges. A tab type opens once or many times, as it declares. Every open tab stays mounted, so
+  edges. A strip whose tabs do not fit scrolls, with a button at each end and a list of every tab
+  of the window, and its "+" stays in view. A tab type opens once or many times, as it declares. Every open tab stays mounted, so
   nothing a person set up is lost by looking at another tab, and one tab that fails shows a panel
   with a retry while every other goes on working. A surface loaded on demand that failed to load
   is loaded again by that retry.

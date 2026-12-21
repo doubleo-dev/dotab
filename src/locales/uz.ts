@@ -28,5 +28,8 @@ export const uz: DotabAllLabels = {
   refresh: 'Hammasini yangilash',
   refreshing: 'Yangilanmoqda…',
   language: 'Til',
+  scrollTabsStart: 'Oldingi varaqlarga',
+  scrollTabsEnd: 'Keyingi varaqlarga',
+  tabList: 'Bu oynaning barcha {count} ta varagʻi',
   linkGroupNames: ['Qahrabo', 'Feruza', 'Binafsha', 'Och yashil', 'Pushti', 'Kulrang', 'Zangori', 'Marjon'],
 };

@@ -47,6 +47,11 @@ export interface DotabLabels {
  * hands them to the provider with the others; any it leaves out are English.
  */
 export interface DotabExtraLabels {
+  /** The buttons at the ends of a strip whose tabs do not fit, which scroll it back and on. */
+  readonly scrollTabsStart: string;
+  readonly scrollTabsEnd: string;
+  /** The button that lists every tab of a window; `{count}` is how many there are. */
+  readonly tabList: string;
   /**
    * The names a new link group is given, one for each of the eight tints in order (Amber, Cyan,
    * Violet, Lime, Rose, Slate, Teal, Coral in English). A group keeps the name it was given when
@@ -57,6 +62,14 @@ export interface DotabExtraLabels {
 
 /** Every word of the desk: the first set and those added since. */
 export type DotabAllLabels = DotabLabels & DotabExtraLabels;
+
+/**
+ * A word with its blanks filled: each `{name}` of `template` by the value of that name
+ * (`formatLabel('All {count} tabs', { count: 16 })`). A name with no value is left as it stands.
+ */
+export function formatLabel(template: string, values: Readonly<Record<string, string | number>>): string {
+  return template.replace(/\{([a-z]+)\}/gi, (whole, name: string) => (Object.hasOwn(values, name) ? String(values[name]) : whole));
+}
 
 /** English, the set every other falls back to. */
 export const DEFAULT_LABELS: DotabAllLabels = {
@@ -86,5 +99,8 @@ export const DEFAULT_LABELS: DotabAllLabels = {
   refresh: 'Refresh everything',
   refreshing: 'Refreshing…',
   language: 'Language',
+  scrollTabsStart: 'Scroll the tabs back',
+  scrollTabsEnd: 'Scroll the tabs on',
+  tabList: 'All {count} tabs of this window',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

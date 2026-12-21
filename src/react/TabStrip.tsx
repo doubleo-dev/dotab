@@ -1,9 +1,10 @@
-import { useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from 'react';
 
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import { tabTitle } from '../core/tabTitle.ts';
-import { DEFAULT_LABELS, type DotabLabels } from '../locales/labels.ts';
+import { DEFAULT_LABELS, formatLabel, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
 import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
+import { DeskMenu } from './DeskMenu.tsx';
 import { paletteSlot, tabGlyph, tabNameOf, type TabTypeDefinition } from './types.ts';
 
 /**
@@ -50,21 +51,100 @@ export interface TabStripProps {
   readonly onDropTab: (tabId: string, fromWindowId: string, index: number) => void;
   /** The trailing "+": the launcher widget, handed in so this strip stays free of session logic. */
   readonly launcher?: ReactNode;
-  readonly labels?: DotabLabels;
+  /** The desk's words; the ones added since the first set may be left out (English). */
+  readonly labels?: DotabLabels & Partial<DotabExtraLabels>;
   readonly dragScope?: string;
 }
 
+/** What the strip knows of its own scroll: whether its tabs do not fit, and whether it stands at an end. */
+interface StripScroll {
+  readonly overflows: boolean;
+  readonly atStart: boolean;
+  readonly atEnd: boolean;
+}
+
+const FITS: StripScroll = { overflows: false, atStart: true, atEnd: true };
+
+/** How much of the strip's width a press of a scroll button moves it by. */
+const SCROLL_STEP = 0.8;
+
 /**
- * One window's tab strip: a button per tab carrying the type glyph, the link-group colour badge
- * and a close control, HTML5 drag-and-drop to reorder within the strip and to move between
- * windows, the trailing launcher slot, and overflow scrolling (CSS `overflow-x`). Presentation
- * only: every mutation is a callback the session hook hands down; the only local state is the
- * drop-target highlight, which is drag presentation, not session state.
+ * One window's tab strip: a tab per id carrying the type glyph, the title, the link-group colour
+ * badge and a close control; HTML5 drag-and-drop to reorder within the strip and to move between
+ * windows; and the trailing launcher slot.
+ *
+ * Tabs keep a least and a greatest width: a title past 28 characters' width, or squeezed by a
+ * full strip, is cut with an ellipsis, and every tab carries its whole name as its tooltip. When
+ * the tabs do not fit even at their least width the strip scrolls: a button at each end scrolls
+ * it back and on (the wheel does too), and a button lists every tab of the window, with their
+ * count, to bring one to the front. The "+" stands outside the scrolling part, always in view,
+ * and the tab that comes to the front is scrolled into view.
+ *
+ * Presentation only: every mutation is a callback the session hook hands down; the local state is
+ * the drop-target highlight, the strip's scroll and which menu is open.
  */
 export function TabStrip(props: TabStripProps) {
-  const labels = props.labels ?? DEFAULT_LABELS;
+  const labels = { ...DEFAULT_LABELS, ...props.labels };
   const dragType = dragTypes(props.dragScope ?? DEFAULT_DRAG_SCOPE).tab;
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [scroll, setScroll] = useState<StripScroll>(FITS);
+  const [listOpen, setListOpen] = useState<DOMRect | null>(null);
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLButtonElement | null>(null);
+
+  const measure = useCallback(() => {
+    const strip = stripRef.current;
+    if (strip === null) return;
+    const overflows = strip.scrollWidth > strip.clientWidth + 1;
+    const next = overflows
+      ? { overflows, atStart: strip.scrollLeft <= 1, atEnd: strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1 }
+      : FITS;
+    setScroll((previous) => (previous.overflows === next.overflows && previous.atStart === next.atStart && previous.atEnd === next.atEnd ? previous : next));
+  }, []);
+
+  // Measured after every render (a tab came, went or was renamed) and whenever the strip resizes.
+  useLayoutEffect(measure);
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (strip === null || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  // The wheel scrolls a strip that does not fit sideways, as its buttons do.
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (strip === null) return;
+    function onWheel(event: WheelEvent) {
+      if (strip === null || strip.scrollWidth <= strip.clientWidth + 1 || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      event.preventDefault();
+      strip.scrollLeft += event.deltaY;
+    }
+    strip.addEventListener('wheel', onWheel, { passive: false });
+    return () => strip.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // The tab that comes to the front is brought into view, within the strip alone: nothing around
+  // it (the plane, the page) is scrolled for it.
+  const { activeTabId } = props;
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    if (strip === null || activeTabId === null) return;
+    const tab = [...strip.children].find((child) => (child as HTMLElement).dataset.tabId === activeTabId);
+    if (tab === undefined) return;
+    const box = strip.getBoundingClientRect();
+    const rect = tab.getBoundingClientRect();
+    if (rect.left < box.left) strip.scrollLeft -= box.left - rect.left;
+    else if (rect.right > box.right) strip.scrollLeft += rect.right - box.right;
+  }, [activeTabId, props.tabIds.length]);
+
+  function scrollBy(direction: 1 | -1) {
+    const strip = stripRef.current;
+    if (strip === null) return;
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    strip.scrollBy({ left: direction * strip.clientWidth * SCROLL_STEP, behavior: still ? 'auto' : 'smooth' });
+  }
 
   function handleDragStart(event: ReactDragEvent, tabId: string) {
     event.dataTransfer.setData(dragType, tabDragPayload(props.windowId, tabId));
@@ -87,77 +167,151 @@ export function TabStrip(props: TabStripProps) {
     props.onDropTab(payload.tabId, payload.fromWindowId, index);
   }
 
+  /** What each tab of the strip is drawn from. */
+  const entries = props.tabIds.flatMap((tabId) => {
+    const tab = props.tabs.find((record) => record.id === tabId);
+    // A strip id without a record means the tree and the tab list disagree; draw nothing for it
+    // rather than crash the window.
+    if (!tab) return [];
+    const definition = props.typeOf(tab.typeId);
+    const typeTitle = definition ? definition.title : tab.typeId;
+    const title = tabTitle(tab, typeTitle, tabNameOf(definition, tab));
+    return [{
+      tabId,
+      title,
+      // A tab named after what it shows says its kind with its name; every tab its whole name.
+      tooltip: title.named ? `${typeTitle}: ${title.text}` : title.text,
+      glyph: tabGlyph(definition),
+      group: props.linkGroups.find((candidate) => candidate.members.includes(tabId)) ?? null,
+    }];
+  });
+  const listLabel = formatLabel(labels.tabList, { count: entries.length });
+
   return (
+    // Dropped on the bar beyond the last tab, a tab goes to the strip's end.
     <div
-      className="dotab-tab-strip"
-      role="tablist"
+      className="dotab-tab-bar"
       onDragOver={(event) => handleDragOver(event, props.tabIds.length)}
       onDrop={(event) => handleDrop(event, props.tabIds.length)}
       onDragLeave={() => setDropIndex(null)}
     >
-      {props.tabIds.map((tabId, index) => {
-        const tab = props.tabs.find((record) => record.id === tabId);
-        // A strip id without a record means the tree and the tab list disagree; render nothing
-        // for it rather than crash the window.
-        if (!tab) return null;
-        const definition = props.typeOf(tab.typeId);
-        const group = props.linkGroups.find((candidate) => candidate.members.includes(tabId)) ?? null;
-        const typeTitle = definition ? definition.title : tab.typeId;
-        const title = tabTitle(tab, typeTitle, tabNameOf(definition, tab));
-        const active = tabId === props.activeTabId;
-        const glyph = tabGlyph(definition);
-        return (
-          <div
-            key={tabId}
-            role="tab"
-            aria-selected={active}
-            data-tab-id={tabId}
-            className={[
-              'dotab-tab-strip__tab',
-              active ? 'dotab-tab-strip__tab--active' : '',
-              dropIndex === index ? 'dotab-tab-strip__tab--drop-target' : '',
-            ].filter(Boolean).join(' ')}
-            draggable
-            onDragStart={(event) => handleDragStart(event, tabId)}
-            onDragOver={(event) => handleDragOver(event, index)}
-            onDrop={(event) => handleDrop(event, index)}
+      {scroll.overflows && (
+        <button
+          type="button"
+          className="dotab-tab-bar__scroll dotab-tab-bar__scroll--start"
+          aria-hidden="true"
+          tabIndex={-1}
+          title={labels.scrollTabsStart}
+          disabled={scroll.atStart}
+          onClick={() => scrollBy(-1)}
+        >
+          ‹
+        </button>
+      )}
+      <div
+        ref={stripRef}
+        className="dotab-tab-strip"
+        role="tablist"
+        onScroll={measure}
+        onDragOver={(event) => handleDragOver(event, props.tabIds.length)}
+        onDrop={(event) => handleDrop(event, props.tabIds.length)}
+      >
+        {entries.map(({ tabId, title, tooltip, glyph, group }, index) => {
+          const active = tabId === props.activeTabId;
+          return (
+            <div
+              key={tabId}
+              role="tab"
+              aria-selected={active}
+              data-tab-id={tabId}
+              className={[
+                'dotab-tab-strip__tab',
+                active ? 'dotab-tab-strip__tab--active' : '',
+                dropIndex === index ? 'dotab-tab-strip__tab--drop-target' : '',
+              ].filter(Boolean).join(' ')}
+              draggable
+              onDragStart={(event) => handleDragStart(event, tabId)}
+              onDragOver={(event) => handleDragOver(event, index)}
+              onDrop={(event) => handleDrop(event, index)}
+            >
+              <button type="button" className="dotab-tab-strip__select" title={tooltip} onClick={() => props.onFocusTab(tabId)}>
+                {glyph !== '' && <span className="dotab-tab-strip__glyph" aria-hidden="true">{glyph}</span>}
+                {/* The text again as an attribute: the sheet keeps the room of its weightier form with it. */}
+                <span className={`dotab-tab-strip__title${title.named ? ' dotab-tab-strip__title--name' : ''}`} data-text={title.text}>
+                  {title.text}
+                </span>
+                {group && (
+                  <span
+                    className={`dotab-link-badge dotab-link-badge--${paletteSlot(group.paletteIndex)}`}
+                    title={group.name}
+                    aria-label={group.name}
+                  />
+                )}
+              </button>
+              <button
+                type="button"
+                className="dotab-tab-strip__close"
+                aria-label={labels.closeTab}
+                title={labels.closeTab}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  props.onCloseTab(tabId);
+                }}
+              >
+                ×
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {scroll.overflows && (
+        <>
+          <button
+            type="button"
+            className="dotab-tab-bar__scroll dotab-tab-bar__scroll--end"
+            aria-hidden="true"
+            tabIndex={-1}
+            title={labels.scrollTabsEnd}
+            disabled={scroll.atEnd}
+            onClick={() => scrollBy(1)}
           >
-            <button
-              type="button"
-              className="dotab-tab-strip__select"
-              // A tab named after what it shows says its kind, and the whole name, on hover.
-              title={title.named ? `${typeTitle}: ${title.text}` : undefined}
-              onClick={() => props.onFocusTab(tabId)}
-            >
-              {glyph !== '' && <span className="dotab-tab-strip__glyph" aria-hidden="true">{glyph}</span>}
-              {/* The text again as an attribute: the sheet keeps the room of its weightier form with it. */}
-              <span className={`dotab-tab-strip__title${title.named ? ' dotab-tab-strip__title--name' : ''}`} data-text={title.text}>
-                {title.text}
-              </span>
-              {group && (
-                <span
-                  className={`dotab-link-badge dotab-link-badge--${paletteSlot(group.paletteIndex)}`}
-                  title={group.name}
-                  aria-label={group.name}
-                />
-              )}
-            </button>
-            <button
-              type="button"
-              className="dotab-tab-strip__close"
-              aria-label={labels.closeTab}
-              title={labels.closeTab}
-              onClick={(event) => {
-                event.stopPropagation();
-                props.onCloseTab(tabId);
-              }}
-            >
-              ×
-            </button>
-          </div>
-        );
-      })}
+            ›
+          </button>
+          <button
+            ref={listRef}
+            type="button"
+            className="dotab-tab-bar__list"
+            aria-haspopup="menu"
+            aria-expanded={listOpen !== null}
+            aria-label={listLabel}
+            title={listLabel}
+            onClick={(event) => setListOpen(listOpen === null ? event.currentTarget.getBoundingClientRect() : null)}
+          >
+            <span aria-hidden="true">▾</span>
+            <span className="dotab-tab-bar__count">{entries.length}</span>
+          </button>
+        </>
+      )}
       {props.launcher}
+      {listOpen !== null && (
+        <DeskMenu
+          kind="tabs"
+          label={listLabel}
+          anchor={listOpen}
+          opener={listRef.current}
+          items={entries.map(({ tabId, title, glyph }) => ({
+            id: tabId,
+            label: title.text,
+            glyph,
+            checked: tabId === props.activeTabId,
+            onSelect: () => props.onFocusTab(tabId),
+          }))}
+          onClose={(restoreFocus) => {
+            setListOpen(null);
+            if (restoreFocus) listRef.current?.focus();
+          }}
+        />
+      )}
     </div>
   );
 }
