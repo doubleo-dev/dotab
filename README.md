@@ -22,8 +22,9 @@ other programs can share it. It is a library with no run-time dependency but Rea
   Tabs reorder within a strip, move between windows, and split a window when dropped on one of its
   edges. A strip whose tabs do not fit scrolls, with a button at each end and a list of every tab
   of the window, and its "+" stays in view. A menu on each tab (the pointer's other button,
-  Shift+F10 or the Menu key) moves it to another window, splits it off into a new window to the
-  right or below, closes it, or closes the other tabs of its window: no drag is needed. A tab type opens once or many times, as it declares. Every open tab stays mounted, so
+  Shift+F10 or the Menu key) moves it to another window, one place left or right along its strip,
+  splits it off into a new window to the right or below, closes it, or closes the other tabs of
+  its window: no drag is needed. A tab type opens once or many times, as it declares. Every open tab stays mounted, so
   nothing a person set up is lost by looking at another tab, and one tab that fails shows a panel
   with a retry while every other goes on working. A surface loaded on demand that failed to load
   is loaded again by that retry.
@@ -355,8 +356,8 @@ temporary profile.
 - **A tiling, not floating windows.** Every window is a slot of the tree.
 - **Drags are the browser's own drag-and-drop**, so tabs and windows are dragged with a mouse or a
   trackpad, not by touch. Every drag has a way without one: a tab's menu moves it to another
-  window or splits it off, a window's menu (its drag handle, pressed) trades its place and sizes
-  it, and a divider takes the arrow keys. Reordering the tabs of one strip is by dragging alone.
+  window, left or right along its strip, or splits it off, a window's menu (its drag handle,
+  pressed) trades its place and sizes it, and a divider takes the arrow keys.
 - **The keyboard does what the WAI-ARIA patterns ask and no more**: the tab strips, the menus,
   the dividers and F6 between windows. A program adds any shortcut of its own.
 - **One desk's tabs stay in that desk.** A tab cannot be dragged into another program or another

@@ -35,6 +35,8 @@ export const ko: DotabAllLabels = {
   tabsOf: '{window}의 탭',
   tabMenu: '{tab} 탭 메뉴',
   moveTabTo: '{window}(으)로 옮기기',
+  moveTabLeft: '왼쪽으로 옮기기',
+  moveTabRight: '오른쪽으로 옮기기',
   splitTabRight: '오른쪽 새 창으로',
   splitTabDown: '아래쪽 새 창으로',
   closeOtherTabs: '다른 탭 모두 닫기',

@@ -24,8 +24,9 @@ Dragging a tab onto a window's **body** lights one of five zones: the left, righ
 quarter splits that window with the tab alone in the new half on that side, and the middle moves
 the tab into that window's strip. The same moves need no drag: a tab's menu (the pointer's other
 button, Shift+F10 or the Menu key) moves it to another window, named by its number and the tab it
-shows, splits it off into a new window to the right or below, closes it, or closes the other tabs
-of its window.
+shows, moves it one place left or right along its strip (the drop's own call, so the collapsed
+strip moves it as a drag along it does), splits it off into a new window to the right or below,
+closes it, or closes the other tabs of its window.
 
 From the keyboard each strip is one stop of the Tab order (the WAI-ARIA tabs pattern): the arrow
 keys move along it, Home and End go to its ends, Enter or Space bring a tab forward, Delete closes

@@ -183,28 +183,45 @@ export function Desk(props: DeskProps) {
     return `${name}: ${tabTitle(tab, type ? type.title : tab.typeId, tabNameOf(type, tab)).text}`;
   }
 
-  // After a menu's action the keyboard goes to the focused tab: the one moved, split off or left.
-  const [focusAsked, setFocusAsked] = useState(0);
+  // After a menu's action the keyboard goes to the focused tab (the one moved, split off or left),
+  // or to the tab named (one moved along its strip, which stays where it was in the focus order).
+  const [focusAsked, setFocusAsked] = useState<{ readonly count: number; readonly tabId: string | null }>({ count: 0, tabId: null });
   const focusedTabId = handle.session.focusedTabId;
   useEffect(() => {
-    if (focusAsked === 0 || focusedTabId === null) return;
-    document.getElementById(tabElementIds(idPrefix, focusedTabId).tab)?.focus();
+    const wanted = focusAsked.tabId ?? focusedTabId;
+    if (focusAsked.count === 0 || wanted === null) return;
+    document.getElementById(tabElementIds(idPrefix, wanted).tab)?.focus();
     // Asked for by a menu alone: a focus that moves for any other reason leaves the keyboard be.
   }, [focusAsked]);
-  const thenFocus = (act: () => void) => () => {
+  const thenFocus = (act: () => void, tabId: string | null = null) => () => {
     act();
-    setFocusAsked((asked) => asked + 1);
+    setFocusAsked((asked) => ({ count: asked.count + 1, tabId }));
   };
 
   /**
-   * A tab's menu: to another window, each named; into a new window to the right or below; closed,
-   * or the only tab of its window. The collapsed strip, which stands for every window and shows
-   * none, offers closing alone.
+   * A tab put at `index` of a window's strip: a drop on the strip, and Move left and Move right of
+   * its menu. The collapsed strip's positions run over every window's tabs, so there the place is
+   * found among the session's own.
+   */
+  function placeTab(window: WindowLeaf, tabId: string, index: number) {
+    handle.moveTab(plan.collapsed ? { tabId, ...collapsedDropTarget(handle.session, index) } : { tabId, toWindowId: window.id, index });
+  }
+
+  /**
+   * A tab's menu: to another window, each named; one place left or right along its strip, as a
+   * drag along it does; into a new window to the right or below; closed, or the only tab of its
+   * window. The collapsed strip, which stands for every window and shows none, offers moving along
+   * the strip and closing alone.
    */
   function tabMenuFor(window: WindowLeaf) {
     return (tabId: string): readonly DeskMenuItem[] => {
       const alone = window.tabIds.length <= 1;
+      const at = window.tabIds.indexOf(tabId);
       const items: DeskMenuItem[] = [];
+      const along: readonly DeskMenuItem[] = [
+        { id: 'move-left', label: labels.moveTabLeft, disabled: at <= 0, onSelect: thenFocus(() => placeTab(window, tabId, at - 1), tabId) },
+        { id: 'move-right', label: labels.moveTabRight, disabled: at < 0 || at >= window.tabIds.length - 1, onSelect: thenFocus(() => placeTab(window, tabId, at + 1), tabId) },
+      ];
       if (!plan.collapsed) {
         for (const slot of layout.windows) {
           if (slot.id === window.id) continue;
@@ -217,14 +234,17 @@ export function Desk(props: DeskProps) {
             }),
           });
         }
+        items.push({ ...along[0]!, separated: items.length > 0 }, along[1]!);
         items.push({
-          id: 'split-right', label: labels.splitTabRight, disabled: alone, separated: items.length > 0,
+          id: 'split-right', label: labels.splitTabRight, disabled: alone,
           onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'row', placement: 'after' })),
         });
         items.push({
           id: 'split-down', label: labels.splitTabDown, disabled: alone,
           onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'column', placement: 'after' })),
         });
+      } else {
+        items.push(...along);
       }
       items.push({ id: 'close', label: labels.closeTab, separated: items.length > 0, onSelect: thenFocus(() => handle.closeTab(tabId)) });
       if (!plan.collapsed) {
@@ -358,10 +378,7 @@ export function Desk(props: DeskProps) {
         focusedTabId={handle.session.focusedTabId}
         onFocusTab={handle.focusTab}
         onCloseTab={handle.closeTab}
-        onDropTab={(tabId, _fromWindowId, index) => handle.moveTab(
-          // The collapsed strip's positions run over every window's tabs: the drop is placed among the session's own.
-          plan.collapsed ? { tabId, ...collapsedDropTarget(handle.session, index) } : { tabId, toWindowId: window.id, index },
-        )}
+        onDropTab={(tabId, _fromWindowId, index) => placeTab(window, tabId, index)}
         onDropTabZone={(tabId, _fromWindowId, zone) => {
           // The collapsed strip offers the centre alone (`offeredDropZone`); asked again here, so no edge splits it whatever was lit.
           const split = splitForZone(offeredDropZone(zone, plan.collapsed));

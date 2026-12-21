@@ -35,6 +35,8 @@ export const kk: DotabAllLabels = {
   tabsOf: '{window} қойындылары',
   tabMenu: '{tab} қойындысының мәзірі',
   moveTabTo: '{window} ішіне жылжыту',
+  moveTabLeft: 'Солға жылжыту',
+  moveTabRight: 'Оңға жылжыту',
   splitTabRight: 'Оң жақтағы жаңа терезеге',
   splitTabDown: 'Төмендегі жаңа терезеге',
   closeOtherTabs: 'Басқа қойындыларды жабу',

@@ -583,15 +583,36 @@ const suites = {
     const menu = () => page.evaluate(`(() => { const m = document.querySelector('.dotab-menu'); if (!m) return null; const r = m.getBoundingClientRect(); return { kind: m.dataset.menu, name: m.getAttribute('aria-label'), x: Math.round(r.left), y: Math.round(r.top), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, entries: dt.all('.dotab-menu__item', m).map((e) => [e.dataset.menuItem, e.textContent, e.disabled]), focused: document.activeElement?.dataset?.menuItem ?? null }; })()`);
     const focusedTab = () => page.evaluate(`document.activeElement?.closest('[role="tab"]')?.dataset.tabId ?? null`);
 
+    // Along the strip without a drag: Move left and Move right, each disabled at its end.
+    const openOn = async (tabId) => {
+      await page.evaluate(`(() => { const r = dt.tab(${JSON.stringify(tabId)}).getBoundingClientRect(); dt.tab(${JSON.stringify(tabId)}).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 })); return true; })()`);
+      await page.waitFor('the menu', `!!document.querySelector('.dotab-menu')`);
+      await page.frames();
+      return menu();
+    };
+    const atEnd = await openOn(notesId);
+    await page.evaluate(`document.querySelector('.dotab-menu [data-menu-item="move-left"]').click()`);
+    await page.frames();
+    const movedLeft = { tabs: (await windows(page))[0].tabs, front: (await windows(page))[0].active, focus: await focusedTab() };
+    const atStart = await openOn(notesId);
+    await page.evaluate(`document.querySelector('.dotab-menu [data-menu-item="move-right"]').click()`);
+    await page.frames();
+    const movedRight = (await windows(page))[0].tabs;
+    const disabled = (seen) => seen.entries.filter(([, , off]) => off).map(([id]) => id);
+    rec.check('tabmenu.reorder', 'Move left puts the tab one place left along its strip, as a drag does, without bringing it forward and with the keyboard on it; Move right puts it back; each is disabled at its end of the strip',
+      same(disabled(atEnd), ['move-right']) && same(movedLeft, { tabs: [notesId, viewerId], front: viewerId, focus: notesId })
+        && same(disabled(atStart), ['move-left']) && same(movedRight, [viewerId, notesId]),
+      { atEnd: disabled(atEnd), movedLeft, atStart: disabled(atStart), movedRight });
+
     // The pointer's other button, on a tab behind another.
     const at = await page.evaluate(`(() => { const r = dt.tab(${JSON.stringify(notesId)}).getBoundingClientRect(); dt.tab(${JSON.stringify(notesId)}).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 })); return [Math.round(r.left + 20), Math.round(r.top + 10)]; })()`);
     await page.waitFor('the menu', `!!document.querySelector('.dotab-menu')`);
     await page.frames();
     const opened = await menu();
-    rec.check('tabmenu.pointer', "the pointer's other button opens a tab's menu where it stands: to each other window by its name, split to the right and downwards, close, close the others",
+    rec.check('tabmenu.pointer', "the pointer's other button opens a tab's menu where it stands: to each other window by its name, left and right along the strip, split to the right and downwards, close, close the others",
       opened.kind === 'tab' && opened.name === 'Menu of Notes' && opened.x === at[0] && opened.y === at[1] && opened.inside
-        && same(opened.entries.map(([id]) => id), [`move:${top.id}`, `move:${bottom.id}`, 'split-right', 'split-down', 'close', 'close-others'])
-        && opened.entries[0][1] === 'Move to Window 2: Outline' && opened.entries[1][1] === 'Move to Window 3: Tasks' && opened.entries.every(([, , disabled]) => !disabled), opened);
+        && same(opened.entries.map(([id]) => id), [`move:${top.id}`, `move:${bottom.id}`, 'move-left', 'move-right', 'split-right', 'split-down', 'close', 'close-others'])
+        && opened.entries[0][1] === 'Move to Window 2: Outline' && opened.entries[1][1] === 'Move to Window 3: Tasks' && same(disabled(opened), ['move-right']), opened);
     await page.evaluate(`document.querySelector('.dotab-menu [data-menu-item="move:${top.id}"]').click()`);
     await page.frames();
     seen = await windows(page);
@@ -632,9 +653,20 @@ const suites = {
     await page.waitFor('the menu', `!!document.querySelector('.dotab-menu')`);
     const single = await menu();
     await page.press('Escape');
-    rec.check('tabmenu.close-others', 'the Menu key opens it too, and Escape closes it with the keyboard back on the tab; Close the other tabs leaves the tab alone in its window, where a split and closing the others are then not offered',
+    rec.check('tabmenu.close-others', 'the Menu key opens it too, and Escape closes it with the keyboard back on the tab; Close the other tabs leaves the tab alone in its window, where moving along the strip, a split and closing the others are then not offered',
       escaped.menu === null && escaped.focus === viewerId && same(alone.tabs, [viewerId])
-        && same(single.entries.filter(([, , disabled]) => disabled).map(([id]) => id), ['split-right', 'split-down', 'close-others']), { escaped, alone, single });
+        && same(disabled(single), ['move-left', 'move-right', 'split-right', 'split-down', 'close-others']), { escaped, alone, single });
+
+    // The collapsed strip stands for every window: moving along it and closing alone.
+    await page.viewport(700, 900);
+    const strip = (await windows(page))[0].tabs;
+    const collapsedMenu = await openOn(strip[1]);
+    await page.evaluate(`document.querySelector('.dotab-menu [data-menu-item="move-left"]').click()`);
+    await page.frames();
+    const collapsedMoved = (await windows(page))[0].tabs;
+    await page.viewport(1440, 900);
+    rec.check('tabmenu.collapsed', 'on the collapsed strip a tab\'s menu moves it along the strip and closes it, and Move left moves it there as a drag along the strip does',
+      same(collapsedMenu.entries.map(([id]) => id), ['move-left', 'move-right', 'close']) && same(collapsedMoved, [strip[1], strip[0], ...strip.slice(2)]), { collapsedMenu, strip, collapsedMoved });
 
     quiet(page, 'tabmenu');
     await page.close();

@@ -62,6 +62,9 @@ export interface DotabExtraLabels {
    */
   readonly tabMenu: string;
   readonly moveTabTo: string;
+  /** One place left or right along the tab's own strip, as a drag along it does. */
+  readonly moveTabLeft: string;
+  readonly moveTabRight: string;
   readonly splitTabRight: string;
   readonly splitTabDown: string;
   readonly closeOtherTabs: string;
@@ -140,6 +143,8 @@ export const DEFAULT_EXTRA_LABELS: DotabExtraLabels = {
   tabsOf: 'Tabs of {window}',
   tabMenu: 'Menu of {tab}',
   moveTabTo: 'Move to {window}',
+  moveTabLeft: 'Move left',
+  moveTabRight: 'Move right',
   splitTabRight: 'Split to the right',
   splitTabDown: 'Split downwards',
   closeOtherTabs: 'Close the other tabs',

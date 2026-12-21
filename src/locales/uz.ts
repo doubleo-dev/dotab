@@ -35,6 +35,8 @@ export const uz: DotabAllLabels = {
   tabsOf: '{window} varaqlari',
   tabMenu: '{tab} varagʻi menyusi',
   moveTabTo: '{window}ga koʻchirish',
+  moveTabLeft: 'Chapga surish',
+  moveTabRight: 'Oʻngga surish',
   splitTabRight: 'Oʻngdagi yangi oynaga',
   splitTabDown: 'Pastdagi yangi oynaga',
   closeOtherTabs: 'Boshqa varaqlarni yopish',
