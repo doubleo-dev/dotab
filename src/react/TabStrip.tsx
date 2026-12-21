@@ -63,6 +63,11 @@ export interface TabStripProps {
    * on it. Without it a tab has no menu and the browser's own is left alone.
    */
   readonly tabMenu?: (tabId: string) => readonly DeskMenuItem[];
+  /**
+   * Asked when the keyboard's tab closes and the strip holds no other to give it to (Delete on a
+   * window's last tab): the desk then puts the keyboard where its focus now is.
+   */
+  readonly onKeyboardLeft?: () => void;
 }
 
 /** What the strip knows of its own scroll: whether its tabs do not fit, and whether it stands at an end. */
@@ -234,6 +239,8 @@ export function TabStrip(props: TabStripProps) {
       focusNext.current = neighbour;
       setRoving(neighbour);
       props.onCloseTab(tabId);
+      // The window's last tab: its window may go with it, and the desk says where the keyboard goes.
+      if (neighbour === null) props.onKeyboardLeft?.();
     } else return;
     event.preventDefault();
   }

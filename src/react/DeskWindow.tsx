@@ -73,6 +73,8 @@ export interface DeskWindowProps {
    * dragged; without it the control is a drag handle alone.
    */
   readonly windowMenu?: () => readonly DeskMenuItem[];
+  /** Asked when Delete closes the window's last tab: the desk puts the keyboard where its focus now is. */
+  readonly onKeyboardLeft?: () => void;
   /** A link-group control for the tab in front, drawn in the heading between the strip and the controls. */
   readonly linkControl?: ReactNode;
 }
@@ -208,6 +210,7 @@ export function DeskWindow(props: DeskWindowProps) {
           windowName={props.name}
           idPrefix={props.idPrefix}
           tabMenu={props.tabMenu}
+          onKeyboardLeft={props.onKeyboardLeft}
         />
         {props.linkControl !== undefined && props.linkControl !== null && props.linkControl !== false && (
           <div className="dotab-window__link">{props.linkControl}</div>

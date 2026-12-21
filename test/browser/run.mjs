@@ -601,6 +601,25 @@ const suites = {
     rec.check('keyboard.f6', 'F6 takes the keyboard from a tab\'s body to the tab in front of the next window, and on round the desk; Shift+F6 goes back',
       fromBody === seen[1].id && onward === seen[2].id && round === seen[0].id && back.window === seen[2].id && back.tab === seen[2].active, { fromBody, onward, round, back, order: seen.map((w) => w.id) });
 
+    // Delete on a window's last tab: the window goes, and the keyboard goes where the desk's focus is.
+    seen = await windows(page);
+    const lone = seen[2].tabs[0];
+    await page.evaluate(`dt.tab(${JSON.stringify(lone)}).focus()`);
+    await page.press('Delete');
+    await page.frames();
+    await page.frames();
+    const afterLast = { windows: (await windows(page)).length, role: await page.evaluate(`document.activeElement?.getAttribute('role') ?? document.activeElement?.nodeName`), tab: await focusedTab() };
+    await page.evaluate(`dt.close(dt.windows()[1].tabs[0])`);
+    await page.frames();
+    const only = (await windows(page))[0].tabs[0];
+    await page.evaluate(`dt.tab(${JSON.stringify(only)}).focus()`);
+    await page.press('Delete');
+    await page.frames();
+    await page.frames();
+    const afterAll = await page.evaluate(`({ empty: !!document.querySelector('.dotab-window__empty'), launcher: !!document.activeElement?.closest('.dotab-window__empty .dotab-launcher'), body: document.activeElement === document.body })`);
+    rec.check('keyboard.delete-last', "Delete on a window's last tab takes the keyboard to the desk's focused tab, and on the desk's last tab to the empty window's launcher, never to the page's body",
+      afterLast.windows === 2 && afterLast.role === 'tab' && afterLast.tab !== null && afterAll.empty && afterAll.launcher && !afterAll.body, { afterLast, afterAll });
+
     quiet(page, 'keyboard');
     await page.close();
   },

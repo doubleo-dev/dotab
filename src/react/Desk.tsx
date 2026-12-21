@@ -183,19 +183,25 @@ export function Desk(props: DeskProps) {
     return `${name}: ${tabTitle(tab, type ? type.title : tab.typeId, tabNameOf(type, tab)).text}`;
   }
 
-  // After a menu's action the keyboard goes to the focused tab (the one moved, split off or left),
-  // or to the tab named (one moved along its strip, which stays where it was in the focus order).
+  // After a menu's action, or Delete on a window's last tab, the keyboard goes to the focused tab
+  // (the one moved, split off or left), or to the tab named (one moved along its strip, which stays
+  // where it was in the focus order); with no tab to go to, to an empty window's launcher, as F6.
   const [focusAsked, setFocusAsked] = useState<{ readonly count: number; readonly tabId: string | null }>({ count: 0, tabId: null });
   const focusedTabId = handle.session.focusedTabId;
+  const deskRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
+    if (focusAsked.count === 0) return;
     const wanted = focusAsked.tabId ?? focusedTabId;
-    if (focusAsked.count === 0 || wanted === null) return;
-    document.getElementById(tabElementIds(idPrefix, wanted).tab)?.focus();
-    // Asked for by a menu alone: a focus that moves for any other reason leaves the keyboard be.
+    const tab = wanted === null ? null : document.getElementById(tabElementIds(idPrefix, wanted).tab);
+    (tab ?? deskRef.current?.querySelector<HTMLElement>('.dotab-window__empty button'))?.focus();
+    // Asked for alone: a focus that moves for any other reason leaves the keyboard be.
   }, [focusAsked]);
+  const askFocus = useCallback((tabId: string | null = null) => {
+    setFocusAsked((asked) => ({ count: asked.count + 1, tabId }));
+  }, []);
   const thenFocus = (act: () => void, tabId: string | null = null) => () => {
     act();
-    setFocusAsked((asked) => ({ count: asked.count + 1, tabId }));
+    askFocus(tabId);
   };
 
   /**
@@ -371,6 +377,7 @@ export function Desk(props: DeskProps) {
         idPrefix={idPrefix}
         tabMenu={tabMenuFor(window)}
         windowMenu={windowMenuFor(window)}
+        onKeyboardLeft={askFocus}
         linkControl={linkControlFor(window)}
         tabs={handle.session.tabs}
         linkGroups={handle.session.linkGroups}
@@ -399,7 +406,7 @@ export function Desk(props: DeskProps) {
   }
 
   return (
-    <div className={`dotab-desk${props.className ? ` ${props.className}` : ''}`} onKeyDown={onDeskKeyDown}>
+    <div ref={deskRef} className={`dotab-desk${props.className ? ` ${props.className}` : ''}`} onKeyDown={onDeskKeyDown}>
       {/* The tab bodies come after ALL the window chrome in document order, so the keyboard (Tab)
           and a screen reader reach every window's strip and controls before any body, whatever
           the windows' visual arrangement. Interleaving them would move a body among its siblings
