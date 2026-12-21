@@ -131,6 +131,25 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
       holds('--dotab-text-faint', '--dotab-border', colour('--dotab-border'), 3);
     });
 
+    test('a toggle of the bar that is on reads at 4.5:1 in the accent\'s ink for text, on its own ground; its edge stands at 3:1 on the bar', () => {
+      holds('--dotab-accent-strong', 'a button of the bar (--dotab-bg-panel)', colour('--dotab-bg-panel'), 4.5);
+      holds('--dotab-accent', 'the bar (--dotab-bg-raised)', raised, 3);
+    });
+
+    test("the focus rings stand at 3:1: a menu's entry on the menu and on its tinted ground, a divider's on the windows beside it", () => {
+      holds('--dotab-accent-strong', 'a menu (--dotab-bg-raised)', raised, 3);
+      holds('--dotab-accent-strong', "a menu's entry in hand (--dotab-accent-soft over the menu)", over(colour('--dotab-accent-soft'), raised), 3);
+      holds('--dotab-accent-strong', 'a window (--dotab-bg-panel)', colour('--dotab-bg-panel'), 3);
+      for (const [name, ground] of Object.entries(headings)) holds('--dotab-accent-strong', name, ground, 3);
+    });
+
+    test("under the pointer, a close mark (in the danger colour) stands at 3:1 on every ground of a window's heading, and the \"+\" (in the accent) on the heading it stands on, beside the tabs", () => {
+      for (const [name, ground] of Object.entries(headings)) {
+        holds('--dotab-danger', name, ground, 3);
+        if (!fronts.includes(name)) holds('--dotab-accent', name, ground, 3);
+      }
+    });
+
     test("the lines of what is in front stand at 3:1: the focused window's across its heading, the front tab's on the tab", () => {
       holds('--dotab-accent', "the focused window's heading", headings["the focused window's heading"]!, 3);
       for (const name of fronts) holds('--dotab-accent-strong', name, headings[name]!, 3);

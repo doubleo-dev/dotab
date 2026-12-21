@@ -70,8 +70,10 @@ A state is never shown by colour alone: a word or a shape says it too.
 Every colour is held to its contrast, in both themes, by `test/contrast.test.ts`, which computes
 the ratios from the tokens themselves. Text reads at 4.5:1 or more on every surface it is drawn on
 (the four `--dotab-bg…` tokens, a window's heading, focused or not, and a state's ink on its own
-soft ground); the label on the accent and on the danger colour does too. What is not text but
-must be seen (a close mark, a window control, the divider's grip, a field's edge, the lines that
+soft ground); the label on the accent and on the danger colour (a primary button, a destructive
+confirmation) does too, and the label of a toggle of the bar that is on. What is not text but
+must be seen (a close mark, at rest and under the pointer, the "+", a window control, the
+divider's grip, a field's edge, the focus rings of a menu's entry and of a divider, the lines that
 mark the focused window and the tab in front) stands at 3:1 or more. A program that sets tokens
 again takes that care over.
 
