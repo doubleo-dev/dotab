@@ -320,6 +320,9 @@ export function Desk(props: DeskProps) {
   /** F6 and Shift+F6: the keyboard to the next window, or the one before. */
   function onDeskKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'F6' || event.altKey || event.ctrlKey || event.metaKey) return;
+    // Taken already, or come through a portal from what is drawn outside the desk (a dialog of a
+    // program's, one of the desk's own menus): not the desk's to act on.
+    if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
     const order = layout.windows.map((slot) => slot.id);
     const here = whereFocusIs(event.target as Element);
     const at = here === null ? -1 : order.indexOf(here);

@@ -622,6 +622,22 @@ const suites = {
     rec.check('keyboard.f6', 'F6 takes the keyboard from a tab\'s body to the tab in front of the next window, and on round the desk; Shift+F6 goes back',
       fromBody === seen[1].id && onward === seen[2].id && round === seen[0].id && back.window === seen[2].id && back.tab === seen[2].active, { fromBody, onward, round, back, order: seen.map((w) => w.id) });
 
+    // F6 taken already by what a tab holds, and F6 come through a portal from a menu, are not the desk's.
+    await page.evaluate(`(() => { window.__takeF6 = (event) => { if (event.key === 'F6') event.preventDefault(); }; dt.body(${JSON.stringify(viewerId)}).addEventListener('keydown', window.__takeF6); return true; })()`);
+    await page.evaluate(`${inTab(viewerId, '[data-line="3"]')}.focus()`);
+    await page.press('F6');
+    const taken = await page.evaluate(`document.activeElement?.closest('.dotab-tab-body')?.dataset.tabId ?? null`);
+    await page.evaluate(`dt.body(${JSON.stringify(viewerId)}).removeEventListener('keydown', window.__takeF6)`);
+    await page.evaluate(`document.querySelector('.dotab-window[data-window-id="${seen[0].id}"] .dotab-window__drag-handle').focus()`);
+    await page.press('Enter');
+    await page.waitFor('the window menu', `!!document.querySelector('.dotab-menu[data-menu="window"]')`);
+    await page.frames();
+    await page.press('F6');
+    const inMenu = await page.evaluate(`document.activeElement?.closest('.dotab-menu') ? document.activeElement.dataset.menuItem : null`);
+    await page.press('Escape');
+    rec.check('keyboard.f6-guarded', 'F6 that something in a tab has taken already, or that comes through a portal from one of the desk\'s menus, moves nothing',
+      taken === viewerId && inMenu !== null, { taken, inMenu });
+
     // Delete on a window's last tab: the window goes, and the keyboard goes where the desk's focus is.
     seen = await windows(page);
     const lone = seen[2].tabs[0];
