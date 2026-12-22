@@ -586,8 +586,10 @@ a.dotab-topbar__identity {
   color: var(--dotab-text);
   font-weight: 600;
 }
-/* A title keeps the width of its weightier form, so a tab neither grows nor shrinks as it comes
-   to the front or leaves it, and the tabs after it stay where the pointer found them. */
+/* A title keeps the width of its weightier form, so in a strip with room a tab neither grows nor
+   shrinks as it comes to the front or leaves it, and the tabs after it stay where the pointer
+   found them. (In a full strip the tab in front keeps its own width and the others give up room,
+   so a tab coming to the front moves those after it.) */
 .dotab-tab-strip__title::after {
   content: attr(data-text);
   display: block;
