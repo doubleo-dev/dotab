@@ -114,12 +114,17 @@ export function TabLauncher(props: TabLauncherProps) {
     };
   }, [props.inline, open, reposition]);
 
+  // A choice gives the keyboard back to the "+" before the menu goes, as Tab does: the entry that
+  // held it goes with the menu, and the keyboard would fall to the page. What a choice opens may
+  // take it on from there.
   function choose(typeId: string) {
+    if (!props.inline) toggleRef.current?.focus();
     setOpen(false);
     props.onOpen(typeId);
   }
 
   function chooseEntry(entry: LauncherEntry) {
+    if (!props.inline) toggleRef.current?.focus();
     setOpen(false);
     props.onChooseEntry?.(entry);
   }

@@ -35,7 +35,8 @@ keys move along it, Home and End go to its ends, Enter or Space bring a tab forw
 it (a window's last tab gives the keyboard to the desk's focused tab, or to an empty window's
 launcher); F6 and Shift+F6 go from window to window. With Alt, Ctrl or the command key, and Delete
 with Shift, a key is left to the browser. Tab in a menu closes it and goes on from where it was
-opened; a menu with nothing to choose holds the keyboard itself, so Escape always closes it, and
+opened, and a choice in a "+" launcher gives the keyboard back to the "+" (what the choice opens
+may take it on); a menu with nothing to choose holds the keyboard itself, so Escape always closes it, and
 a window whose menu would offer nothing (the lone window of a desk) has none. A strip whose tabs
 do not fit, even at their least width, scrolls by a button at each end and by the wheel, and a
 button lists every tab of the window in a menu; the "+" stays in view, and every menu opens

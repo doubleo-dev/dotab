@@ -1086,6 +1086,56 @@ const suites = {
       refused.windows === 3 && !refused.menu && refused.chosen === 2 && refused.told === 1 && refused.uncaught === 0, refused);
     await refusing.close();
 
+    // A choice by the keyboard gives the keyboard back to the "+" when the program opens nothing
+    // there (Enter, then Space), and the menu of types does the same.
+    const keys = await open('/?launcher=many');
+    const keysWindow = (await windows(keys))[0].id;
+    const plusOf = (windowId) => `document.querySelector('.dotab-window[data-window-id="${windowId}"] .dotab-launcher__toggle')`;
+    const afterKey = async (target, windowId, key, path = '') => {
+      await target.evaluate(`${plusOf(windowId)}.focus()`);
+      await target.press('Enter');
+      await target.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+      await target.frames();
+      if (path !== '') await target.press(path);
+      await target.press(key);
+      await target.frames();
+      return target.evaluate(`({ menu: !!document.querySelector('body > .dotab-launcher__menu'), plus: document.activeElement === ${plusOf(windowId)} })`);
+    };
+    const byEnter = await afterKey(keys, keysWindow, 'Enter');
+    const bySpace = await afterKey(keys, keysWindow, ' ', 'ArrowDown');
+    const chosenByKeys = (await chosen(keys)).map((c) => c.id);
+    quiet(keys, 'entries.keys');
+    await keys.close();
+    const typed = await open('/');
+    const typedWindow = (await windows(typed))[1].id;
+    const byType = await afterKey(typed, typedWindow, 'Enter', 'Home');
+    quiet(typed, 'entries.types');
+    await typed.close();
+    rec.check('entries.focus-after-choice', 'after a choice by Enter or by Space the keyboard is back on the "+", in a launcher of entries whose program opens nothing and in the launcher of types alike, never on the page',
+      same(byEnter, { menu: false, plus: true }) && same(bySpace, { menu: false, plus: true }) && same(chosenByKeys, ['entry-1', 'entry-2']) && same(byType, { menu: false, plus: true }),
+      { byEnter, bySpace, chosenByKeys, byType });
+
+    // The list read as the "+" opened holds while it stays open, whatever entries() would answer now.
+    const held = await open('/?launcher=counting');
+    const heldWindow = (await windows(held))[1].id;
+    await held.evaluate(`${plusOf(heldWindow)}.click()`);
+    await held.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+    const atOpen = await held.evaluate(`document.querySelector('body > .dotab-launcher__menu .dotab-launcher__detail').textContent`);
+    await held.evaluate(`(() => { demoLog.reads += 5; dt.select(dt.windows()[0].tabs[1]); return true; })()`);
+    await held.frames();
+    await held.frames();
+    const whileOpen = await held.evaluate(`document.querySelector('body > .dotab-launcher__menu')?.querySelector('.dotab-launcher__detail').textContent ?? null`);
+    await held.evaluate(`${plusOf(heldWindow)}.click()`);
+    await held.frames();
+    await held.evaluate(`${plusOf(heldWindow)}.click()`);
+    await held.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+    const reopened = await held.evaluate(`document.querySelector('body > .dotab-launcher__menu .dotab-launcher__detail').textContent`);
+    await held.press('Escape');
+    quiet(held, 'entries.held');
+    await held.close();
+    rec.check('entries.held-while-open', 'the list read as the "+" opened holds while it stays open, though the desk redraws and entries() would answer otherwise; opened again, it is read again',
+      atOpen === whileOpen && reopened !== atOpen, { atOpen, whileOpen, reopened });
+
     // Without the option the launcher is the launcher of types it was.
     const plain = await open('/');
     const [any] = await windows(plain);
