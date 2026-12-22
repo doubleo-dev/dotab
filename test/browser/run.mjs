@@ -1163,6 +1163,26 @@ const suites = {
         // Chrome gives the name as the heading is drawn, in its small capitals.
         && ofEntries.name?.toLowerCase() === 'handbooks' && ofTypes.name?.toLowerCase() === 'work', { ofEntries, ofTypes });
 
+    // F6 reaches an empty window whose launcher lists nothing: the words of the empty list, or with
+    // a launcher of types that offers nothing, the window's first control.
+    const f6Into = async (path) => {
+      const target = await open(path);
+      const [from] = await windows(target);
+      await target.evaluate(`${control(from.id, 'Split right')}.click()`);
+      await target.frames();
+      const fresh = (await windows(target)).find((w) => w.empty);
+      await target.evaluate(`document.querySelector('.dotab-window[data-window-id="${from.id}"] [role="tab"][tabindex="0"]').focus()`);
+      await target.press('F6');
+      const landed = await target.evaluate(`({ window: document.activeElement?.closest('.dotab-window')?.dataset.windowId ?? null, what: document.activeElement?.classList.contains('dotab-launcher__empty') ? 'empty words' : document.activeElement?.closest('.dotab-window__controls') ? 'control' : document.activeElement?.nodeName })`);
+      quiet(target, `entries.f6 ${path}`);
+      await target.close();
+      return { ...landed, fresh: fresh.id };
+    };
+    const intoEmpty = await f6Into('/?launcher=empty');
+    const intoBare = await f6Into('/?offers=none');
+    rec.check('entries.f6-empty', 'F6 reaches an empty window whose launcher lists nothing: the words of an empty list of entries, or the first control of a window whose launcher of types offers nothing',
+      intoEmpty.window === intoEmpty.fresh && intoEmpty.what === 'empty words' && intoBare.window === intoBare.fresh && intoBare.what === 'control', { intoEmpty, intoBare });
+
     // Without the option the launcher is the launcher of types it was.
     const plain = await open('/');
     const [any] = await windows(plain);

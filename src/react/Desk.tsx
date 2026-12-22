@@ -106,7 +106,8 @@ export interface HeadingLinkControl<G = unknown> {
  *
  * F6 and Shift+F6, pressed with the keyboard anywhere in the desk, take it to the next window and
  * the one before, in the order the windows are laid out: to the tab in front of that window, or
- * to the launcher of an empty one.
+ * to the launcher of an empty one (the words of an empty list, or, when it offers nothing, the
+ * window's first control).
  */
 export function Desk(props: DeskProps) {
   const handle = useDotab();
@@ -394,7 +395,10 @@ export function Desk(props: DeskProps) {
     const at = here === null ? -1 : order.indexOf(here);
     const next = order[(at + (event.shiftKey ? -1 : 1) + order.length) % order.length];
     const window = next === undefined ? null : event.currentTarget.querySelector(`.dotab-window[data-window-id="${CSS.escape(next)}"]`);
-    const target = window?.querySelector<HTMLElement>('[role="tab"][tabindex="0"], .dotab-window__empty button');
+    // The tab in front, else an empty window's launcher (its first entry, or the words of an empty
+    // list), else the window's first control: there is always somewhere to go.
+    const target = window?.querySelector<HTMLElement>('[role="tab"][tabindex="0"], .dotab-window__empty button, .dotab-window__empty .dotab-launcher__empty')
+      ?? window?.querySelector<HTMLElement>('.dotab-window__controls button');
     if (target === null || target === undefined) return;
     event.preventDefault();
     target.focus();
