@@ -42,7 +42,7 @@ import { TabProvider, type TabHandle } from './tab.tsx';
 import { TabBodyLayer } from './TabBodyLayer.tsx';
 import { TabErrorBoundary } from './TabErrorBoundary.tsx';
 import { TabLauncher } from './TabLauncher.tsx';
-import { tabElementIds, tabNameOf, type LauncherCategory, type LauncherOptions, type TabTypeDefinition } from './types.ts';
+import { tabElementIds, tabNameOf, type LauncherCategory, type LauncherEntry, type LauncherOptions, type TabTypeDefinition } from './types.ts';
 import type { DotabActions } from './useDotabSession.ts';
 import { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 import { WindowPlane } from './WindowPlane.tsx';
@@ -165,11 +165,17 @@ export function Desk(props: DeskProps) {
   // through here, so none of them is refused there.
   const own = (windowId: string) => sessionWindowId(handle.session, windowId);
 
+  // The program's entries for the launchers of empty windows: read at most once a render, whatever
+  // the number of empty windows, and the same array handed to each.
+  const { launcher } = props;
+  const anyEmpty = launcher !== undefined && layout.windows.some((slot) => slot.window.activeTabId === null);
+  const inlineEntries = anyEmpty ? launcher.entries() : NO_ENTRIES;
+  const readInlineEntries = () => inlineEntries;
+
   function launcherFor(windowId: string, inline: boolean) {
-    const { launcher } = props;
     // Without the program's own launcher the props are exactly those of a launcher of types.
     const ownLauncher = launcher === undefined ? {} : {
-      entries: launcher.entries,
+      entries: inline ? readInlineEntries : launcher.entries,
       empty: launcher.empty,
       onChooseEntry: (entry: Parameters<LauncherOptions['onChoose']>[0]) => launcher.onChoose(entry, { windowId: own(windowId) }),
     };
@@ -480,6 +486,9 @@ export function Desk(props: DeskProps) {
     </div>
   );
 }
+
+/** No entry: what the launchers of empty windows are handed when there is none of them to draw. */
+const NO_ENTRIES: readonly LauncherEntry[] = [];
 
 /** The split of that id in the tree, or `null`. */
 function splitNode(node: WindowNode, splitId: string): WindowNode | null {

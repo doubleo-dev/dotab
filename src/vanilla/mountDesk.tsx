@@ -67,9 +67,12 @@ export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskPro
   readonly linkControl?: (tab: TabRecord<S>) => HeadingLinkControl<G> | null | undefined;
   /**
    * A launcher of the page's own entries in place of the tab types, on every window's "+" and in
-   * an empty window: `entries()` is read each time a launcher opens, `onChoose(entry, { windowId })`
-   * is told which entry was chosen in which window's launcher, and the page opens what it wants.
-   * See `DeskProps.launcher`.
+   * an empty window: `onChoose(entry, { windowId })` is told which entry was chosen in which
+   * window's launcher, and the page opens what it wants. See `DeskProps.launcher`.
+   *
+   * `entries()` is called while the desk renders: each time a "+" opens, and on every redraw while
+   * a window is empty (once a redraw, whatever the number of empty windows). It must be pure and
+   * cheap; a program that fetches its entries caches them on its own side.
    */
   readonly launcher?: LauncherOptions;
 }

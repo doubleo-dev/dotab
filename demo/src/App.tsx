@@ -204,7 +204,8 @@ export default function App() {
  * `?offers=none` has the launcher offer nothing (for the checks of an empty window with no entry).
  * `?launcher=documents` has the launcher list the demo's documents, grouped, in place of the types
  * (a program's own entries: choosing one opens a viewer on it in that window); `?launcher=empty`
- * lists none, and `?launcher=many` forty, for the checks of a long list.
+ * lists none, `?launcher=many` forty, for the checks of a long list, and `?launcher=counting` one
+ * entry that says how many times the entries have been read, for the checks of when they are.
  */
 const offerNothing = (): boolean => false;
 
@@ -219,6 +220,7 @@ function demoEntries(kind: string): readonly LauncherEntry[] {
       group: index === 1 ? 'Audits' : 'Handbooks',
     }));
   }
+  if (kind === 'counting') return [{ id: 'counted', label: 'Counted', detail: `read ${demoLog.reads}` }];
   if (kind === 'many') {
     return Array.from({ length: 40 }, (_, index) => ({
       id: `entry-${index + 1}`,

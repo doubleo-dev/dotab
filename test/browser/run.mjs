@@ -1036,6 +1036,22 @@ const suites = {
     quiet(many, 'entries.many');
     await many.close();
 
+    // However many windows are empty, the entries are read once a redraw and the same list handed to
+    // each: with entries that say how often they were read, two empty windows say the same.
+    const counting = await open('/?launcher=counting');
+    const firstWindow = (await windows(counting))[0].id;
+    await counting.evaluate(`${control(firstWindow, 'Split down')}.click()`);
+    await counting.frames();
+    await counting.evaluate(`${control(firstWindow, 'Split right')}.click()`);
+    await counting.frames();
+    await counting.evaluate(`dt.select(dt.windows()[0].tabs[1])`);
+    await counting.frames();
+    const said = await counting.evaluate(`dt.windows().filter((w) => w.empty).map((w) => document.querySelector('.dotab-window[data-window-id="' + w.id + '"] .dotab-window__empty .dotab-launcher__detail').textContent)`);
+    rec.check('entries.read-once', 'the entries are read once a redraw of the desk, whatever the number of empty windows, and every empty window is handed the same list',
+      said.length === 2 && said[0] === said[1], said);
+    quiet(counting, 'entries.counting');
+    await counting.close();
+
     // Without the option the launcher is the launcher of types it was.
     const plain = await open('/');
     const [any] = await windows(plain);

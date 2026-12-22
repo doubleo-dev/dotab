@@ -72,7 +72,13 @@ export interface LauncherEntry {
  * told which window's launcher was used.
  */
 export interface LauncherOptions {
-  /** The entries, read each time a launcher opens and whenever an empty window's launcher is drawn. */
+  /**
+   * The entries to list.
+   *
+   * `entries()` is called while the desk renders: each time a "+" opens, and on every redraw while
+   * a window is empty (once a redraw, whatever the number of empty windows). It must be pure and
+   * cheap; a program that fetches its entries caches them on its own side.
+   */
   readonly entries: () => readonly LauncherEntry[];
   /** An entry chosen in the launcher of `windowId` (the session's own window). */
   readonly onChoose: (entry: LauncherEntry, place: { readonly windowId: string }) => void;

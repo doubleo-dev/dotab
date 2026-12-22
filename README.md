@@ -265,8 +265,11 @@ const launcher = {
 <Desk launcher={launcher} />;      // or mountDesk(element, { types, launcher })
 ```
 
-`entries()` is read each time a launcher opens, so the list may change between openings;
-`onChoose` is told the window whose launcher was used, and dotab opens nothing itself. The menu is
+`entries()` is called while the desk renders: each time a "+" opens, and on every redraw while
+a window is empty (once a redraw, whatever the number of empty windows). It must be pure and
+cheap; a program that fetches its entries caches them on its own side. The list may change from
+one call to the next; an open "+" holds the list it was opened with. `onChoose` is told the window
+whose launcher was used, and dotab opens nothing itself. The menu is
 the launcher's own: placed inside the viewport, scrolling when the list is longer than the room,
 and worked from the keyboard the same way. Without `launcher` the "+" lists the types as before.
 
