@@ -1052,6 +1052,40 @@ const suites = {
     quiet(counting, 'entries.counting');
     await counting.close();
 
+    // A program's entries() that throws costs the launcher its entries, not the desk: the empty
+    // words, in the "+" and in an empty window, and the failure told once on the console.
+    const throwing = await open('/?launcher=throwing');
+    const throwingWindows = await windows(throwing);
+    await throwing.evaluate(`document.querySelector('.dotab-window[data-window-id="${throwingWindows[1].id}"] .dotab-launcher__toggle').click()`);
+    await throwing.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+    const broken = await throwing.evaluate(`({ empty: document.querySelector('body > .dotab-launcher__menu .dotab-launcher__empty')?.textContent ?? null })`);
+    await throwing.press('Escape');
+    await throwing.evaluate(`${control(throwingWindows[1].id, 'Split right')}.click()`);
+    await throwing.frames();
+    await throwing.evaluate(`document.querySelector('.dotab-window[data-window-id="${throwingWindows[2].id}"] .dotab-launcher__toggle').click()`);
+    await throwing.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+    await throwing.press('Escape');
+    const stood = { windows: (await windows(throwing)).length, inline: await throwing.evaluate(`document.querySelector('.dotab-window__empty .dotab-launcher__empty')?.textContent ?? null`), told: throwing.problems.filter((problem) => problem.includes('entries() threw')).length, others: throwing.problems.filter((problem) => !problem.includes('entries() threw') && !problem.includes('broke its entries')).length };
+    throwing.forget();
+    rec.check('entries.throwing', "an entries() that throws leaves the desk standing: the \"+\" and an empty window show the empty words, and the failure is told once on the console",
+      broken.empty === 'Nothing to open' && stood.windows === 4 && stood.inline === 'Nothing to open' && stood.told === 1 && stood.others === 0, { broken, stood });
+    await throwing.close();
+
+    // A program's onChoose that throws costs the choice, not the desk, and is told once.
+    const refusing = await open('/?launcher=refusing');
+    const refusingWindow = (await windows(refusing))[0].id;
+    for (let tries = 0; tries < 2; tries += 1) {
+      await refusing.evaluate(`document.querySelector('.dotab-window[data-window-id="${refusingWindow}"] .dotab-launcher__toggle').click()`);
+      await refusing.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+      await refusing.evaluate(`document.querySelector('body > .dotab-launcher__menu [data-entry-id="audit"]').click()`);
+      await refusing.frames();
+    }
+    const refused = { windows: (await windows(refusing)).length, menu: await refusing.evaluate(`!!document.querySelector('body > .dotab-launcher__menu')`), chosen: (await chosen(refusing)).length, told: refusing.problems.filter((problem) => problem.includes('onChoose() threw')).length, uncaught: refusing.problems.filter((problem) => problem.startsWith('exception')).length };
+    refusing.forget();
+    rec.check('entries.refusing', 'an onChoose that throws leaves the desk standing and the menu closed, and the failure is told once on the console, never as an uncaught error',
+      refused.windows === 3 && !refused.menu && refused.chosen === 2 && refused.told === 1 && refused.uncaught === 0, refused);
+    await refusing.close();
+
     // Without the option the launcher is the launcher of types it was.
     const plain = await open('/');
     const [any] = await windows(plain);

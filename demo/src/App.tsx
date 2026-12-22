@@ -205,7 +205,8 @@ export default function App() {
  * `?launcher=documents` has the launcher list the demo's documents, grouped, in place of the types
  * (a program's own entries: choosing one opens a viewer on it in that window); `?launcher=empty`
  * lists none, `?launcher=many` forty, for the checks of a long list, and `?launcher=counting` one
- * entry that says how many times the entries have been read, for the checks of when they are.
+ * entry that says how many times the entries have been read, for the checks of when they are;
+ * `?launcher=throwing` has `entries()` throw and `?launcher=refusing` has `onChoose` throw.
  */
 const offerNothing = (): boolean => false;
 
@@ -242,10 +243,12 @@ function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; rea
   const launcher = useMemo<LauncherOptions | undefined>(() => (listing === null ? undefined : {
     entries: () => {
       demoLog.reads += 1;
-      return demoEntries(listing);
+      if (listing === 'throwing') throw new Error('The demo broke its entries on purpose.');
+      return demoEntries(listing === 'refusing' ? 'documents' : listing);
     },
     onChoose: (entry, { windowId }) => {
       demoLog.chosen.push({ id: entry.id, windowId });
+      if (listing === 'refusing') throw new Error('The demo refused this choice on purpose.');
       if (findDocument(entry.id) !== null) {
         actions.openTab({ typeId: 'viewer', windowId, state: { kind: 'document', docId: entry.id, line: 0 } });
       }

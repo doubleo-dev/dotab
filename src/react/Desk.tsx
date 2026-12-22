@@ -168,16 +168,40 @@ export function Desk(props: DeskProps) {
   // The program's entries for the launchers of empty windows: read at most once a render, whatever
   // the number of empty windows, and the same array handed to each.
   const { launcher } = props;
+  // The program's callbacks are its own code: one that throws costs the launcher its entries (an
+  // empty list, with its words) or the choice, not the desk, and is told once on the console.
+  const reported = useRef(new Set<string>());
+  const report = (what: string, error: unknown) => {
+    if (reported.current.has(what)) return;
+    reported.current.add(what);
+    console.error(`dotab: the launcher's ${what} threw`, error);
+  };
+  const readEntries = (): readonly LauncherEntry[] => {
+    if (launcher === undefined) return NO_ENTRIES;
+    try {
+      const listed = launcher.entries();
+      return Array.isArray(listed) ? listed : NO_ENTRIES;
+    } catch (error) {
+      report('entries()', error);
+      return NO_ENTRIES;
+    }
+  };
   const anyEmpty = launcher !== undefined && layout.windows.some((slot) => slot.window.activeTabId === null);
-  const inlineEntries = anyEmpty ? launcher.entries() : NO_ENTRIES;
+  const inlineEntries = anyEmpty ? readEntries() : NO_ENTRIES;
   const readInlineEntries = () => inlineEntries;
 
   function launcherFor(windowId: string, inline: boolean) {
     // Without the program's own launcher the props are exactly those of a launcher of types.
     const ownLauncher = launcher === undefined ? {} : {
-      entries: inline ? readInlineEntries : launcher.entries,
+      entries: inline ? readInlineEntries : readEntries,
       empty: launcher.empty,
-      onChooseEntry: (entry: Parameters<LauncherOptions['onChoose']>[0]) => launcher.onChoose(entry, { windowId: own(windowId) }),
+      onChooseEntry: (entry: LauncherEntry) => {
+        try {
+          launcher.onChoose(entry, { windowId: own(windowId) });
+        } catch (error) {
+          report('onChoose()', error);
+        }
+      },
     };
     return (
       <TabLauncher
