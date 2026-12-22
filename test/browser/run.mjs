@@ -1136,6 +1136,33 @@ const suites = {
     rec.check('entries.held-while-open', 'the list read as the "+" opened holds while it stays open, though the desk redraws and entries() would answer otherwise; opened again, it is read again',
       atOpen === whileOpen && reopened !== atOpen, { atOpen, whileOpen, reopened });
 
+    // A group of a launcher's menu is a group named by its heading, and the lists between the menu
+    // and its entries say nothing of their own: in the launcher of entries and in that of types.
+    const groupsOf = async (target, windowId) => {
+      await target.evaluate(`${plusOf(windowId)}.click()`);
+      await target.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+      const shape = await target.evaluate(`(() => { const m = document.querySelector('body > .dotab-launcher__menu'); return {
+        groups: dt.all('.dotab-launcher__category', m).map((c) => ({ role: c.getAttribute('role'), named: c.getAttribute('aria-labelledby') !== null && document.getElementById(c.getAttribute('aria-labelledby'))?.textContent === c.querySelector('.dotab-launcher__category-title')?.textContent })),
+        lists: dt.all('.dotab-launcher__list, .dotab-launcher__list > li', m).every((e) => e.getAttribute('role') === 'none'),
+        tags: dt.all('.dotab-launcher__category', m).every((c) => c.tagName === 'SECTION' && c.querySelector(':scope > h3.dotab-launcher__category-title') !== null && c.querySelector(':scope > ul.dotab-launcher__list') !== null),
+      }; })()`);
+      const name = await target.accessibleName(`document.querySelector('body > .dotab-launcher__menu .dotab-launcher__category[role="group"]')`);
+      await target.press('Escape');
+      return { ...shape, name };
+    };
+    const grouped = await open('/?launcher=documents');
+    const ofEntries = await groupsOf(grouped, (await windows(grouped))[0].id);
+    quiet(grouped, 'entries.grouped');
+    await grouped.close();
+    const typesGrouped = await open('/');
+    const ofTypes = await groupsOf(typesGrouped, (await windows(typesGrouped))[0].id);
+    quiet(typesGrouped, 'entries.types-grouped');
+    await typesGrouped.close();
+    rec.check('entries.groups-named', "each heading's entries are a group named by the heading, the lists between say nothing of their own, and the elements and classes are those they were, in both launchers",
+      [ofEntries, ofTypes].every((shape) => shape.groups.length > 0 && shape.groups.every((g) => g.role === 'group' && g.named) && shape.lists && shape.tags)
+        // Chrome gives the name as the heading is drawn, in its small capitals.
+        && ofEntries.name?.toLowerCase() === 'handbooks' && ofTypes.name?.toLowerCase() === 'work', { ofEntries, ofTypes });
+
     // Without the option the launcher is the launcher of types it was.
     const plain = await open('/');
     const [any] = await windows(plain);

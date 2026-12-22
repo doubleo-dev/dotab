@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 import { placeMenu } from '../core/placement.ts';
@@ -50,6 +50,10 @@ export interface TabLauncherProps {
  * first entry; Up and Down move, Home and End go to the ends, Escape closes and gives the focus
  * back to the "+".
  *
+ * Each heading's entries are a `group` named by the heading (`aria-labelledby`), and the lists
+ * between the menu and its entries say nothing of their own (`role="none"`), so a screen reader
+ * hears the groups of the menu; entries under no heading are the menu's own.
+ *
  * Handed `entries`, it lists a program's own entries in place of the types, in the same menu and
  * worked the same way: under their group headings, each with its glyph and a muted second line,
  * and the `empty` words (a disabled entry) when there is none to list.
@@ -59,6 +63,9 @@ export function TabLauncher(props: TabLauncherProps) {
   const [open, setOpen] = useState(false);
   // The program's entries as read when the menu opened, so the list holds still while it is open.
   const [listed, setListed] = useState<readonly LauncherEntry[]>([]);
+  // A group of the menu is named by its heading for assistive technology: ids of the launcher's own.
+  const headingIds = useId();
+  const headingId = (index: number) => `${headingIds}-heading-${index}`;
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; maxHeight?: number }>({ top: 0, left: 0 });
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -163,11 +170,16 @@ export function TabLauncher(props: TabLauncherProps) {
         </div>
       ) : (
         launcherEntryGroups(entries).map((group, index) => (
-          <section key={group.title === null ? `\u0000${index}` : `g:${group.title}`} className="dotab-launcher__category">
-            {group.title !== null && <h3 className="dotab-launcher__category-title">{group.title}</h3>}
-            <ul className="dotab-launcher__list">
+          <section
+            key={group.title === null ? `\u0000${index}` : `g:${group.title}`}
+            className="dotab-launcher__category"
+            role={group.title === null ? 'none' : 'group'}
+            aria-labelledby={group.title === null ? undefined : headingId(index)}
+          >
+            {group.title !== null && <h3 id={headingId(index)} className="dotab-launcher__category-title">{group.title}</h3>}
+            <ul className="dotab-launcher__list" role="none">
               {group.entries.map((entry, at) => (
-                <li key={`${entry.id}\u0000${at}`}>
+                <li key={`${entry.id}\u0000${at}`} role="none">
                   <button
                     type="button"
                     role="menuitem"
@@ -197,12 +209,18 @@ export function TabLauncher(props: TabLauncherProps) {
       style={props.inline ? undefined : menuPosition}
       onKeyDown={onMenuKeyDown}
     >
-      {groups.map((group) => (
-        <section key={group.id ?? ''} className="dotab-launcher__category" data-category={group.id ?? undefined}>
-          {group.title !== null && <h3 className="dotab-launcher__category-title">{group.title}</h3>}
-          <ul className="dotab-launcher__list">
+      {groups.map((group, index) => (
+        <section
+          key={group.id ?? ''}
+          className="dotab-launcher__category"
+          data-category={group.id ?? undefined}
+          role={group.title === null ? 'none' : 'group'}
+          aria-labelledby={group.title === null ? undefined : headingId(index)}
+        >
+          {group.title !== null && <h3 id={headingId(index)} className="dotab-launcher__category-title">{group.title}</h3>}
+          <ul className="dotab-launcher__list" role="none">
             {group.entries.map((tabType) => (
-              <li key={tabType.id}>
+              <li key={tabType.id} role="none">
                 <button
                   type="button"
                   role="menuitem"
