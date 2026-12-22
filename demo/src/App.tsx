@@ -18,6 +18,8 @@ import {
   useDotab,
   useTheme,
   type LauncherCategory,
+  type LauncherEntry,
+  type LauncherOptions,
   type Session,
   type TabTypeDefinition,
 } from 'dotab';
@@ -54,7 +56,7 @@ function followAbout(session: Session<DemoState, SharedCursor>): Session<DemoSta
 }
 
 /** What the demo's checks read: the failures the desk told the program of, and the refreshes. */
-const demoLog: { errors: { tab: string; message: string }[]; refreshes: number } = { errors: [], refreshes: 0 };
+const demoLog: { errors: { tab: string; message: string }[]; refreshes: number; chosen: { id: string; windowId: string }[]; reads: number } = { errors: [], refreshes: 0, chosen: [], reads: 0 };
 Object.assign(window, { demoLog });
 
 /** How often the type that fails its first load has been asked for. */
@@ -200,16 +202,57 @@ export default function App() {
  * renders with every change of it, and handed a `loading` and an `onTabError` written in place.
  * Neither makes a surface render again. `?collapse=never` keeps the windows at any width, and
  * `?offers=none` has the launcher offer nothing (for the checks of an empty window with no entry).
+ * `?launcher=documents` has the launcher list the demo's documents, grouped, in place of the types
+ * (a program's own entries: choosing one opens a viewer on it in that window); `?launcher=empty`
+ * lists none, and `?launcher=many` forty, for the checks of a long list.
  */
 const offerNothing = (): boolean => false;
+
+/** The entries the demo's launcher lists when `?launcher=` asks for some, by kind. */
+function demoEntries(kind: string): readonly LauncherEntry[] {
+  if (kind === 'documents') {
+    return DOCUMENTS.map((document, index) => ({
+      id: document.id,
+      label: document.name,
+      detail: `${document.lines.length} lines`,
+      glyph: 'DO',
+      group: index === 1 ? 'Audits' : 'Handbooks',
+    }));
+  }
+  if (kind === 'many') {
+    return Array.from({ length: 40 }, (_, index) => ({
+      id: `entry-${index + 1}`,
+      label: `Entry ${index + 1}`,
+      detail: `The ${index + 1}th of forty entries, with a second line long enough to be cut short at the edge of the menu, whatever its width`,
+      group: index < 20 ? 'First twenty' : 'Last twenty',
+    }));
+  }
+  return [];
+}
 
 function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; readonly offers: (type: TabTypeDefinition) => boolean }) {
   const { session } = useDotab<DemoState, SharedCursor>();
   const search = new URLSearchParams(window.location.search);
   const never = search.get('collapse') === 'never';
   const none = search.get('offers') === 'none';
+  const listing = search.get('launcher');
+  const { actions } = useDotab<DemoState, SharedCursor>();
+  const launcher = useMemo<LauncherOptions | undefined>(() => (listing === null ? undefined : {
+    entries: () => {
+      demoLog.reads += 1;
+      return demoEntries(listing);
+    },
+    onChoose: (entry, { windowId }) => {
+      demoLog.chosen.push({ id: entry.id, windowId });
+      if (findDocument(entry.id) !== null) {
+        actions.openTab({ typeId: 'viewer', windowId, state: { kind: 'document', docId: entry.id, line: 0 } });
+      }
+    },
+    ...(listing === 'empty' ? { empty: 'No document to open' } : {}),
+  }), [listing, actions]);
   return (
     <Desk
+      launcher={launcher}
       categories={props.categories}
       offers={none ? offerNothing : props.offers}
       collapseQuery={never ? null : undefined}

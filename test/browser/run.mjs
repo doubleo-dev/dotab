@@ -933,6 +933,122 @@ const suites = {
     await page.close();
   },
 
+  /* ── A launcher of the program's own entries ───────────────────────────────────────────── */
+  async entries() {
+    const toggleOf = (windowId) => `document.querySelector('.dotab-window[data-window-id="${windowId}"] .dotab-launcher__toggle')`;
+    const menuOf = `(() => { const m = document.querySelector('body > .dotab-launcher__menu'); if (!m) return null; const r = m.getBoundingClientRect(); return {
+      entries: m.classList.contains('dotab-launcher__menu--entries'), role: m.getAttribute('role'),
+      groups: dt.all('.dotab-launcher__category', m).map((c) => ({ title: c.querySelector('.dotab-launcher__category-title')?.textContent ?? null, entries: dt.all('.dotab-launcher__entry', c).map((e) => e.dataset.entryId) })),
+      first: (() => { const e = m.querySelector('.dotab-launcher__entry'); return e ? { role: e.getAttribute('role'), label: e.querySelector('.dotab-launcher__label').textContent, detail: e.querySelector('.dotab-launcher__detail')?.textContent ?? null, glyph: e.querySelector('.dotab-launcher__glyph')?.textContent ?? null } : null; })(),
+      heights: dt.all('.dotab-launcher__entry', m).map((e) => Math.round(e.getBoundingClientRect().height)),
+      inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, scrolls: m.scrollHeight > m.clientHeight + 1, focused: document.activeElement?.dataset?.entryId ?? null,
+      empty: m.querySelector('.dotab-launcher__empty') ? { text: m.querySelector('.dotab-launcher__empty').textContent, role: m.querySelector('.dotab-launcher__empty').getAttribute('role'), disabled: m.querySelector('.dotab-launcher__empty').getAttribute('aria-disabled'), focused: document.activeElement === m.querySelector('.dotab-launcher__empty') } : null,
+    }; })()`;
+    const chosen = (page) => page.evaluate('demoLog.chosen.map((c) => ({ ...c }))');
+
+    const page = await open('/?launcher=documents');
+    const [left, top, bottom] = await windows(page);
+    const readsBefore = await page.evaluate('demoLog.reads');
+    await page.evaluate(`${toggleOf(top.id)}.click()`);
+    await page.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+    const listed = await page.evaluate(menuOf);
+    rec.check('entries.listed', "with a launcher of the program's own, the \"+\" lists its entries in place of the types, under their groups in the order given, each with its label, muted second line and glyph, at least 24 pixels tall, inside the viewport",
+      listed.entries && listed.role === 'menu' && same(listed.groups, [{ title: 'Handbooks', entries: ['handbook', 'safety'] }, { title: 'Audits', entries: ['audit'] }])
+        && listed.first.role === 'menuitem' && listed.first.label === 'Warehouse handbook' && /^\d+ lines$/.test(listed.first.detail) && listed.first.glyph === 'DO' && listed.heights.every((h) => h >= 24) && listed.inside
+        && await page.evaluate('demoLog.reads') > readsBefore, listed);
+
+    await page.evaluate(`document.querySelector('body > .dotab-launcher__menu [data-entry-id="audit"]').click()`);
+    await page.frames();
+    await page.evaluate(`${toggleOf(bottom.id)}.click()`);
+    await page.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+    await page.evaluate(`document.querySelector('body > .dotab-launcher__menu [data-entry-id="safety"]').click()`);
+    await page.frames();
+    const seen = await windows(page);
+    rec.check('entries.choose', 'choosing an entry tells the program which entry and the window whose launcher was used; the program opens it there (dotab opens nothing itself)',
+      same(await chosen(page), [{ id: 'audit', windowId: top.id }, { id: 'safety', windowId: bottom.id }])
+        && seen[1].titles.includes('Audit checklist') && seen[2].titles.includes('Safety notes'), await chosen(page));
+
+    // The keyboard: Enter opens with the first entry in hand, the arrows, Home and End walk, Escape gives "+" back, Space chooses.
+    await page.evaluate(`${toggleOf(left.id)}.focus()`);
+    await page.press('Enter');
+    await page.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+    await page.frames();
+    const walk = [(await page.evaluate(menuOf)).focused];
+    for (const key of ['ArrowDown', 'End', 'Home', 'ArrowUp']) {
+      await page.press(key);
+      walk.push(await page.evaluate(`document.activeElement?.dataset?.entryId ?? null`));
+    }
+    await page.press('Escape');
+    const escaped = await page.evaluate(`({ menu: !!document.querySelector('body > .dotab-launcher__menu'), plus: document.activeElement === ${toggleOf(left.id)} })`);
+    await page.press('Enter');
+    await page.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+    await page.frames();
+    await page.press('ArrowDown');
+    await page.press(' ');
+    await page.frames();
+    rec.check('entries.keyboard', 'from the keyboard the menu of entries is worked as the menu of types: the first entry in hand, Down, End, Home and Up walk it, Escape gives the "+" back, Space chooses',
+      same(walk, ['handbook', 'safety', 'audit', 'handbook', 'audit']) && same(escaped, { menu: false, plus: true })
+        && same((await chosen(page)).at(-1), { id: 'safety', windowId: left.id }), { walk, escaped, chosen: await chosen(page) });
+
+    // The inline launcher of an empty window lists the same entries in the same order, and chooses there.
+    await page.evaluate(`${control(top.id, 'Split right')}.click()`);
+    await page.frames();
+    const fresh = (await windows(page)).find((w) => w.empty);
+    const inline = await page.evaluate(`dt.all('.dotab-window[data-window-id="${fresh.id}"] .dotab-window__empty .dotab-launcher__entry').map((e) => e.dataset.entryId)`);
+    await page.evaluate(`document.querySelector('.dotab-window[data-window-id="${fresh.id}"] .dotab-window__empty [data-entry-id="handbook"]').click()`);
+    await page.frames();
+    rec.check('entries.inline', "an empty window's launcher lists the same entries in the same order, and an entry chosen there is told that window",
+      same(inline, ['handbook', 'safety', 'audit']) && same((await chosen(page)).at(-1), { id: 'handbook', windowId: fresh.id }), { inline, chosen: await chosen(page) });
+    quiet(page, 'entries');
+    await page.close();
+
+    // No entry: the words, as a disabled entry that takes the keyboard, and Escape still closes.
+    const empty = await open('/?launcher=empty');
+    const [first] = await windows(empty);
+    await empty.evaluate(`${toggleOf(first.id)}.focus()`);
+    await empty.press('Enter');
+    await empty.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+    await empty.frames();
+    const none = await empty.evaluate(menuOf);
+    await empty.press('Escape');
+    rec.check('entries.empty', 'a launcher with no entry shows its words as a disabled entry that holds the keyboard, and Escape closes it',
+      same(none.empty, { text: 'No document to open', role: 'menuitem', disabled: 'true', focused: true }) && none.groups.length === 0
+        && await empty.settles(`!document.querySelector('body > .dotab-launcher__menu')`), none);
+    quiet(empty, 'entries.empty');
+    await empty.close();
+
+    // Forty entries in a 900-pixel viewport: the menu stays inside it and scrolls, and the keyboard reaches the last.
+    const many = await open('/?launcher=many');
+    const [one] = await windows(many);
+    await many.evaluate(`${toggleOf(one.id)}.focus()`);
+    await many.press('Enter');
+    await many.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+    await many.frames();
+    const long = await many.evaluate(menuOf);
+    await many.press('End');
+    await many.frames();
+    const last = await many.evaluate(`(() => { const m = document.querySelector('body > .dotab-launcher__menu'); const e = document.activeElement; const r = e.getBoundingClientRect(), b = m.getBoundingClientRect(); const detail = e.querySelector('.dotab-launcher__detail'); return { id: e.dataset.entryId, inView: r.top >= b.top - 1 && r.bottom <= b.bottom + 1, cut: detail.scrollWidth > detail.clientWidth, ellipsis: getComputedStyle(detail).textOverflow }; })()`);
+    await many.press('Enter');
+    await many.frames();
+    rec.check('entries.many', 'forty entries at 900 pixels: the menu stays inside the viewport and scrolls inside, every entry at least 24 pixels, a long second line cut with an ellipsis, and End reaches the last entry in view, which Enter chooses',
+      long.inside && long.scrolls && long.heights.length === 40 && long.heights.every((h) => h >= 24)
+        && same(last, { id: 'entry-40', inView: true, cut: true, ellipsis: 'ellipsis' }) && same((await chosen(many)).at(-1), { id: 'entry-40', windowId: one.id }), { long: { inside: long.inside, scrolls: long.scrolls, count: long.heights.length }, last });
+    quiet(many, 'entries.many');
+    await many.close();
+
+    // Without the option the launcher is the launcher of types it was.
+    const plain = await open('/');
+    const [any] = await windows(plain);
+    await plain.evaluate(`${toggleOf(any.id)}.click()`);
+    await plain.waitFor('the menu', 'dt.menu() !== null');
+    const types = await plain.evaluate(`(() => { const m = document.querySelector('body > .dotab-launcher__menu'); return { className: m.className, entryIds: dt.all('[data-entry-id]', m).length, types: dt.all('[data-tab-type]', m).length, texts: dt.all('.dotab-launcher__text, .dotab-launcher__detail', m).length }; })()`);
+    rec.check('entries.absent', 'a desk without the option lists the types as before: no class, entry or part of the launcher of entries',
+      types.className === 'dotab-launcher__menu' && types.entryIds === 0 && types.types === 9 && types.texts === 0, types);
+    await plain.press('Escape');
+    quiet(plain, 'entries.absent');
+    await plain.close();
+  },
+
   /* ── Tabs that move together ───────────────────────────────────────────────────────────── */
   async links() {
     const page = await open();
