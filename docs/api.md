@@ -268,6 +268,7 @@ The provider, the desk, the top bar and the hooks.
 ### `src/react/types.ts`
 
 - **`defineTabType(definition)`** (function): Declares one tab type with its state's shape checked: `defineTabType<NotesState>({ … })`.
+- **`drawableLauncherEntries(listed)`** (function): The rows of a program's list (`entries()`) that can be drawn: objects with a string `id` and a string `label`, and a `detail`, `glyph` and `group` that are strings or absent. Anything else (a `null`, a row without a label, a second line that is no string) is dropped and counted, so that a bad row costs that row and not the launcher. An answer that is no array gives none. A list with nothing to drop is handed back as it is.
 - **`LauncherCategory`** (interface): A heading of the launcher's menu; types are grouped under the category whose id they name.
 - **`LauncherEntry`** (interface): An entry a program lists in the launcher in place of the tab types (`LauncherOptions`): a thing it can open, such as one of its projects.
 - **`LauncherEntryGroup`** (interface): One heading of a launcher of entries and the entries under it; `null` for those under none.

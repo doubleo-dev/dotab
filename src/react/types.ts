@@ -86,6 +86,24 @@ export interface LauncherOptions {
   readonly empty?: string;
 }
 
+/**
+ * The rows of a program's list (`entries()`) that can be drawn: objects with a string `id` and a
+ * string `label`, and a `detail`, `glyph` and `group` that are strings or absent. Anything else (a
+ * `null`, a row without a label, a second line that is no string) is dropped and counted, so that
+ * a bad row costs that row and not the launcher. An answer that is no array gives none. A list
+ * with nothing to drop is handed back as it is.
+ */
+export function drawableLauncherEntries(listed: unknown): { readonly entries: readonly LauncherEntry[]; readonly dropped: number } {
+  if (!Array.isArray(listed)) return { entries: [], dropped: 0 };
+  const text = (value: unknown, optional: boolean) => typeof value === 'string' || (optional && value === undefined);
+  const entries = (listed as unknown[]).filter((row): row is LauncherEntry => {
+    if (typeof row !== 'object' || row === null) return false;
+    const { id, label, detail, glyph, group } = row as Record<string, unknown>;
+    return text(id, false) && text(label, false) && text(detail, true) && text(glyph, true) && text(group, true);
+  });
+  return entries.length === listed.length ? { entries: listed as LauncherEntry[], dropped: 0 } : { entries, dropped: listed.length - entries.length };
+}
+
 /** One heading of a launcher of entries and the entries under it; `null` for those under none. */
 export interface LauncherEntryGroup {
   readonly title: string | null;

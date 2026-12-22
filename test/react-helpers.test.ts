@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 
 import {
   defineTabType,
+  drawableLauncherEntries,
   launcherEntryGroups,
   launcherGroups,
   paletteSlot,
@@ -246,5 +247,28 @@ describe('launcherEntryGroups', () => {
 
   test('no entry, no group', () => {
     assert.deepEqual(launcherEntryGroups([]), []);
+  });
+});
+
+describe('drawableLauncherEntries', () => {
+  const good = { id: 'a', label: 'A', detail: 'first', group: 'North' };
+  const plain = { id: 'b', label: 'B' };
+
+  test('a row that cannot be drawn is dropped and counted: a null, an undefined, a number, a row without an id or a label, a second line, glyph or group that is no string', () => {
+    const listed = [good, null, undefined, 42, 'c', { id: 'x' }, { label: 'no id' }, { id: 7, label: 'number id' }, { id: 'd', label: 'D', detail: {} }, { id: 'g', label: 'G', glyph: 3 }, { id: 'h', label: 'H', group: null }, plain];
+    const { entries, dropped } = drawableLauncherEntries(listed);
+    assert.deepEqual(entries, [good, plain]);
+    assert.equal(dropped, listed.length - 2);
+  });
+
+  test('a list with nothing to drop is handed back as it is, the same array', () => {
+    const listed = [good, plain];
+    const kept = drawableLauncherEntries(listed);
+    assert.equal(kept.entries, listed);
+    assert.equal(kept.dropped, 0);
+  });
+
+  test('an answer that is no array gives no entry', () => {
+    for (const answer of [null, undefined, 'entries', { id: 'a', label: 'A' }]) assert.deepEqual(drawableLauncherEntries(answer), { entries: [], dropped: 0 });
   });
 });

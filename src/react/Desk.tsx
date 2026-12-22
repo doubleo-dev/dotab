@@ -42,7 +42,15 @@ import { TabProvider, type TabHandle } from './tab.tsx';
 import { TabBodyLayer } from './TabBodyLayer.tsx';
 import { TabErrorBoundary } from './TabErrorBoundary.tsx';
 import { TabLauncher } from './TabLauncher.tsx';
-import { tabElementIds, tabNameOf, type LauncherCategory, type LauncherEntry, type LauncherOptions, type TabTypeDefinition } from './types.ts';
+import {
+  drawableLauncherEntries,
+  tabElementIds,
+  tabNameOf,
+  type LauncherCategory,
+  type LauncherEntry,
+  type LauncherOptions,
+  type TabTypeDefinition,
+} from './types.ts';
 import type { DotabActions } from './useDotabSession.ts';
 import { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 import { WindowPlane } from './WindowPlane.tsx';
@@ -175,17 +183,22 @@ export function Desk(props: DeskProps) {
   const report = (what: string, error: unknown) => {
     if (reported.current.has(what)) return;
     reported.current.add(what);
-    console.error(`dotab: the launcher's ${what} threw`, error);
+    console.error(`dotab: the launcher's ${what}`, error);
   };
+  // A row that cannot be drawn (a `null`, one without a label) costs that row alone, told once.
   const readEntries = (): readonly LauncherEntry[] => {
     if (launcher === undefined) return NO_ENTRIES;
+    let listed: unknown;
     try {
-      const listed = launcher.entries();
-      return Array.isArray(listed) ? listed : NO_ENTRIES;
+      listed = launcher.entries();
     } catch (error) {
-      report('entries()', error);
+      report('entries() threw', error);
       return NO_ENTRIES;
     }
+    const { entries, dropped } = drawableLauncherEntries(listed);
+    if (!Array.isArray(listed)) report('entries() gave no array', listed);
+    else if (dropped > 0) report('entries() gave rows that cannot be drawn', `${dropped} of ${listed.length} dropped`);
+    return entries.length === 0 ? NO_ENTRIES : entries;
   };
   const anyEmpty = launcher !== undefined && layout.windows.some((slot) => slot.window.activeTabId === null);
   const inlineEntries = anyEmpty ? readEntries() : NO_ENTRIES;
@@ -200,7 +213,7 @@ export function Desk(props: DeskProps) {
         try {
           launcher.onChoose(entry, { windowId: own(windowId) });
         } catch (error) {
-          report('onChoose()', error);
+          report('onChoose() threw', error);
         }
       },
     };

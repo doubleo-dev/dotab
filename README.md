@@ -270,8 +270,9 @@ a window is empty (once a redraw, whatever the number of empty windows). It must
 cheap; a program that fetches its entries caches them on its own side. The list may change from
 one call to the next; an open "+" holds the list it was opened with. `onChoose` is told the window
 whose launcher was used, and dotab opens nothing itself. An `entries()` that throws costs the
-launcher its entries (it shows its empty words) and an `onChoose` that throws costs the choice,
-never the desk; either is told once on the console. The menu is
+launcher its entries (it shows its empty words), a row that cannot be drawn (a `null`, one with no
+string `id` or `label`) costs that row (`drawableLauncherEntries`), and an `onChoose` that throws
+costs the choice, never the desk; each is told once on the console. The menu is
 the launcher's own: placed inside the viewport, scrolling when the list is longer than the room,
 and worked from the keyboard the same way. Without `launcher` the "+" lists the types as before.
 

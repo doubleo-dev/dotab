@@ -206,7 +206,8 @@ export default function App() {
  * (a program's own entries: choosing one opens a viewer on it in that window); `?launcher=empty`
  * lists none, `?launcher=many` forty, for the checks of a long list, and `?launcher=counting` one
  * entry that says how many times the entries have been read, for the checks of when they are;
- * `?launcher=throwing` has `entries()` throw and `?launcher=refusing` has `onChoose` throw.
+ * `?launcher=throwing` has `entries()` throw and `?launcher=refusing` has `onChoose` throw;
+ * `?launcher=ragged` gives good rows among rows that cannot be drawn.
  */
 const offerNothing = (): boolean => false;
 
@@ -220,6 +221,15 @@ function demoEntries(kind: string): readonly LauncherEntry[] {
       glyph: 'DO',
       group: index === 1 ? 'Audits' : 'Handbooks',
     }));
+  }
+  if (kind === 'ragged') {
+    // Rows a program might give by mistake: they cost themselves, not the launcher.
+    return [
+      { id: 'first', label: 'First good row', group: 'Rows' },
+      null,
+      { id: 'unlabelled' },
+      { id: 'second', label: 'Second good row', group: 'Rows' },
+    ] as unknown as readonly LauncherEntry[];
   }
   if (kind === 'counting') return [{ id: 'counted', label: 'Counted', detail: `read ${demoLog.reads}` }];
   if (kind === 'many') {

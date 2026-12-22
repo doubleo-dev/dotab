@@ -1071,6 +1071,24 @@ const suites = {
       broken.empty === 'Nothing to open' && stood.windows === 4 && stood.inline === 'Nothing to open' && stood.told === 1 && stood.others === 0, { broken, stood });
     await throwing.close();
 
+    // An entries() array holding a null and a row without a label among good rows: the good rows
+    // show, in the "+" and in an empty window, the desk stands, and the dropped rows are told once.
+    const ragged = await open('/?launcher=ragged');
+    const raggedWindows = await windows(ragged);
+    await ragged.evaluate(`document.querySelector('.dotab-window[data-window-id="${raggedWindows[1].id}"] .dotab-launcher__toggle').click()`);
+    await ragged.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
+    const shown = await ragged.evaluate(`dt.all('body > .dotab-launcher__menu .dotab-launcher__entry').map((e) => e.dataset.entryId)`);
+    await ragged.press('Escape');
+    await ragged.evaluate(`${control(raggedWindows[1].id, 'Split right')}.click()`);
+    await ragged.frames();
+    await ragged.evaluate(`${control(raggedWindows[1].id, 'Split down')}.click()`);
+    await ragged.frames();
+    const kept = { windows: (await windows(ragged)).length, inline: await ragged.evaluate(`dt.all('.dotab-window__empty').map((w) => dt.all('.dotab-launcher__entry', w).map((e) => e.dataset.entryId))`), told: ragged.problems.filter((problem) => problem.includes('rows that cannot be drawn')).length, others: ragged.problems.filter((problem) => !problem.includes('rows that cannot be drawn')).length };
+    ragged.forget();
+    rec.check('entries.ragged', 'an entries() array with a null and a row without a label among good rows: the good rows show in the "+" and in empty windows, the desk stands, and the dropped rows are told once',
+      same(shown, ['first', 'second']) && kept.windows === 5 && kept.inline.length === 2 && kept.inline.every((ids) => same(ids, ['first', 'second'])) && kept.told === 1 && kept.others === 0, { shown, kept });
+    await ragged.close();
+
     // A program's onChoose that throws costs the choice, not the desk, and is told once.
     const refusing = await open('/?launcher=refusing');
     const refusingWindow = (await windows(refusing))[0].id;
