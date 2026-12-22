@@ -7,8 +7,10 @@ reference (`docs/api.md`) lists every export; the look has its own document (`do
 
 Opening a program shows one window filling the content area, with a tab strip along its top.
 Every tab strip ends with a **"+" launcher** listing the surfaces on offer, under the program's
-headings. The same menu is drawn inside a window in exactly two places: the lone window of an
-empty desk, and a window just split open and not yet given a tab.
+headings; a program that hands the desk a `launcher` of its own lists its own entries there
+instead (its projects, say), under their groups, and opens what is chosen itself, told the window
+whose launcher was used. The same menu is drawn inside a window in exactly two places: the lone
+window of an empty desk, and a window just split open and not yet given a tab.
 
 Windows split right or down from their own controls, resize by dragging the divider between two
 of them, swap by dragging one window's drag handle onto another, and close from their controls;

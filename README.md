@@ -250,6 +250,26 @@ Only what is announced in the page is seen. A change made elsewhere reaches the 
 program announces it too: `pageTopics().announce('tasks')` from the handler of a server event,
 for instance.
 
+### A launcher of the program's own entries
+
+The "+" lists the tab types on offer. A program that would rather list things of its own (its
+projects, its documents) hands the desk a `launcher`, and every window's "+" and the launcher of
+an empty window list those entries instead, under their group headings, in the order given:
+
+```ts
+const launcher = {
+  entries: () => projects.map((project) => ({ id: project.id, label: project.name, detail: project.code, group: project.unit })),
+  onChoose: (entry, { windowId }) => actions.openTab({ typeId: 'project', windowId, state: { id: entry.id } }),
+  empty: 'No project yet',
+};
+<Desk launcher={launcher} />;      // or mountDesk(element, { types, launcher })
+```
+
+`entries()` is read each time a launcher opens, so the list may change between openings;
+`onChoose` is told the window whose launcher was used, and dotab opens nothing itself. The menu is
+the launcher's own: placed inside the viewport, scrolling when the list is longer than the room,
+and worked from the keyboard the same way. Without `launcher` the "+" lists the types as before.
+
 ### Without React
 
 A page that is not a React program mounts the desk into an element and draws its surfaces with

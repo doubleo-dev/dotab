@@ -897,6 +897,39 @@ a.dotab-topbar__identity {
   background: var(--dotab-bg-panel-muted);
   border: 1px solid var(--dotab-border);
 }
+/* A launcher of a program's own entries (`LauncherOptions`): no wider than the viewport allows, each
+   entry a target of at least 24 pixels, its label and its muted second line cut with an ellipsis,
+   and the words of an empty list in the muted ink. A launcher of types is drawn as before. */
+.dotab-launcher__menu--entries {
+  max-width: min(28rem, calc(100vw - 8px));
+}
+.dotab-launcher__menu--entries .dotab-launcher__entry {
+  min-height: 28px;
+}
+.dotab-launcher__menu--entries .dotab-launcher__glyph {
+  flex: none;
+}
+.dotab-launcher__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dotab-launcher__menu--entries .dotab-launcher__label,
+.dotab-launcher__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dotab-launcher__detail {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--dotab-text-muted);
+}
+.dotab-launcher__empty {
+  padding: 5px 6px;
+  color: var(--dotab-text-muted);
+}
 
 /* ── Korean, Japanese and Chinese ───────────────────────────────────────────────────────────── */
 

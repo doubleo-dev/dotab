@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 
 import {
   defineTabType,
+  launcherEntryGroups,
   launcherGroups,
   paletteSlot,
   tabElementIds,
@@ -227,5 +228,23 @@ describe('DotabActions', () => {
     // Checked by the type check: without closeOtherTabs the object is still the type.
     const own = (actions: Omit<DotabActions, 'closeOtherTabs'>): DotabActions => actions;
     assert.equal(typeof own, 'function');
+  });
+});
+
+describe('launcherEntryGroups', () => {
+  const entry = (id: string, group?: string) => ({ id, label: id.toUpperCase(), ...(group === undefined ? {} : { group }) });
+
+  test('the entries of one group sit together under its heading, in the order given, each group where its first entry stands', () => {
+    const groups = launcherEntryGroups([entry('a', 'North'), entry('b', 'South'), entry('c', 'North'), entry('d', 'South')]);
+    assert.deepEqual(groups.map((group) => [group.title, group.entries.map((one) => one.id)]), [['North', ['a', 'c']], ['South', ['b', 'd']]]);
+  });
+
+  test('entries that name no group (or an empty one) form a group with no heading, placed the same way', () => {
+    const groups = launcherEntryGroups([entry('a', 'North'), entry('b'), entry('c', ''), entry('d', 'North')]);
+    assert.deepEqual(groups.map((group) => [group.title, group.entries.map((one) => one.id)]), [['North', ['a', 'd']], [null, ['b', 'c']]]);
+  });
+
+  test('no entry, no group', () => {
+    assert.deepEqual(launcherEntryGroups([]), []);
   });
 });

@@ -199,7 +199,7 @@ The provider, the desk, the top bar and the hooks.
 
 ### `src/react/TabLauncher.tsx`
 
-- **`TabLauncher(props)`** (function): The launcher: a "+" on every window's tab strip opening a categorised menu of tab types, and, in its inline form, the empty-window state, so the one case with no strip to click still offers the same menu. Placement is answered by the click site: the new tab opens in the window whose "+" was clicked. The only local state is whether the menu is open, which is presentation, not session state. The dropdown renders through a portal to `document.body` with `position: fixed`, anchored from the toggle's `getBoundingClientRect()`: below it and from its left edge when there is room, and towards the side that has room otherwise (`placeMenu`), so it never runs off the viewport. In the tree it would sit inside the window's heading, whose panes are `overflow: hidden`, so no z-index could surface it. The inline empty-window form has no scroll container to escape and stays in the tree. Worked from the keyboard as a menu button is: opened by Enter or Space, the focus goes to its first entry; Up and Down move, Home and End go to the ends, Escape closes and gives the focus back to the "+".
+- **`TabLauncher(props)`** (function): The launcher: a "+" on every window's tab strip opening a categorised menu of tab types, and, in its inline form, the empty-window state, so the one case with no strip to click still offers the same menu. Placement is answered by the click site: the new tab opens in the window whose "+" was clicked. The only local state is whether the menu is open, which is presentation, not session state. The dropdown renders through a portal to `document.body` with `position: fixed`, anchored from the toggle's `getBoundingClientRect()`: below it and from its left edge when there is room, and towards the side that has room otherwise (`placeMenu`), so it never runs off the viewport. In the tree it would sit inside the window's heading, whose panes are `overflow: hidden`, so no z-index could surface it. The inline empty-window form has no scroll container to escape and stays in the tree. Worked from the keyboard as a menu button is: opened by Enter or Space, the focus goes to its first entry; Up and Down move, Home and End go to the ends, Escape closes and gives the focus back to the "+". Handed `entries`, it lists a program's own entries in place of the types, in the same menu and worked the same way: under their group headings, each with its glyph and a muted second line, and the `empty` words (a disabled entry) when there is none to list.
 - **`TabLauncherProps`** (interface): What the launcher takes: the types on offer, their headings, and what to do with a choice.
 
 ### `src/react/TabStrip.tsx`
@@ -269,8 +269,12 @@ The provider, the desk, the top bar and the hooks.
 
 - **`defineTabType(definition)`** (function): Declares one tab type with its state's shape checked: `defineTabType<NotesState>({ … })`.
 - **`LauncherCategory`** (interface): A heading of the launcher's menu; types are grouped under the category whose id they name.
+- **`LauncherEntry`** (interface): An entry a program lists in the launcher in place of the tab types (`LauncherOptions`): a thing it can open, such as one of its projects.
+- **`LauncherEntryGroup`** (interface): One heading of a launcher of entries and the entries under it; `null` for those under none.
+- **`launcherEntryGroups(entries)`** (function): A launcher's entries under their headings: each group where its first entry stands, its entries in the order given; the entries that name no group form a group with no heading, placed the same way.
 - **`LauncherGroup`** (interface): One group of the launcher's menu: a heading (or none) and the types under it.
 - **`launcherGroups(types, categories)`** (function): The menu's groups: the uncategorised first, then the given categories in order, then any other.
+- **`LauncherOptions`** (interface): A launcher that lists a program's own entries in place of the tab types: on every window's "+" and in the inline launcher of an empty window. dotab opens nothing itself; the program does, told which window's launcher was used.
 - **`paletteSlot(paletteIndex)`** (function): The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds.
 - **`tabElementIds(prefix, tabId)`** (function): The ids of a tab's two elements, its tab on the strip and its body, under a desk's own prefix: a tab names its body (`aria-controls`) and a body is named by its tab (`aria-labelledby`). A tab's id may hold any character; what an element id should not is written as its code.
 - **`tabGlyph(type)`** (function): The glyph of a type: its own, else the initials of its title, else two question marks; the empty string for a type that asks for none (`icon: null`), which is drawn without one.
@@ -335,6 +339,8 @@ The desk for a page that is not a React program, and the theme as plain function
 ### `src/react/types.ts`
 
 - **`LauncherCategory`** (interface): A heading of the launcher's menu; types are grouped under the category whose id they name.
+- **`LauncherEntry`** (interface): An entry a program lists in the launcher in place of the tab types (`LauncherOptions`): a thing it can open, such as one of its projects.
+- **`LauncherOptions`** (interface): A launcher that lists a program's own entries in place of the tab types: on every window's "+" and in the inline launcher of an empty window. dotab opens nothing itself; the program does, told which window's launcher was used.
 
 ### `src/react/useDotabSession.ts`
 

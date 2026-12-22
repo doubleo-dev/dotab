@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { createPortal } from 'react-dom';
 
 import { placeMenu } from '../core/placement.ts';
-import { DEFAULT_LABELS, type DotabLabels } from '../locales/labels.ts';
-import { launcherGroups, tabGlyph, type LauncherCategory, type TabTypeDefinition } from './types.ts';
+import { DEFAULT_EXTRA_LABELS, DEFAULT_LABELS, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
+import { launcherEntryGroups, launcherGroups, tabGlyph, type LauncherCategory, type LauncherEntry, type TabTypeDefinition } from './types.ts';
 
 /** What the launcher takes: the types on offer, their headings, and what to do with a choice. */
 export interface TabLauncherProps {
@@ -19,7 +19,17 @@ export interface TabLauncherProps {
   readonly onOpen: (typeId: string) => void;
   /** Inline mode: the empty-window state renders the same menu open, with no "+" toggle. */
   readonly inline?: boolean;
-  readonly labels?: DotabLabels;
+  /** The desk's words; the ones added since the first set may be left out (English). */
+  readonly labels?: DotabLabels & Partial<DotabExtraLabels>;
+  /**
+   * A program's own entries, listed in place of the types: read when the menu opens (in the
+   * inline form, whenever it is drawn). With them, `types` and `categories` are not listed.
+   */
+  readonly entries?: () => readonly LauncherEntry[];
+  /** An entry chosen: the caller closes over the window. */
+  readonly onChooseEntry?: (entry: LauncherEntry) => void;
+  /** The words shown when `entries` gives none; the labels' `launcherEmpty` unless given. */
+  readonly empty?: string;
 }
 
 /**
@@ -39,10 +49,16 @@ export interface TabLauncherProps {
  * Worked from the keyboard as a menu button is: opened by Enter or Space, the focus goes to its
  * first entry; Up and Down move, Home and End go to the ends, Escape closes and gives the focus
  * back to the "+".
+ *
+ * Handed `entries`, it lists a program's own entries in place of the types, in the same menu and
+ * worked the same way: under their group headings, each with its glyph and a muted second line,
+ * and the `empty` words (a disabled entry) when there is none to list.
  */
 export function TabLauncher(props: TabLauncherProps) {
-  const labels = props.labels ?? DEFAULT_LABELS;
+  const labels = { ...DEFAULT_LABELS, ...DEFAULT_EXTRA_LABELS, ...props.labels };
   const [open, setOpen] = useState(false);
+  // The program's entries as read when the menu opened, so the list holds still while it is open.
+  const [listed, setListed] = useState<readonly LauncherEntry[]>([]);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; maxHeight?: number }>({ top: 0, left: 0 });
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -69,7 +85,7 @@ export function TabLauncher(props: TabLauncherProps) {
   useLayoutEffect(() => {
     if (props.inline || !open) return;
     reposition();
-    if (byKeyboard.current) menuRef.current?.querySelector<HTMLElement>('.dotab-launcher__entry')?.focus();
+    if (byKeyboard.current) menuRef.current?.querySelector<HTMLElement>('.dotab-launcher__entry, .dotab-launcher__empty')?.focus();
   }, [props.inline, open, reposition]);
 
   useEffect(() => {
@@ -103,6 +119,11 @@ export function TabLauncher(props: TabLauncherProps) {
     props.onOpen(typeId);
   }
 
+  function chooseEntry(entry: LauncherEntry) {
+    setOpen(false);
+    props.onChooseEntry?.(entry);
+  }
+
   function onMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     const entries = [...event.currentTarget.querySelectorAll<HTMLElement>('.dotab-launcher__entry')];
     const at = entries.indexOf(document.activeElement as HTMLElement);
@@ -121,7 +142,48 @@ export function TabLauncher(props: TabLauncherProps) {
     }
   }
 
-  const menu = menuOpen ? (
+  const entries = props.entries === undefined ? null : props.inline ? props.entries() : listed;
+  const menu = menuOpen && entries !== null ? (
+    <div
+      ref={menuRef}
+      className="dotab-launcher__menu dotab-launcher__menu--entries"
+      role="menu"
+      aria-label={labels.newTab}
+      style={props.inline ? undefined : menuPosition}
+      onKeyDown={onMenuKeyDown}
+    >
+      {entries.length === 0 ? (
+        <div className="dotab-launcher__empty" role="menuitem" aria-disabled="true" tabIndex={-1}>
+          {props.empty ?? labels.launcherEmpty}
+        </div>
+      ) : (
+        launcherEntryGroups(entries).map((group, index) => (
+          <section key={group.title === null ? `\u0000${index}` : `g:${group.title}`} className="dotab-launcher__category">
+            {group.title !== null && <h3 className="dotab-launcher__category-title">{group.title}</h3>}
+            <ul className="dotab-launcher__list">
+              {group.entries.map((entry, at) => (
+                <li key={`${entry.id}\u0000${at}`}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="dotab-launcher__entry"
+                    data-entry-id={entry.id}
+                    onClick={() => chooseEntry(entry)}
+                  >
+                    {entry.glyph !== undefined && entry.glyph !== '' && <span className="dotab-launcher__glyph" aria-hidden="true">{entry.glyph}</span>}
+                    <span className="dotab-launcher__text">
+                      <span className="dotab-launcher__label">{entry.label}</span>
+                      {entry.detail !== undefined && entry.detail !== '' && <span className="dotab-launcher__detail">{entry.detail}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+    </div>
+  ) : menuOpen ? (
     <div
       ref={menuRef}
       className="dotab-launcher__menu"
@@ -168,6 +230,8 @@ export function TabLauncher(props: TabLauncherProps) {
           onClick={(event) => {
             // A press of Enter or Space clicks with no pointer behind it: detail 0.
             byKeyboard.current = event.detail === 0;
+            // A program's entries are read as the menu opens.
+            if (!open && props.entries !== undefined) setListed(props.entries());
             setOpen((previous) => !previous);
           }}
         >

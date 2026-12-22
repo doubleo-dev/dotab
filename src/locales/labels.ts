@@ -81,6 +81,8 @@ export interface DotabExtraLabels {
   readonly shortenWindow: string;
   /** The divider between two windows, for a screen reader; `{window}` is the window before it. */
   readonly resizeWindow: string;
+  /** A launcher of a program's own entries (`LauncherOptions`) that has none to list. */
+  readonly launcherEmpty: string;
   /**
    * The names a new link group is given, one for each of the eight tints in order (Amber, Cyan,
    * Violet, Lime, Rose, Slate, Teal, Coral in English). A group keeps the name it was given when
@@ -156,5 +158,6 @@ export const DEFAULT_EXTRA_LABELS: DotabExtraLabels = {
   heightenWindow: 'Make taller',
   shortenWindow: 'Make shorter',
   resizeWindow: 'Size of {window}',
+  launcherEmpty: 'Nothing to open',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

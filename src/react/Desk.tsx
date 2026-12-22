@@ -42,7 +42,7 @@ import { TabProvider, type TabHandle } from './tab.tsx';
 import { TabBodyLayer } from './TabBodyLayer.tsx';
 import { TabErrorBoundary } from './TabErrorBoundary.tsx';
 import { TabLauncher } from './TabLauncher.tsx';
-import { tabElementIds, tabNameOf, type LauncherCategory, type TabTypeDefinition } from './types.ts';
+import { tabElementIds, tabNameOf, type LauncherCategory, type LauncherOptions, type TabTypeDefinition } from './types.ts';
 import type { DotabActions } from './useDotabSession.ts';
 import { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 import { WindowPlane } from './WindowPlane.tsx';
@@ -67,6 +67,12 @@ export interface DeskProps {
    * collapses. The stylesheet's own breakpoint unless given.
    */
   readonly collapseQuery?: string | null;
+  /**
+   * A launcher of the program's own entries in place of the tab types, on every window's "+" and in
+   * an empty window: listed under their groups, and handed back with the window whose launcher was
+   * used when one is chosen. With it, `categories` and `offers` are not used.
+   */
+  readonly launcher?: LauncherOptions;
   /** Told when a tab's surface throws; the tab itself already shows a panel with a retry. */
   readonly onTabError?: (error: Error, info: ErrorInfo, tab: TabRecord) => void;
   /**
@@ -160,6 +166,13 @@ export function Desk(props: DeskProps) {
   const own = (windowId: string) => sessionWindowId(handle.session, windowId);
 
   function launcherFor(windowId: string, inline: boolean) {
+    const { launcher } = props;
+    // Without the program's own launcher the props are exactly those of a launcher of types.
+    const ownLauncher = launcher === undefined ? {} : {
+      entries: launcher.entries,
+      empty: launcher.empty,
+      onChooseEntry: (entry: Parameters<LauncherOptions['onChoose']>[0]) => launcher.onChoose(entry, { windowId: own(windowId) }),
+    };
     return (
       <TabLauncher
         inline={inline}
@@ -167,6 +180,7 @@ export function Desk(props: DeskProps) {
         categories={props.categories}
         labels={labels}
         onOpen={(typeId) => handle.openTab({ typeId, windowId: own(windowId) })}
+        {...ownLauncher}
       />
     );
   }

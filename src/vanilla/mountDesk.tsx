@@ -10,7 +10,7 @@ import { useDotab } from '../react/context.tsx';
 import { Desk, type DeskProps, type HeadingLinkControl } from '../react/Desk.tsx';
 import { DotabProvider } from '../react/DotabProvider.tsx';
 import { useTab, useTabVisible, type TabHandle } from '../react/tab.tsx';
-import type { TabTypeDefinition } from '../react/types.ts';
+import type { LauncherOptions, TabTypeDefinition } from '../react/types.ts';
 import type { DotabActions, DotabHandle } from '../react/useDotabSession.ts';
 
 /** What a surface written without React is told of its tab. */
@@ -65,6 +65,13 @@ export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskPro
    * change reaches `subscribe` as any other.
    */
   readonly linkControl?: (tab: TabRecord<S>) => HeadingLinkControl<G> | null | undefined;
+  /**
+   * A launcher of the page's own entries in place of the tab types, on every window's "+" and in
+   * an empty window: `entries()` is read each time a launcher opens, `onChoose(entry, { windowId })`
+   * is told which entry was chosen in which window's launcher, and the page opens what it wants.
+   * See `DeskProps.launcher`.
+   */
+  readonly launcher?: LauncherOptions;
 }
 
 /** A desk drawn into a page that is not a React program. */
@@ -155,6 +162,7 @@ export function mountDesk<S = unknown, G = unknown>(container: HTMLElement, opti
           collapseQuery={options.collapseQuery}
           offers={offers ? (type) => offers(plain.get(type.id)!) : undefined}
           linkControl={options.linkControl as DeskProps['linkControl']}
+          launcher={options.launcher}
         />
       </DotabProvider>,
     );

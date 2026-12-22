@@ -50,6 +50,61 @@ export function defineTabType<S = unknown>(definition: TabTypeDefinition<S>): Ta
   return definition;
 }
 
+/**
+ * An entry a program lists in the launcher in place of the tab types (`LauncherOptions`): a thing
+ * it can open, such as one of its projects.
+ */
+export interface LauncherEntry {
+  /** What the program knows the entry by, the same from one opening of the launcher to the next. */
+  readonly id: string;
+  readonly label: string;
+  /** A second line, drawn muted and cut with an ellipsis. */
+  readonly detail?: string;
+  /** A short mark before the label, as a tab type's glyph. */
+  readonly glyph?: string;
+  /** The heading the entry is listed under; the entries of one group sit together, in the order given. */
+  readonly group?: string;
+}
+
+/**
+ * A launcher that lists a program's own entries in place of the tab types: on every window's "+"
+ * and in the inline launcher of an empty window. dotab opens nothing itself; the program does,
+ * told which window's launcher was used.
+ */
+export interface LauncherOptions {
+  /** The entries, read each time a launcher opens and whenever an empty window's launcher is drawn. */
+  readonly entries: () => readonly LauncherEntry[];
+  /** An entry chosen in the launcher of `windowId` (the session's own window). */
+  readonly onChoose: (entry: LauncherEntry, place: { readonly windowId: string }) => void;
+  /** The words shown when there is no entry; the labels' `launcherEmpty` unless given. */
+  readonly empty?: string;
+}
+
+/** One heading of a launcher of entries and the entries under it; `null` for those under none. */
+export interface LauncherEntryGroup {
+  readonly title: string | null;
+  readonly entries: readonly LauncherEntry[];
+}
+
+/**
+ * A launcher's entries under their headings: each group where its first entry stands, its
+ * entries in the order given; the entries that name no group form a group with no heading, placed
+ * the same way.
+ */
+export function launcherEntryGroups(entries: readonly LauncherEntry[]): readonly LauncherEntryGroup[] {
+  const groups: { readonly title: string | null; readonly entries: LauncherEntry[] }[] = [];
+  for (const entry of entries) {
+    const title = entry.group === undefined || entry.group === '' ? null : entry.group;
+    let group = groups.find((candidate) => candidate.title === title);
+    if (group === undefined) {
+      group = { title, entries: [] };
+      groups.push(group);
+    }
+    group.entries.push(entry);
+  }
+  return groups;
+}
+
 /** A heading of the launcher's menu; types are grouped under the category whose id they name. */
 export interface LauncherCategory {
   readonly id: string;
