@@ -735,6 +735,85 @@ const suites = {
     await hidden.close();
   },
 
+  /* ── The mouse's middle button ─────────────────────────────────────────────────────────── */
+  async middle() {
+    // Real presses of each button, and what the page hears of them: whether each event's default
+    // was prevented by the time it reached the window.
+    const page = await open();
+    const places = async (expression) => page.evaluate(`(() => { const r = (${expression}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    const label = (tabId) => places(`dt.tab('${tabId}').querySelector('.dotab-tab-strip__select')`);
+    const press = async (button, from, to = from) => {
+      const held = { left: 1, right: 2, middle: 4 }[button];
+      await page.mouse('mousePressed', ...from, held, button);
+      if (to !== from) await page.mouse('mouseMoved', ...to, held, button);
+      await page.mouse('mouseReleased', ...to, held, button);
+      await page.frames();
+    };
+    const heard = async () => page.evaluate('middleHeard.splice(0)');
+    await page.evaluate(`(() => {
+      window.middleHeard = [];
+      for (const type of ['mousedown', 'mouseup', 'auxclick']) addEventListener(type, (event) => middleHeard.push([type, event.button, event.defaultPrevented]));
+      return true;
+    })()`);
+    const [viewer, outline, tasks] = await windows(page);
+    const [viewerId, notesId] = viewer.tabs;
+    const layout = async () => (await windows(page)).map((w) => [w.tabs, w.active]);
+    const before = await layout();
+
+    // Nowhere but on a tab, and never across two of them.
+    const strip = await page.evaluate(`(() => { const r = document.querySelector('.dotab-tab-bar').getBoundingClientRect(); const last = document.querySelector('.dotab-launcher__toggle').getBoundingClientRect(); return [(last.right + r.right) / 2, r.y + r.height / 2, r.right - last.right]; })()`);
+    await press('middle', strip.slice(0, 2));
+    await press('middle', await places(`document.querySelector('.dotab-launcher__toggle')`));
+    await press('middle', await places(`document.querySelector('.dotab-window__control')`));
+    await press('middle', [viewer.x + 200, viewer.y + 400]);
+    const elsewhere = { layout: await layout(), menu: await page.evaluate('dt.menu()'), prevented: (await heard()).filter(([, , prevented]) => prevented) };
+    await press('middle', await label(notesId), await label(viewerId));
+    const across = await layout();
+    await heard();
+    rec.check('middle.elsewhere', "the middle button on the strip beside its tabs, on the \"+\", on a window's control and in a tab's body does nothing and is left to the browser; pressed on one tab and released on another it closes, moves and brings forward neither",
+      strip[2] > 20 && same(elsewhere, { layout: before, menu: null, prevented: [] }) && same(across, before), { strip, elsewhere, across });
+
+    await press('left', await label(notesId));
+    const left = await layout();
+    await press('left', await label(viewerId));
+    await press('right', await label(notesId));
+    const right = { layout: await layout(), menu: await page.evaluate(`!!document.querySelector('.dotab-menu[data-menu="tab"]')`) };
+    await page.press('Escape');
+    await page.frames();
+    const others = await heard();
+    rec.check('middle.others', 'the main button still brings a tab forward and the other one opens its menu, neither closes it, and the default of neither press is prevented',
+      same(left[0], [viewer.tabs, notesId]) && same(right, { layout: before, menu: true }) && others.every(([, , prevented]) => !prevented), { left, right, others });
+
+    // The tab behind, with the keyboard in a field of another: neither the front nor the keyboard moves.
+    await page.evaluate(`(() => { const field = document.createElement('input'); field.id = 'middle-field'; dt.body('${viewerId}').append(field); field.focus(); return true; })()`);
+    await press('middle', await label(notesId));
+    const behind = { layout: await layout(), focus: await page.evaluate('document.activeElement.id'), typed: await page.evaluate(`document.querySelector('#middle-field').value`), heard: await heard() };
+    rec.check('middle.behind', 'the middle button on a tab behind another closes it alone; the tab in front and the keyboard stay, and the defaults of the press, the release and the click are prevented',
+      same(behind, { layout: [[[viewerId], viewerId], ...before.slice(1)], focus: 'middle-field', typed: '', heard: [['mousedown', 1, true], ['mouseup', 1, true], ['auxclick', 1, true]] }), behind);
+
+    // On the close mark: once, so the tab that slides under the pointer stays.
+    await page.evaluate(`dt.openLauncher('${viewer.id}')`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('notes')`);
+    await page.frames();
+    const opened = (await windows(page))[0].tabs;
+    await press('middle', await places(`dt.tab('${viewerId}').querySelector('.dotab-tab-strip__close')`));
+    const mark = (await windows(page))[0].tabs;
+    rec.check('middle.mark', 'the middle button on the close mark closes that tab, once', opened.length === 2 && same(mark, [opened[1]]), { opened, mark });
+
+    // A window's last tab: its window goes, as by the close mark; the desk's last leaves it empty.
+    await press('middle', await label(outline.tabs[0]));
+    const collapsed = (await windows(page)).map((w) => w.tabs);
+    await press('middle', await label(tasks.tabs[0]));
+    await press('middle', await label(opened[1]));
+    const last = await windows(page);
+    rec.check('middle.last', "the middle button on a window's last tab takes the window with it, and on the desk's last tab leaves an empty window",
+      same(collapsed, [[opened[1]], tasks.tabs]) && last.length === 1 && last[0].empty, { collapsed, last });
+
+    quiet(page, 'middle');
+    await page.close();
+  },
+
   /* ── A tab's menu ──────────────────────────────────────────────────────────────────────── */
   async tabmenu() {
     const page = await open();

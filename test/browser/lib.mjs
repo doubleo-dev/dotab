@@ -211,9 +211,9 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       await page.evaluate(TOOLKIT);
       await page.frames();
     },
-    /** A press of the real mouse at a point of the viewport. */
-    async mouse(type, x, y, buttons = 1) {
-      await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
+    /** A press of the real mouse at a point of the viewport, by its main button or the one named. */
+    async mouse(type, x, y, buttons = 1, button = 'left') {
+      await send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
     },
     /** A key pressed and let go on the focused element, as a keyboard sends it; `shift` held with it when asked. */
     async press(key, { shift = false } = {}) {

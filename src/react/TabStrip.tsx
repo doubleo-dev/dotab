@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import { tabFullName, tabTitle } from '../core/tabTitle.ts';
@@ -79,6 +79,17 @@ interface StripScroll {
 
 const FITS: StripScroll = { overflows: false, atStart: true, atEnd: true };
 
+/** The mouse's middle button, as `MouseEvent.button` numbers it. */
+const MIDDLE_BUTTON = 1;
+
+/**
+ * Keeps the browser's own use of the middle button off a tab: the press would start its
+ * autoscroll, and on Linux the release would paste the selection into the field with the focus.
+ */
+function preventMiddleDefault(event: ReactMouseEvent) {
+  if (event.button === MIDDLE_BUTTON) event.preventDefault();
+}
+
 /** How much of the strip's width a press of a scroll button moves it by. */
 const SCROLL_STEP = 0.8;
 
@@ -99,6 +110,9 @@ const SCROLL_STEP = 0.8;
  * ends), Enter or Space brings the tab holding it to the front, and Delete closes it. A tab names
  * its body (`aria-controls`), and the strip is named after its window. A tab's menu (`tabMenu`)
  * opens at the pointer by its other button, and at the tab by Shift+F10 or the Menu key.
+ *
+ * The mouse's middle button pressed and released on one tab closes that tab, as its close control
+ * does, without bringing it to the front first.
  *
  * Presentation only: every mutation is a callback the session hook hands down; the local state is
  * the drop-target highlight, the strip's scroll, the tab the keyboard is on and which menu is open.
@@ -364,6 +378,15 @@ export function TabStrip(props: TabStripProps) {
               // The tab the keyboard is on is the strip's stop, however it came there (a menu, a move).
               onFocus={() => {
                 if (roving !== tabId) setRoving(tabId);
+              }}
+              onMouseDown={preventMiddleDefault}
+              onMouseUp={preventMiddleDefault}
+              // Fired on the tab only when the button went down and came up on it, its close
+              // control included, whose own `click` is the main button's alone.
+              onAuxClick={(event) => {
+                if (event.button !== MIDDLE_BUTTON) return;
+                event.preventDefault();
+                props.onCloseTab(tabId);
               }}
               onContextMenu={(event) => {
                 if (props.tabMenu === undefined) return;

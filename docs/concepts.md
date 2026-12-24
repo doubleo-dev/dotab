@@ -30,6 +30,13 @@ shows, moves it one place left or right along its strip (the drop's own call, so
 strip moves it as a drag along it does), splits it off into a new window to the right or below,
 closes it, or closes the other tabs of its window.
 
+A tab closes by its close control, by its menu, by Delete, and by the mouse's middle button pressed
+and released on it. The middle button does just what the close control does, to that tab alone: a tab
+behind another closes without coming to the front, and a program hears of it as of any close. The
+browser's own uses of that button (autoscroll, and pasting the selection on Linux) are kept off the
+tabs. It does nothing new anywhere else: on the strip beside its tabs, on the "+", on the list of a
+full strip's tabs, on a window's controls or in a tab's body.
+
 From the keyboard each strip is one stop of the Tab order (the WAI-ARIA tabs pattern): the arrow
 keys move along it, Home and End go to its ends, Enter or Space bring a tab forward, Delete closes
 it (a window's last tab gives the keyboard to the desk's focused tab, or to an empty window's

@@ -24,7 +24,8 @@ other programs can share it. It is a library with no run-time dependency but Rea
   of the window, and its "+" stays in view. A menu on each tab (the pointer's other button,
   Shift+F10 or the Menu key) moves it to another window, one place left or right along its strip,
   splits it off into a new window to the right or below, closes it, or closes the other tabs of
-  its window: no drag is needed. A tab type opens once or many times, as it declares. Every open tab stays mounted, so
+  its window: no drag is needed. A tab also closes by its close control and by a press of the
+  mouse's middle button anywhere on it. A tab type opens once or many times, as it declares. Every open tab stays mounted, so
   nothing a person set up is lost by looking at another tab, and one tab that fails shows a panel
   with a retry while every other goes on working. A surface loaded on demand that failed to load
   is loaded again by that retry.
