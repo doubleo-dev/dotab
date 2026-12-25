@@ -177,6 +177,12 @@ describe('room', () => {
     assert.ok(found > 0, 'the frame has such a height');
     assert.equal(declared(shell, '.dotab-frame', 'height'), '100dvh', 'the last word on the frame');
   });
+
+  test('a tab has no width of its own but its content, whose name keeps the floor a host can set', () => {
+    assert.equal(declared(shell, '.dotab-tab-strip__tab', 'min-width'), undefined);
+    assert.equal(declared(shell, '.dotab-tab-strip__room::before', 'max-width'), 'var(--dotab-tab-name-floor)');
+    assert.match(read('tokens.css'), /--dotab-tab-name-floor: 8em;/);
+  });
 });
 
 describe('targets', () => {

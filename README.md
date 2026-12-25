@@ -20,7 +20,8 @@ other programs can share it. It is a library with no run-time dependency but Rea
   floating-window manager.
 - **Tabs.** Each window has a tab strip ending in a "+" launcher that lists the surfaces on offer.
   Tabs reorder within a strip, move between windows, and split a window when dropped on one of its
-  edges. A strip whose tabs do not fit scrolls, with a button at each end and a list of every tab
+  edges. In a full strip a tab keeps enough of its name to be read (`--dotab-tab-name-floor`), and
+  a strip whose tabs do not fit so scrolls, with a button at each end and a list of every tab
   of the window, and its "+" stays in view. A menu on each tab (the pointer's other button,
   Shift+F10 or the Menu key) moves it to another window, one place left or right along its strip,
   splits it off into a new window to the right or below, closes it, or closes the other tabs of

@@ -552,13 +552,14 @@ a.dotab-topbar__identity {
 .dotab-tab-strip::-webkit-scrollbar {
   display: none;
 }
-/* A tab gives up room to the others down to its least width, then the strip scrolls. */
+/* A tab gives up room to the others down to its least content (its glyph, its close mark and what
+   its name keeps, `--dotab-tab-name-floor`), then the strip scrolls. No `min-width` here: the
+   automatic one of a flex item is that least content. */
 .dotab-tab-strip__tab {
   display: flex;
   align-items: center;
   border-right: 1px solid var(--dotab-border);
   flex: 0 1 auto;
-  min-width: 96px;
 }
 /* The tab in front of its window: a tinted ground, a weightier label and a line along its top. In
    a full strip it keeps its own width (its name, up to 28 characters' width) while the others give
@@ -590,11 +591,24 @@ a.dotab-topbar__identity {
   color: var(--dotab-text);
   font-weight: 600;
 }
-/* A title keeps the width of its weightier form, so in a strip with room a tab neither grows nor
+/* The room of a tab's name. The name itself asks for none (`__title` below): two unseen twins of it
+   (the text again, from `data-text`) say how much there is. `::after` is the most, the whole name;
+   it may break at any letter, so it asks for next to nothing at the least. `::before` is the least,
+   the name cut at the floor: a short name is held whole and never padded, a long one keeps the
+   floor. The tab's own least width counts it; the room itself may go under it (`min-width: 0`), as
+   the name of the tab in front does in a strip narrower than the tab, whose close mark stays in
+   view. Past 28 characters' width a name is cut in any strip. */
+.dotab-tab-strip__room {
+  min-width: 0;
+  max-width: 28ch;
+  overflow: hidden;
+}
+/* The twins have the weight of the tab in front, so in a strip with room a tab neither grows nor
    shrinks as it comes to the front or leaves it, and the tabs after it stay where the pointer
    found them. (In a full strip the tab in front keeps its own width and the others give up room,
    so a tab coming to the front moves those after it.) */
-.dotab-tab-strip__title::after {
+.dotab-tab-strip__room::before,
+.dotab-tab-strip__room::after {
   content: attr(data-text);
   display: block;
   height: 0;
@@ -602,25 +616,25 @@ a.dotab-topbar__identity {
   visibility: hidden;
   font-weight: 600;
 }
-/* A title is cut with an ellipsis past 28 characters' width, or sooner when the strip is full; the
-   whole name is the tab's tooltip. */
+.dotab-tab-strip__room::before {
+  max-width: var(--dotab-tab-name-floor);
+}
+.dotab-tab-strip__room::after {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* The name as it is read: it fills its room and asks for no width of its own (none, but at least
+   the whole of the room), and is cut there with an ellipsis; the whole name is the tab's tooltip. */
 .dotab-tab-strip__title {
-  min-width: 0;
-  max-width: 28ch;
+  display: block;
+  width: 0;
+  min-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .dotab-tab-strip__glyph,
 .dotab-tab-strip__select .dotab-link-badge {
   flex: none;
-}
-/* A tab named after what it shows (a file): a long name is shortened on the strip, and whole in the tooltip. */
-.dotab-tab-strip__title--name {
-  display: inline-block;
-  max-width: 28ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
 }
 .dotab-tab-strip__glyph {
   font-family: var(--dotab-font-mono);

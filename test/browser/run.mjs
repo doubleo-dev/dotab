@@ -431,16 +431,15 @@ const suites = {
       };
     })()`);
     let seen = await state();
-    rec.check('overflow.least-width', 'sixteen tabs in one window keep their least width, and each has its whole name for a tooltip',
-      seen.tabs === 16 && seen.widths.every((w) => w >= 96) && seen.tips, seen.widths);
+    rec.check('overflow.tooltips', 'of sixteen tabs in one window each has its whole name for a tooltip', seen.tabs === 16 && seen.tips, seen);
     rec.check('overflow.buttons', 'the strip scrolls, with a button at each end, the one towards the end it stands at disabled, and a button that counts every tab of the window',
       seen.scroll[1] > seen.scroll[2] && seen.start !== null && seen.end !== null && seen.list?.count === '16' && seen.list.name === 'All 16 tabs of this window'
         && (seen.scroll[0] + seen.scroll[2] >= seen.scroll[1] - 1 ? seen.end.disabled : !seen.end.disabled) && (seen.scroll[0] <= 1) === seen.start.disabled, seen);
     rec.check('overflow.front-in-view', 'the tab that came to the front last is in view, and the "+" stands after the scrolling part, inside its window', seen.activeInView && seen.plus, seen);
 
     // In the full strip the tab in front keeps its own width, its name whole, while the others give
-    // up theirs; a tab brought to the front takes the width, and the one that left gives it up.
-    const widths = () => page.evaluate(`dt.all('.dotab-tab-strip__tab', ${strip}).map((t) => { const title = t.querySelector('.dotab-tab-strip__title'); return { id: t.dataset.tabId, front: t.classList.contains('dotab-tab-strip__tab--active'), w: Math.round(t.getBoundingClientRect().width), cut: title.scrollWidth > title.clientWidth + 1, name: title.textContent }; })`);
+    // up theirs down to the floor of their names (112 pixels, 8em of 14; a shorter name stays whole); a tab brought to the front takes the width, and the one that left gives it up.
+    const widths = () => page.evaluate(`dt.all('.dotab-tab-strip__tab', ${strip}).map((t) => { const title = t.querySelector('.dotab-tab-strip__title'); return { id: t.dataset.tabId, front: t.classList.contains('dotab-tab-strip__tab--active'), w: Math.round(t.getBoundingClientRect().width), shown: Math.round(title.getBoundingClientRect().width), cut: title.scrollWidth > title.clientWidth + 1, name: title.textContent }; })`);
     const [named, other] = (await windows(page))[0].tabs;
     await page.evaluate(`dt.select(${JSON.stringify(named)})`);
     await page.frames();
@@ -448,10 +447,10 @@ const suites = {
     await page.evaluate(`dt.select(${JSON.stringify(other)})`);
     await page.frames();
     const otherFront = await widths();
-    const holds = (seen, frontId) => seen.every((tab) => (tab.id === frontId ? tab.front && !tab.cut && tab.w > 96 : !tab.front && tab.w === 96));
-    rec.check('overflow.front-keeps-width', 'in a full strip the tab in front keeps its own width, its name whole ("Warehouse handbook"), the others 96 pixels; another brought to the front takes the width and the first gives it up',
+    const holds = (seen, frontId) => seen.every((tab) => (tab.id === frontId ? tab.front && !tab.cut : !tab.front && (tab.id === named ? tab.cut && tab.shown === 112 : !tab.cut && tab.shown < 112)));
+    rec.check('overflow.front-keeps-width', 'in a full strip the tab in front keeps its own width, its name whole ("Warehouse handbook"), and the others their short names whole; another brought to the front, the first gives up its width down to the floor of its name',
       namedFront.find((tab) => tab.id === named).name === 'Warehouse handbook' && holds(namedFront, named) && holds(otherFront, other),
-      { namedFront: namedFront.filter((tab) => tab.front || tab.id === named || tab.w !== 96), otherFront: otherFront.filter((tab) => tab.front || tab.id === named || tab.w !== 96) });
+      { namedFront, otherFront });
 
     await page.evaluate(`${strip}.scrollLeft = 0`);
     await page.frames();
@@ -538,6 +537,103 @@ const suites = {
     await page.close();
   },
 
+  /* ── What a tab's name keeps in a full strip ───────────────────────────────────────────── */
+  async floor() {
+    const long = 'Count aisle 5, then every shelf of the cold store, twice over';
+    const korean = '초격차 스타트업 육성 사업 시제품 제작 지원 결과보고';
+    // A desk of one window with these tabs, the first in front, the second and third linked; the
+    // strip read as it stands: every tab's width and its name's, beside the width of the whole
+    // name in the weight of the tab in front, of 28 characters and of the floor, each measured
+    // on its own in the name's type.
+    const strip = `document.querySelector('.dotab-tab-strip')`;
+    const read = (page) => page.evaluate(`(() => {
+      const s = ${strip};
+      const measured = (title, css, text) => {
+        const style = getComputedStyle(title), probe = document.createElement('span');
+        for (const name of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle']) probe.style[name] = style[name];
+        probe.style.cssText += '; position: absolute; visibility: hidden; display: block; white-space: nowrap;' + css;
+        probe.textContent = text;
+        document.body.append(probe);
+        const { width } = probe.getBoundingClientRect();
+        probe.remove();
+        return width;
+      };
+      return {
+        scroll: [s.scrollWidth, s.clientWidth],
+        tabs: dt.all('.dotab-tab-strip__tab', s).map((t) => {
+          const title = t.querySelector('.dotab-tab-strip__title');
+          const box = t.getBoundingClientRect(), close = t.querySelector('.dotab-tab-strip__close').getBoundingClientRect();
+          return {
+            name: title.textContent, front: t.getAttribute('aria-selected') === 'true', w: box.width, shown: title.getBoundingClientRect().width,
+            cut: title.scrollWidth > title.clientWidth + 1, whole: measured(title, 'font-weight: 600', title.textContent),
+            most: measured(title, 'width: 28ch', ''), floor: measured(title, 'width: 8em', ''), closeInside: close.right <= box.right + 1,
+          };
+        }),
+      };
+    })()`);
+    const desk = async (names, size) => {
+      const page = await open('/', size);
+      const tabs = names.map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'pulse', title, state: null }));
+      const session = {
+        version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: tabs.map((tab) => tab.id), activeTabId: 'tab-1' }, tabs, focusedTabId: 'tab-1',
+        linkGroups: [{ id: 'lg-1', name: 'Amber', paletteIndex: 0, scope: null, members: ['tab-2', 'tab-3'], shared: { line: 0 } }],
+      };
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
+      await page.reload();
+      return page;
+    };
+
+    const roomy = await desk(['Notes', long, '일', korean, 'Inbox'], { width: 1600, height: 900 });
+    const room = await read(roomy);
+    rec.check('floor.room', 'in a strip with room every name takes its whole width, up to that of 28 characters, whatever the floor',
+      room.tabs.length === 5 && room.scroll[0] <= room.scroll[1] && room.tabs.every((tab) => near(tab.shown, Math.min(tab.whole, tab.most))), room);
+    await roomy.evaluate(`dt.select('tab-4')`);
+    await roomy.frames();
+    const moved = await read(roomy);
+    rec.check('floor.room-front', 'and no tab but a cut one changes its width as another comes to the front',
+      moved.tabs[3].front && [0, 2, 4].every((at) => near(moved.tabs[at].w, room.tabs[at].w, 0.1)), { room, moved });
+    quiet(roomy, 'floor.room');
+    await roomy.close();
+
+    const names = ['Notes', long, '일', korean, 'Inbox', 'Warehouse handbook, second floor', '인박스', 'Receiving and inspection', '사업 목록', 'Stocktake of the cold store'];
+    for (const width of [360, 480, 1024]) {
+      const page = await desk(names, { width, height: 800 });
+      const full = await read(page);
+      const behind = full.tabs.filter((tab) => !tab.front);
+      rec.check(`floor.full-${width}`, `at ${width} pixels every name behind shows the lesser of its whole width and the floor, and no more: a short one is whole and not padded`,
+        behind.length === 9 && behind.every((tab) => near(tab.shown, Math.min(tab.whole, tab.floor)) && tab.cut === (tab.whole > tab.floor + 1) && tab.closeInside)
+          && behind.some((tab) => tab.cut) && behind.some((tab) => !tab.cut), full);
+      await page.evaluate(`${strip}.scrollLeft = 1e6`);
+      await page.frames();
+      const end = await page.evaluate(`(() => { const s = ${strip}, last = s.lastElementChild.getBoundingClientRect(), box = s.getBoundingClientRect(); return { left: s.scrollLeft, last: last.right - box.right, start: last.left - box.left }; })()`);
+      rec.check(`floor.scrolls-${width}`, 'the strip then scrolls sideways, and its end is the last tab, wholly in view',
+        full.scroll[0] > full.scroll[1] + 1 && end.left > 0 && near(end.last, 0) && end.start >= -1, { scroll: full.scroll, end });
+      await page.shot(`floor-${width}`);
+
+      if (width === 360) {
+        await page.evaluate(`dt.select('tab-2')`);
+        await page.frames();
+        const front = await read(page);
+        rec.check('floor.front-in-narrow', 'the tab in front of a strip narrower than its name is no wider than the strip, its close mark inside it',
+          front.tabs[1].front && front.tabs[1].w <= front.scroll[1] + 1 && front.tabs[1].closeInside, front.tabs[1]);
+        // A window narrower than one tab at its floor: the name of the tab in front gives way.
+        await page.viewport(260, 800);
+        const least = await read(page);
+        rec.check('floor.front-in-least', 'and in one narrower than a tab at its floor its name gives way below it, the close mark still inside',
+          least.tabs[1].shown < least.tabs[1].floor - 1 && least.tabs[1].w <= least.scroll[1] + 1 && least.tabs[1].closeInside, { scroll: least.scroll, front: least.tabs[1] });
+      }
+      if (width === 480) {
+        await page.evaluate(`document.documentElement.style.setProperty('--dotab-tab-name-floor', '5em')`);
+        await page.frames();
+        const set = await read(page);
+        rec.check('floor.token', 'a host that sets `--dotab-tab-name-floor` to 5em has every longer name cut there',
+          set.tabs.filter((tab) => !tab.front).every((tab) => near(tab.shown, Math.min(tab.whole, tab.floor * 5 / 8))), set);
+      }
+      quiet(page, `floor.${width}`);
+      await page.close();
+    }
+  },
+
   /* ── The keyboard ──────────────────────────────────────────────────────────────────────── */
   async keyboard() {
     const page = await open();
@@ -560,6 +656,8 @@ const suites = {
       }
       return null;
     };
+    // Counted in a strip that has room for them all: a full one has the button of its list as one stop more.
+    await page.viewport(1800, 900);
     const fewTabs = await stopsBetween();
     for (let opened = 0; opened < 3; opened += 1) {
       await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
@@ -568,6 +666,7 @@ const suites = {
       await page.frames();
     }
     const moreTabs = await stopsBetween();
+    await page.viewport(1440, 900);
     rec.check('keyboard.tab-order', 'the presses of Tab from one strip to the next do not grow with the tabs of the first', fewTabs !== null && fewTabs === moreTabs && fewTabs <= 6, { fewTabs, moreTabs });
     for (const tabId of (await windows(page))[0].tabs.slice(2)) {
       await page.evaluate(`dt.close(${JSON.stringify(tabId)})`);

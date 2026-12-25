@@ -98,9 +98,9 @@ const SCROLL_STEP = 0.8;
  * badge and a close control; HTML5 drag-and-drop to reorder within the strip and to move between
  * windows; and the trailing launcher slot.
  *
- * Tabs keep a least and a greatest width: a title past 28 characters' width, or squeezed by a
- * full strip, is cut with an ellipsis, and every tab carries its whole name as its tooltip. When
- * the tabs do not fit even at their least width the strip scrolls: a button at each end scrolls
+ * A name past 28 characters' width is cut with an ellipsis; in a full strip a longer one than
+ * `--dotab-tab-name-floor` is cut down to that and no further, and every tab carries its whole
+ * name as its tooltip. When the tabs do not fit even so the strip scrolls: a button at each end scrolls
  * it back and on (the wheel does too), and a button lists every tab of the window, with their
  * count, to bring one to the front. The "+" stands outside the scrolling part, always in view,
  * and the tab that comes to the front is scrolled into view.
@@ -416,9 +416,9 @@ export function TabStrip(props: TabStripProps) {
                 }}
               >
                 {glyph !== '' && <span className="dotab-tab-strip__glyph" aria-hidden="true">{glyph}</span>}
-                {/* The text again as an attribute: the sheet keeps the room of its weightier form with it. */}
-                <span className={`dotab-tab-strip__title${title.named ? ' dotab-tab-strip__title--name' : ''}`} data-text={title.text}>
-                  {title.text}
+                {/* The text again as an attribute: the sheet measures the name's room with it, at its most and at its least. */}
+                <span className="dotab-tab-strip__room" data-text={title.text}>
+                  <span className={`dotab-tab-strip__title${title.named ? ' dotab-tab-strip__title--name' : ''}`}>{title.text}</span>
                 </span>
                 {group && (
                   <span
