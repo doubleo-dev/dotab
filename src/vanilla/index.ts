@@ -10,7 +10,7 @@ export { THEME_STORAGE_KEY, applyTheme, currentTheme, readStoredTheme, storeThem
 export type { Theme, ThemeOptions } from '../theme.ts';
 export { applySettings } from '../settings.ts';
 export { readSettings } from '../core/settings.ts';
-export type { DotabSettings, DotabSettingsFile, SettingsProblem } from '../core/settings.ts';
+export type { DotabSettings, DotabSettingsFile, MovedColour, SettingsProblem } from '../core/settings.ts';
 export { createLocalStorageStore, createMemoryStore } from '../core/persistence.ts';
 export { pageTopics } from '../core/topics.ts';
 export type { TopicBus } from '../core/topics.ts';

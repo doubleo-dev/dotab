@@ -127,14 +127,15 @@ The model: plain data and pure functions, with no React and no DOM.
 - **`DEFAULT_SETTINGS`** (constant): dotab's own look, which `tokens.css` holds too (`test/settings.test.ts` holds the two together).
 - **`DotabSettings`** (interface): The settings, read: complete, and every colour checked.
 - **`DotabSettingsFile`** (interface): The settings as the file writes them; everything may be left out.
-- **`LinkColourInFile`** (interface): A link group's colour in one theme, with the ground of its tabs given outright.
+- **`LinkColourInFile`** (interface): A link group's colour in one theme, with what is drawn from it given outright.
 - **`LinkGroupColours`** (interface): What a link group is drawn with in one theme: its line (and its dot), and its tabs' ground.
 - **`LinkGroupInFile`** (interface): An entry of the palette as the file writes it.
-- **`linkGroupNamesFor(settings, language, own)`** (function): The names a new link group is drawn from (`palette` of `createLinkGroupWithTab`): for each entry its name in `language` (a tag as a page gives it, `ko` or `ko-KR`), then what else it is called, so that a group made in another language keeps its colour to itself. An entry named in other languages alone gives its English name, else its first; one with no name of its own takes the label set's, `own`.
+- **`linkGroupNamesFor(settings, language, own)`** (function): The names new link groups are given (`palette` of `createLinkGroupWithTab`), one for each entry, in `language` (a tag as a page gives it, `ko` or `ko-KR`). An entry named in other languages alone gives its English name, else its first; one with no name of its own takes the label set's, `own`.
 - **`LinkGroupSetting`** (interface): An entry of the palette, read.
 - **`LinkSign`** (type): How a tab shows its link group: by its own ground and line (`tab`), or by a dot after its name (`dot`).
+- **`MovedColour`** (interface): A colour of the file that is drawn lighter or darker than it was given, so that it stands out in one theme.
 - **`PerTheme`** (type): One value for both themes, or one for each; a theme left out takes the other's.
-- **`readSettings(input)`** (function): The settings of a file as dotab uses them, and every entry of it that could not be used. Takes anything: `undefined` is dotab's own look with no problem to tell, and nothing makes it throw. What is left out is dotab's own, and so is what cannot be used, that entry alone; an entry of the palette falls back to dotab's own of the same place. A palette holds one to eight entries, and is as long as it is: with three, the fourth group takes the first entry's colour and is named after it with a number.
+- **`readSettings(input)`** (function): The settings of a file as dotab uses them, and every entry of it that could not be used. Takes anything: `undefined` is dotab's own look with no problem to tell, and nothing makes it throw. What is left out is dotab's own, and so is what cannot be used, that entry alone; an entry of the palette falls back to dotab's own of the same place. A palette holds one to eight entries, and is as long as it is: with three, the fourth group takes the first entry's colour and is named after it with a number. `moved` lists the colours of the file that are drawn lighter or darker than they were given: no problem, but not what the file says.
 - **`SettingsProblem`** (interface): An entry of the file that could not be used, and what was done instead.
 - **`settingsProperties(settings)`** (function): The custom properties the settings are drawn through, by name: `--dotab-dark-accent`, `--dotab-light-link-3-soft` and so on, one of each kind per theme, which the tokens of `tokens.css` read. `applySettings` sets them; a program that builds its own stylesheet may write them into a `:root` block instead.
 
@@ -353,7 +354,8 @@ The desk for a page that is not a React program, and the theme as plain function
 
 - **`DotabSettings`** (interface): The settings, read: complete, and every colour checked.
 - **`DotabSettingsFile`** (interface): The settings as the file writes them; everything may be left out.
-- **`readSettings(input)`** (function): The settings of a file as dotab uses them, and every entry of it that could not be used. Takes anything: `undefined` is dotab's own look with no problem to tell, and nothing makes it throw. What is left out is dotab's own, and so is what cannot be used, that entry alone; an entry of the palette falls back to dotab's own of the same place. A palette holds one to eight entries, and is as long as it is: with three, the fourth group takes the first entry's colour and is named after it with a number.
+- **`MovedColour`** (interface): A colour of the file that is drawn lighter or darker than it was given, so that it stands out in one theme.
+- **`readSettings(input)`** (function): The settings of a file as dotab uses them, and every entry of it that could not be used. Takes anything: `undefined` is dotab's own look with no problem to tell, and nothing makes it throw. What is left out is dotab's own, and so is what cannot be used, that entry alone; an entry of the palette falls back to dotab's own of the same place. A palette holds one to eight entries, and is as long as it is: with three, the fourth group takes the first entry's colour and is named after it with a number. `moved` lists the colours of the file that are drawn lighter or darker than they were given: no problem, but not what the file says.
 - **`SettingsProblem`** (interface): An entry of the file that could not be used, and what was done instead.
 
 ### `src/core/topics.ts`

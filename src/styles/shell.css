@@ -574,6 +574,10 @@ a.dotab-topbar__identity {
   outline: 1px dashed var(--dotab-accent);
   outline-offset: -1px;
 }
+/* On the tinted ground of the tab in front the accent falls under 3:1. */
+.dotab-tab-strip__tab--active.dotab-tab-strip__tab--drop-target {
+  outline-color: var(--dotab-accent-strong);
+}
 /* A tab in a link group wears the group's colour: a tint for its ground and a line in its
    strong tone along the top, where the tab in front of no group has the accent's. In front, the tint
    is laid twice (the second as a shadow) and the line is a pixel thicker. */

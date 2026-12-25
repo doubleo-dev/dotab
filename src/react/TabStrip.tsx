@@ -224,7 +224,7 @@ export function TabStrip(props: TabStripProps) {
 
   // The room is decided again when what the tabs are drawn from changes, and when the row or a tab
   // changes its size (the window resized, a typeface come late); not at every scroll.
-  const drawnKey = collapsed ? JSON.stringify([props.activeTabId, entries.map((entry) => [entry.tabId, entry.title.text, entry.glyph, sign === 'dot' && entry.group !== null])]) : '';
+  const drawnKey = collapsed ? JSON.stringify([props.activeTabId, entries.map((entry) => [entry.tabId, entry.title.text, entry.glyph])]) : '';
   useLayoutEffect(decideRoom, [decideRoom, drawnKey]);
   useEffect(() => {
     const strip = stripRef.current;

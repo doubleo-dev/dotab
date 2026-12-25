@@ -101,6 +101,7 @@ export type {
   LinkGroupInFile,
   LinkGroupSetting,
   LinkSign,
+  MovedColour,
   PerTheme,
   SettingsProblem,
 } from './settings.ts';

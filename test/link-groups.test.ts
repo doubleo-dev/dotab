@@ -212,18 +212,24 @@ describe('naming in the interface\'s language', () => {
     assert.deepEqual([session.linkGroups[8]!.name, session.linkGroups[8]!.paletteIndex], ['호박 2', 0]);
   });
 
-  test("a palette of the program's own gives its names and as many tints as it has entries; one held under another of its names is passed over", () => {
-    const palette = [['Red', '빨강'], ['Blue', '파랑']];
-    let session = withViewers(4);
-    session = createLinkGroupWithTab(session, { tabId: 'tab-1', shared: null, palette: [['빨강', 'Red'], ['파랑', 'Blue']] });
-    for (const tabId of ['tab-2', 'tab-3', 'tab-4']) session = createLinkGroupWithTab(session, { tabId, shared: null, palette });
-    assert.deepEqual(session.linkGroups.map((linkGroup) => [linkGroup.name, linkGroup.paletteIndex]), [['빨강', 0], ['Blue', 1], ['Red 2', 0], ['Blue 2', 1]]);
-    let older = createLinkGroupWithTab(withViewers(3), { tabId: 'tab-5', shared: null });
-    for (const tabId of ['tab-6', 'tab-7']) older = createLinkGroupWithTab(older, { tabId, shared: null, palette });
-    assert.deepEqual(older.linkGroups.map((linkGroup) => [linkGroup.name, linkGroup.paletteIndex]), [['Amber', 0], ['Blue', 1], ['Red 2', 0]], 'a tint held under a name of another palette is passed over');
-    const named = createLinkGroupWithTab(withViewers(1), { tabId: 'tab-8', shared: null, palette, names: [...LINK_GROUP_PALETTE] });
-    assert.equal(named.linkGroups[0]!.name, 'Amber', 'names given with the call win');
-    assert.equal(createLinkGroupWithTab(withViewers(1), { tabId: 'tab-9', shared: null, palette: [] }).linkGroups[0]!.name, 'Amber', 'an empty palette is none');
+  test("a palette of the program's own gives its names and as many tints as it has entries, the least held first, whatever its groups are called", () => {
+    const make = (count: number, palette: readonly string[], from: Session) => {
+      let session = from;
+      for (const tab of session.tabs.filter((record) => !session.linkGroups.some((held) => held.members.includes(record.id))).slice(0, count)) session = createLinkGroupWithTab(session, { tabId: tab.id, shared: null, palette });
+      return session;
+    };
+    const drawn = (session: Session) => session.linkGroups.map((linkGroup) => [linkGroup.name, linkGroup.paletteIndex]);
+    assert.deepEqual(drawn(make(5, ['Red', 'Blue'], withViewers(5))), [['Red', 0], ['Blue', 1], ['Red 2', 0], ['Blue 2', 1], ['Red 3', 0]]);
+    assert.deepEqual(drawn(make(3, ['Red', 'Blue'], make(1, ['빨강', '파랑'], withViewers(4)))), [['빨강', 0], ['Blue', 1], ['Red 2', 0], ['Blue 2', 1]], 'one made in another language holds its tint');
+    const both = make(2, ['Red', 'Blue'], withViewers(3));
+    const blueAlone: Session = { ...both, linkGroups: both.linkGroups.slice(1) };
+    assert.deepEqual(drawn(make(1, ['Red', 'Blue'], blueAlone)), [['Blue', 1], ['Red', 0]], 'a tint its group has left is the next');
+    const twice = make(4, ['Red', 'Red', 'Blue'], withViewers(4));
+    assert.deepEqual(drawn(twice), [['Red', 0], ['Red 2', 1], ['Blue', 2], ['Red 3', 0]], 'one name twice keeps both tints');
+    const [tab] = withViewers(1).tabs;
+    const lone: Session = { ...withViewers(1), tabs: [tab!] };
+    assert.equal(createLinkGroupWithTab(lone, { tabId: tab!.id, shared: null, palette: ['Red'], names: [...LINK_GROUP_PALETTE] }).linkGroups[0]!.name, 'Amber', 'names given with the call win');
+    assert.equal(createLinkGroupWithTab(lone, { tabId: tab!.id, shared: null, palette: [] }).linkGroups[0]!.name, 'Amber', 'an empty palette is none');
   });
 
   test('a list that is not eight names long is not a palette: the English names are given', () => {

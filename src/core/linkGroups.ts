@@ -96,34 +96,40 @@ export interface CreateLinkGroupArgs<G = unknown> {
    */
   readonly names?: readonly string[];
   /**
-   * A palette of the program's own in place of the eight, when no `names` are given: for each tint
-   * the name a new group takes, then whatever else it is called (in another language), under any of
-   * which a group already holds the tint. A tint a group holds under any other name (from before the
-   * palette changed) is passed over too, until every tint is held. `linkGroupNamesFor` makes it from
-   * the settings.
+   * A palette of the program's own in place of the eight, when no `names` are given: the name of each
+   * tint, as many as there are. The new group takes the tint the fewest groups hold, the first of
+   * them, whatever those groups are called; a name another group has already is given a number.
+   * `linkGroupNamesFor` makes it from the settings.
    */
-  readonly palette?: readonly (readonly string[])[];
+  readonly palette?: readonly string[];
 }
 
 /**
- * The name and tint of a new group, from `names` when they are a whole palette's worth, else from
- * `palette`: the first tint whose name is free in that language AND in every other it is known in
- * (English, for `names`), so that a group made before the language changed keeps both its name and
- * its tint to itself.
+ * The name and tint of a new group, from `names` when they are a whole palette's worth: the first
+ * tint whose name is free in that language AND in English, so that a group made before the
+ * language changed keeps both its name and its tint to itself.
  */
-function allocateName(existing: readonly LinkGroup[], { names, palette }: Pick<CreateLinkGroupArgs, 'names' | 'palette'>): PaletteName {
-  const tints = names !== undefined && names.length === LINK_GROUP_PALETTE.length
-    ? names.map((name, index) => [name, LINK_GROUP_PALETTE[index]!])
-    : palette ?? [];
-  if (tints.length === 0) return allocatePaletteName(existing);
+function allocateName(existing: readonly LinkGroup[], names: readonly string[] | undefined): PaletteName {
+  if (names === undefined || names.length !== LINK_GROUP_PALETTE.length) return allocatePaletteName(existing);
   const taken = new Set(existing.map((group) => group.name));
-  // Groups older than a palette of the program's own are called otherwise and still hold a tint.
-  const held = (index: number) => (names !== undefined ? 0 : existing.filter((group) => group.paletteIndex % tints.length === index).length);
+  const named = (palette: readonly string[], index: number, round: number) => (round === 0 ? palette[index]! : `${palette[index]} ${round + 1}`);
   for (let ordinal = 0; ; ordinal += 1) {
-    const paletteIndex = ordinal % tints.length;
-    const round = Math.floor(ordinal / tints.length);
-    const called = tints[paletteIndex]!.map((name) => (round === 0 ? name : `${name} ${round + 1}`));
-    if (held(paletteIndex) <= round && !called.some((name) => taken.has(name))) return { name: called[0]!, paletteIndex };
+    const paletteIndex = ordinal % names.length;
+    const round = Math.floor(ordinal / names.length);
+    const name = named(names, paletteIndex, round);
+    if (!taken.has(name) && !taken.has(named(LINK_GROUP_PALETTE, paletteIndex, round))) return { name, paletteIndex };
+  }
+}
+
+/** The name and tint of a new group from a palette of the program's own: the tint first, then a free name for it. */
+function allocateTint(existing: readonly LinkGroup[], palette: readonly string[]): PaletteName {
+  const held = palette.map((_name, index) => existing.filter((group) => group.paletteIndex % palette.length === index).length);
+  const fewest = Math.min(...held);
+  const paletteIndex = held.indexOf(fewest);
+  const taken = new Set(existing.map((group) => group.name));
+  for (let number = fewest + 1; ; number += 1) {
+    const name = number === 1 ? palette[paletteIndex]! : `${palette[paletteIndex]} ${number}`;
+    if (!taken.has(name)) return { name, paletteIndex };
   }
 }
 
@@ -141,7 +147,9 @@ export function createLinkGroupWithTab<S, G>(session: Session<S, G>, args: Creat
   const left = setTabLinkGroup(session, { tabId: args.tabId, groupId: null });
   const group: LinkGroup<G> = {
     id,
-    ...allocateName(left.linkGroups, args),
+    ...(args.names === undefined && args.palette !== undefined && args.palette.length > 0
+      ? allocateTint(left.linkGroups, args.palette)
+      : allocateName(left.linkGroups, args.names)),
     scope: args.scope ?? null,
     members: [args.tabId],
     shared: args.shared,

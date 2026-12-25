@@ -51,7 +51,7 @@ programs on one origin that keep the default share the choice.
 | `--dotab-accent-strong` | `#6ee7db` | `#0f766e` | links, the front tab's line, the label of a toggle that is on |
 | `--dotab-accent-soft` | 18 % of the accent | 14 % | a drop zone, a selection, the front tab's ground |
 | `--dotab-accent-wash` | 8 % of the accent | 7 % | the focused window's heading |
-| `--dotab-on-accent`, `--dotab-theme-on-accent` | `#011412` | the same | text set on the accent; the second is the settings' ink of the theme in force, empty without settings, and not a program's to set |
+| `--dotab-on-accent` | `#011412` | the same | text set on the accent; a program that sets it sets it in both themes |
 | `--dotab-overlay` | 55 % black | 35 % ink | behind a dialog |
 | `--dotab-ok`, `--dotab-warn`, `--dotab-danger`, `--dotab-info` | `#3ecf8e`, `#e8b93f`, `#e85f5f`, `#5b9cf6` | `#137a39`, `#a84d08`, `#b91c1c`, `#2563c9` | states, and the ink of their badges and banners |
 | `--dotab-on-danger` | `#0a0d11` | `#ffffff` | text set on the danger colour: a destructive button |
@@ -134,41 +134,69 @@ may be left out, and what is left out is dotab's own.
 | `linkGroups.sign` | `"tab"`: a linked tab wears its group's colour, as in dotab's own look. `"dot"`: it looks like any tab and carries a dot of the colour after its name. |
 | `linkGroups.palette` | One to eight entries, in the order new groups take them. A palette is as long as it is: with three, the fourth group has the first one's colour and its name with a number ("Red 2"), and a group stored from a longer palette is drawn with the entry its place falls on, counted round. A ninth entry is left out: more pastels than eight are not told apart. |
 | `palette[].name` | The name a new group is given: one, or one per language tag. The interface's language is `locale`, else the document's `lang`; a language not given falls to English, then to the first name. Without a name the entry has the label set's own of its place. A group that exists keeps its name. |
-| `palette[].colour` | One colour, or `dark` and `light`; a theme's value is a colour, or an object of `colour` and `ground`, the ground of the group's tabs. |
+| `palette[].colour` | One colour, or `dark` and `light`; a theme's value is a colour, or an object of `colour` and either of `line`, the line along the group's tabs or their dot, and `ground`, the ground of its tabs. |
 
-A colour is `#rgb`, `#rrggbb` or `rgb(r, g, b)`; `soft`, `wash` and `ground` may let what is under them
-through (`#rrggbbaa`, `rgba(r, g, b, a)`). Where one theme alone is given, the other takes the same
-colour, moved for its own grounds.
+A colour is `#rgb`, `#rrggbb` or `rgb(r, g, b)`; `soft`, `wash` and `ground` may let what is under
+them through (`#rrggbbaa`, `rgba(r, g, b, a)`). Where one theme alone is given, the other takes the
+same colour, moved for its own grounds.
 
 **From one colour, every colour that is drawn**, in each theme, with its hue kept:
 
 - The accent is the colour given, its lightness moved only where it would not stand at 3:1 on every
   surface. The strong accent is a step further from the surface and reads as text; the wash and the
-  soft tint are the accent at dotab's own strengths, thinner where an ink would not read on them; the
-  ink on the accent is dotab's own, white or black, the first that reads.
-- A group's line, or its dot, is the colour given, moved only where it would not stand at 3:1 on what
-  it is drawn on: the group's own ground for the line, any tab's for the dot. The ground of its tabs has the hue alone, at the lightness and the quiet strength of
-  dotab's own eight, moved where an ink would not read on it.
-- One of dotab's own colours, in any place, keeps the ground picked for it.
+  soft tint are the accent at dotab's own strengths, thinner where an ink would not read on them;
+  the ink on the accent is dotab's own, white or black, the first that reads.
+- A group's line, or its dot, is the colour given, moved only where it would not stand at 3:1 on
+  what it is drawn on: the group's own ground for the line, any tab's for the dot. The ground of its
+  tabs has the hue alone, at the lightness and the quiet strength of dotab's own eight, moved where
+  an ink would not read on it.
+- One of dotab's own colours, in any place, keeps the ground picked for it, which is a shade from
+  what the rule gives.
 
-So text reads at 4.5:1 and marks stand at 3:1 whatever colour is given; `test/settings.test.ts` holds it
-over some seven hundred colours. A derived colour given outright is used if the same holds with it.
-The rule counts on dotab's own surfaces and inks: a program that sets those tokens again takes the
-care over.
+**A colour given may be drawn lighter or darker**, and sometimes much: it is taken as far as 3:1
+asks and no further, its hue kept. A bright yellow is the plainest case: `#ffd400` stays as it is on
+the dark theme and becomes `#a58800` on white, where the yellow itself stands at 1.4:1. White ends
+as a mid grey on the light theme, black as one on the dark. Pale and bright colours move on the
+light theme, deep ones on the dark; to choose both, give one for each. `readSettings` lists every
+colour so moved, with where it came from and went to (`moved`), and the desk writes the list on the
+console as information, apart from the problems.
+
+So text reads at 4.5:1 and marks stand at 3:1 whatever colour is given; `test/settings.test.ts`
+holds it over some seven hundred colours, and dotab's own eight with them, as lines and as dots. A
+derived colour given outright is used if the same holds with it. The strong accent also reads as
+text on the soft tint, laid over any surface, so a program may draw a chip of the two. dotab's own
+light pair, which it draws no text with, stands at 4.1:1 on the muted surface and 4.3:1 on the
+page's ground (4.6:1 on a panel); it is left as it was, and a program that draws such a chip there
+gives an accent of its own or another ink. The rule counts on dotab's own surfaces and inks: a
+program that sets those tokens again takes the care over.
 
 **What cannot be used costs itself alone.** A wrong type, a colour that is none, a sign that is
-neither word, an unknown key: dotab's own stands in that one place, and `readSettings` lists each
-with its path (`linkGroups.palette[2].colour.dark`). The desk tells them once on the console (twice
-under React's `StrictMode` in development, which runs every effect twice).
+neither word, an unknown key: dotab's own stands in that one place. Two entries of one name, dotab's
+own names counted, both stay, and a group of the later is given a number ("Red 2"). For each of
+these `readSettings` lists a problem with its path (`linkGroups.palette[2].colour.dark`). The desk
+tells them once on the console (twice under React's `StrictMode` in development, which runs every
+effect twice).
 
 **Where the colours stand.** `applySettings`, which the desk calls itself, sets
-`--dotab-dark-accent`, `--dotab-light-link-3-soft` and so on (the token's name, after its theme) on the
-document element, from script: no style attribute in markup and no style element, so a content policy
-of `style-src 'self'` takes them. Each token of the sheet reads the property of its theme and holds
-dotab's own value where there is none, so a change of theme and a print need nothing more. They
-stand at the root and nowhere else, since the tokens are computed there and the desk's menus are
-drawn in the body. A token the program's own sheet sets after dotab's (`--dotab-accent`) wins over the
-settings: it replaces the very declaration that reads them. When the desk goes, they go.
+`--dotab-dark-accent`, `--dotab-light-link-3-soft` and so on (the token's name, after its theme) on
+the document element, from script: no style attribute in markup and no style element, so a content
+policy of `style-src 'self'` takes them. Each token of the sheet reads the property of its theme and
+holds dotab's own value where there is none, so a change of theme and a print need nothing more.
+They stand at the root and nowhere else, since the tokens are computed there and the desk's menus
+are drawn in the body. A token the program's own sheet sets after dotab's (`--dotab-accent`) wins
+over the settings: it replaces the very declaration that reads them. When the desk goes, they go.
+
+**Two desks in one document** share these colours, as they share the theme: the ones applied last
+are drawn, for both, whichever desk they came from, and a desk without settings beside one with them
+is drawn in the other's. The sign, the names and the length of the palette stay each desk's own.
+Hand both the same settings.
+
+**A test that reads the sheet.** The accent's five tokens and the sixteen of the link groups are
+written `var(--dotab-dark-accent, #4fd1c5)`: a property nothing defines without settings, then
+dotab's own colour. A program's test that looks a token's colour up in `tokens.css` takes the
+fallback, the part after the first comma; one that replaces `var(…)` by the token of that name finds
+none, and a loop that does so until no `var(` is left does not end. The browser's computed style
+gives the colour itself.
 
 ## Sizes
 

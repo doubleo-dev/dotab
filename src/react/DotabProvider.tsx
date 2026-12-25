@@ -28,8 +28,8 @@ export interface DotabProviderProps<S = unknown, G = unknown>
    * The program's settings, as the object parsed from its file (`dotab.config.json`): the theme's
    * colour, the names and colours new link groups are given, and whether a tab shows its group by
    * its own colour or by a dot. Compared by value, and another object may be handed in at any time.
-   * What cannot be used is told once on the console, and dotab's own stands in its place
-   * (`readSettings`). The colours stand on the document element while the provider is mounted
+   * What cannot be used is told once on the console, and dotab's own stands in its place; a colour
+   * drawn lighter or darker than given is told as information (`readSettings`). The colours stand on the document element while the provider is mounted
    * (`applySettings`); without settings nothing is set there.
    */
   readonly settings?: DotabSettingsFile;
@@ -74,8 +74,11 @@ export function DotabProvider<S = unknown, G = unknown>(props: DotabProviderProp
 
   useCommitEffect(() => (settings === null ? undefined : applySettings(settings)), [settings]);
   useEffect(() => {
-    if (read === null || read.problems.length === 0) return;
-    console.error('dotab: settings that cannot be used', read.problems.map(({ path, message }) => (path === '' ? `the settings: ${message}` : `${path} ${message}`)));
+    if (read === null) return;
+    if (read.moved.length > 0) {
+      console.info('dotab: colours of the settings drawn lighter or darker than given, to stand out', read.moved.map(({ path, theme, from, to }) => `${path} (${theme}): ${from} as ${to}`));
+    }
+    if (read.problems.length > 0) console.error('dotab: settings that cannot be used', read.problems.map(({ path, message }) => (path === '' ? `the settings: ${message}` : `${path} ${message}`)));
   }, [read]);
 
   const handle = useDotabSession<S, G>({

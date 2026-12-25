@@ -37,9 +37,11 @@ export interface AccentInFile {
   readonly on?: string;
 }
 
-/** A link group's colour in one theme, with the ground of its tabs given outright. */
+/** A link group's colour in one theme, with what is drawn from it given outright. */
 export interface LinkColourInFile {
   readonly colour: string;
+  /** The line along its tabs' top, or their dot, and the group's mark in the link control. */
+  readonly line?: string;
   /** Laid over the window's heading: once behind, twice in front. */
   readonly ground?: string;
 }
@@ -99,6 +101,16 @@ export interface SettingsProblem {
   /** Where it stands: `linkGroups.palette[2].colour.dark`. */
   readonly path: string;
   readonly message: string;
+}
+
+/** A colour of the file that is drawn lighter or darker than it was given, so that it stands out in one theme. */
+export interface MovedColour {
+  /** Where it was given: `theme.accent`, or `linkGroups.palette[2].colour.dark`. */
+  readonly path: string;
+  /** The theme it was moved for: a colour given once, for both, may move in one alone. */
+  readonly theme: 'dark' | 'light';
+  readonly from: string;
+  readonly to: string;
 }
 
 type ThemeName = 'dark' | 'light';
@@ -202,11 +214,19 @@ function headingsOf(rule: Rule, wash: Colour, soft: Colour): readonly [Colour, C
 
 /* ── Reading ───────────────────────────────────────────────────────────────────────────────── */
 
-type Tell = (path: string, message: string) => void;
+/** What the reading has to say of the file: its problems, and the colours it moved. */
+interface Tell {
+  (path: string, message: string): void;
+  readonly moved: (given: Given, theme: ThemeName, to: Colour) => void;
+}
 type Fields = Readonly<Record<string, unknown>>;
 
 const COLOUR_FORMS = 'a colour (#rrggbb, #rgb or rgb(…))';
 const TINT_FORMS = 'a colour (#rrggbb, #rrggbbaa or rgba(…))';
+
+/** The forms of an opaque colour alone, of all those `parseColour` reads. */
+const OPAQUE = /^(#(.{3}|.{6})|rgb\([^,]*,[^,]*,[^,]*\))$/;
+const opaqueColour = (value: unknown): Colour | null => (typeof value === 'string' && OPAQUE.test(value) ? parseColour(value) : null);
 
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -232,10 +252,13 @@ interface Given {
 /** The colour given for each theme; `null` where dotab's own stays. */
 function perTheme(value: unknown, path: string, names: readonly string[], tell: Tell): Readonly<Record<ThemeName, Given | null>> {
   const read = (given: unknown, at: string): Given | null => {
-    const fields = typeof given === 'string' ? { colour: given } : fieldsOf(given, at, ['colour', ...names], tell);
-    if (fields === null) return null;
-    const colour = parseColour(fields.colour);
-    if (colour !== null && colour.alpha === 1) return { path: at, colour, fields };
+    if (typeof given !== 'string' && !isFields(given)) {
+      tell(at, `is neither ${COLOUR_FORMS} nor an object that gives one as "colour": dotab's own is used`);
+      return null;
+    }
+    const fields = typeof given === 'string' ? { colour: given } : fieldsOf(given, at, ['colour', ...names], tell)!;
+    const colour = opaqueColour(fields.colour);
+    if (colour !== null) return { path: at, colour, fields };
     tell(typeof given === 'string' ? at : `${at}.colour`, `is not ${COLOUR_FORMS}: dotab's own is used`);
     return null;
   };
@@ -244,9 +267,14 @@ function perTheme(value: unknown, path: string, names: readonly string[], tell: 
     const given = read(value, path);
     return { dark: given, light: given };
   }
-  const fields = fieldsOf(value, path, THEMES, tell);
-  const one = (theme: ThemeName) => (fields?.[theme] === undefined ? undefined : read(fields[theme], `${path}.${theme}`));
+  if (!isFields(value)) {
+    tell(path, `is neither ${COLOUR_FORMS} nor one for "dark" and one for "light": dotab's own is used`);
+    return { dark: null, light: null };
+  }
+  const fields = fieldsOf(value, path, THEMES, tell)!;
+  const one = (theme: ThemeName) => (fields[theme] === undefined ? undefined : read(fields[theme], `${path}.${theme}`));
   const [dark, light] = [one('dark'), one('light')];
+  if (dark === undefined && light === undefined) tell(path, 'gives a colour for neither "dark" nor "light": dotab\'s own is used');
   // The other theme's colour alone: what is drawn from it there was given for that theme's grounds.
   const other = (given: Given | null | undefined): Given | null => (given ? { ...given, fields: {} } : null);
   return { dark: dark === undefined ? other(light) : dark, light: light === undefined ? other(dark) : light };
@@ -256,8 +284,8 @@ function perTheme(value: unknown, path: string, names: readonly string[], tell: 
 function outright(given: Given, name: string, translucent: boolean, tell: Tell, holds: (colour: Colour) => boolean): Colour | null {
   const value = given.fields[name];
   if (value === undefined) return null;
-  const colour = parseColour(value);
-  const problem = colour === null || (!translucent && colour.alpha < 1)
+  const colour = translucent ? parseColour(value) : opaqueColour(value);
+  const problem = colour === null
     ? `is not ${translucent ? TINT_FORMS : COLOUR_FORMS}`
     : holds(colour) ? null : 'does not keep what is drawn with it readable';
   if (problem === null) return colour;
@@ -274,6 +302,7 @@ function accentFamily(theme: ThemeName, given: Given | null, tell: Tell): Accent
 
   const standsOut = (colour: Colour) => reads(colour, rule.surfaces, MARK);
   const accent = standsOut(given.colour) ? given.colour : settle(toLch(given.colour), rule.away, standsOut);
+  tell.moved(given, theme, accent);
 
   const washHolds = (wash: Colour) => {
     const heading = [layOver(wash, rule.raised)];
@@ -287,11 +316,14 @@ function accentFamily(theme: ThemeName, given: Given | null, tell: Tell): Accent
   };
   const soft = outright(given, 'soft', true, tell, softHolds) ?? thin(accent, rule.softAlpha, softHolds);
 
-  const strongHolds = (strong: Colour) => reads(strong, rule.surfaces, TEXT) && reads(strong, headingsOf(rule, wash, soft), MARK);
+  // Text on every surface, on a heading, and on the soft tint over any of them: a program's chip.
+  const headings = headingsOf(rule, wash, soft);
+  const grounds = [...rule.surfaces, ...headings, ...rule.surfaces.map((surface) => layOver(soft, surface))];
+  const strongHolds = (strong: Colour) => reads(strong, grounds, TEXT);
   const lch = toLch(accent);
   const further = lch.l + rule.away * Math.min(rule.strongStep, Math.max(0, rule.away * (rule.strongEnd - lch.l)));
   const strong = outright(given, 'strong', false, tell, strongHolds)
-    ?? (isOwn && strongHolds(known(own.strong)) ? known(own.strong) : settle({ ...lch, l: further }, rule.away, strongHolds));
+    ?? (isOwn && reads(known(own.strong), rule.surfaces, TEXT) && reads(known(own.strong), headings, MARK) ? known(own.strong) : settle({ ...lch, l: further }, rule.away, strongHolds));
 
   const onHolds = (on: Colour) => contrast(on, accent) >= TEXT;
   const on = outright(given, 'on', false, tell, onHolds) ?? ON_ACCENT.find(onHolds)!;
@@ -330,7 +362,9 @@ function groupColours(theme: ThemeName, given: Given | null, own: LinkGroupColou
     return [heading, behind, layOver(ground, behind)];
   });
   const lineHolds = (line: Colour) => reads(line, under, MARK);
-  const line = lineHolds(colour) ? colour : settle(toLch(colour), rule.away, lineHolds);
+  const outrightLine = given === null ? null : outright(given, 'line', false, tell, lineHolds);
+  const line = outrightLine ?? (lineHolds(colour) ? colour : settle(toLch(colour), rule.away, lineHolds));
+  if (given !== null && outrightLine === null) tell.moved(given, theme, line);
   return { line: formatColour(line), ground: formatColour(ground) };
 }
 
@@ -363,15 +397,25 @@ function nameOfEntry(value: unknown, path: string, tell: Tell): LinkGroupSetting
  * palette falls back to dotab's own of the same place. A palette holds one to eight entries, and
  * is as long as it is: with three, the fourth group takes the first entry's colour and is named
  * after it with a number.
+ *
+ * `moved` lists the colours of the file that are drawn lighter or darker than they were given: no
+ * problem, but not what the file says.
  */
-export function readSettings(input: unknown): { readonly settings: DotabSettings; readonly problems: readonly SettingsProblem[] } {
+export function readSettings(input: unknown): { readonly settings: DotabSettings; readonly problems: readonly SettingsProblem[]; readonly moved: readonly MovedColour[] } {
   const problems: SettingsProblem[] = [];
-  const tell: Tell = (path, message) => problems.push({ path, message });
-  if (input === undefined) return { settings: DEFAULT_SETTINGS, problems };
+  const moved: MovedColour[] = [];
+  const tell: Tell = Object.assign((path: string, message: string) => void problems.push({ path, message }), {
+    moved: (given: Given, theme: ThemeName, to: Colour) => {
+      const [from, drawn] = [formatColour(given.colour), formatColour(to)];
+      if (from !== drawn) moved.push({ path: given.path, theme, from, to: drawn });
+    },
+  });
+  if (input === undefined) return { settings: DEFAULT_SETTINGS, problems, moved };
 
   const section = (from: Fields | null, name: string, names: readonly string[]): Fields | null =>
     (from?.[name] === undefined ? null : fieldsOf(from[name], name, names, tell));
   const file = fieldsOf(input, '', ['$schema', 'theme', 'linkGroups'], tell);
+  if (file?.$schema !== undefined && typeof file.$schema !== 'string') tell('$schema', 'is not a text: left out');
   const themeFields = section(file, 'theme', ['accent']);
   const groupFields = section(file, 'linkGroups', ['sign', 'palette']);
 
@@ -387,38 +431,43 @@ export function readSettings(input: unknown): { readonly settings: DotabSettings
   let entries: readonly unknown[] = own.map(() => ({}));
   const listed = groupFields?.palette;
   if (Array.isArray(listed) && listed.length > 0) {
-    entries = listed.slice(0, MOST_ENTRIES);
+    // A copy with no holes: a list built in script may have them.
+    entries = Array.from(listed.slice(0, MOST_ENTRIES));
     if (listed.length > MOST_ENTRIES) tell(`linkGroups.palette[${MOST_ENTRIES}]`, `a palette holds ${MOST_ENTRIES} entries at most: this and what follows is left out`);
   } else if (listed !== undefined) tell('linkGroups.palette', "is not a list of one entry or more: dotab's own is used");
 
   const palette = entries.map((entry, index): LinkGroupSetting => {
     const path = `linkGroups.palette[${index}]`;
     const fields = fieldsOf(entry, path, ['name', 'colour'], tell);
-    const colours = perTheme(fields?.colour, `${path}.colour`, ['ground'], tell);
+    const colours = perTheme(fields?.colour, `${path}.colour`, ['line', 'ground'], tell);
     const drawn = (name: ThemeName) => groupColours(name, colours[name], own[index]![name], theme[name], sign, tell);
     return { name: nameOfEntry(fields?.name, `${path}.name`, tell), dark: drawn('dark'), light: drawn('light') };
   });
-  return { settings: { theme, linkGroups: { sign, palette } }, problems };
+  const settings: DotabSettings = { theme, linkGroups: { sign, palette } };
+  const languages = new Set(['en', ...palette.flatMap(({ name }) => (typeof name === 'object' && name !== null ? Object.keys(name) : []))]);
+  const spoken = [...languages].map((language) => linkGroupNamesFor(settings, language));
+  for (const index of palette.keys()) {
+    const twice = spoken.find((names) => names.indexOf(names[index]!) < index);
+    if (twice !== undefined) tell(`linkGroups.palette[${index}].name`, `is "${twice[index]}" as that of palette[${twice.indexOf(twice[index]!)}] is: a group of this entry is given a number`);
+  }
+  return { settings, problems, moved };
 }
 
 /* ── What is made of them ──────────────────────────────────────────────────────────────────── */
 
 /**
- * The names a new link group is drawn from (`palette` of `createLinkGroupWithTab`): for each entry
- * its name in `language` (a tag as a page gives it, `ko` or `ko-KR`), then what else it is called,
- * so that a group made in another language keeps its colour to itself. An entry named in other
- * languages alone gives its English name, else its first; one with no name of its own takes the
- * label set's, `own`.
+ * The names new link groups are given (`palette` of `createLinkGroupWithTab`), one for each entry, in
+ * `language` (a tag as a page gives it, `ko` or `ko-KR`). An entry named in other languages alone
+ * gives its English name, else its first; one with no name of its own takes the label set's, `own`.
  */
-export function linkGroupNamesFor(settings: DotabSettings, language: string, own: readonly string[] = LINK_GROUP_PALETTE): readonly (readonly string[])[] {
+export function linkGroupNamesFor(settings: DotabSettings, language: string, own: readonly string[] = LINK_GROUP_PALETTE): readonly string[] {
   const tag = language.toLowerCase().replaceAll('_', '-');
   const names = own.length === LINK_GROUP_PALETTE.length ? own : LINK_GROUP_PALETTE;
   return settings.linkGroups.palette.map(({ name }, index) => {
-    if (name === null) return [names[index]!, LINK_GROUP_PALETTE[index]!];
-    if (typeof name === 'string') return [name];
+    if (name === null) return names[index]!;
+    if (typeof name === 'string') return name;
     const spoken = [tag, tag.split('-')[0]!, 'en'].find((candidate) => Object.hasOwn(name, candidate));
-    const all = Object.values(name);
-    return [spoken === undefined ? all[0]! : name[spoken]!, ...all];
+    return spoken === undefined ? Object.values(name)[0]! : name[spoken]!;
   });
 }
 

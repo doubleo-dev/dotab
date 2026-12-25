@@ -17,24 +17,27 @@ export interface Lch {
   readonly h: number;
 }
 
+/** No colour is written longer: what is, is refused unread. */
+const LONGEST = 64;
+const HEX = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const CHANNEL = '(25[0-5]|2[0-4]\\d|1\\d\\d|\\d?\\d)';
+const RGB = new RegExp(`^rgba?\\(\\s*${CHANNEL}\\s*,\\s*${CHANNEL}\\s*,\\s*${CHANNEL}\\s*(?:,\\s*(0(?:\\.\\d+)?|1(?:\\.0+)?|\\.\\d+)\\s*)?\\)$`);
+
 /**
  * A colour as a file writes it, or `null` for anything else: `#rgb`, `#rgba`, `#rrggbb`,
  * `#rrggbbaa`, and `rgb(…)` or `rgba(…)` of whole numbers from 0 to 255, their opacity from 0 to 1.
  */
 export function parseColour(value: unknown): Colour | null {
-  if (typeof value !== 'string') return null;
-  const text = value.trim().toLowerCase();
-  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(text)?.[1];
+  if (typeof value !== 'string' || value.length > LONGEST) return null;
+  const hex = HEX.exec(value)?.[1];
   if (hex !== undefined) {
     const pairs = hex.length <= 4 ? [...hex].map((digit) => digit + digit) : hex.match(/../g)!;
     const [r, g, b, a = 255] = pairs.map((pair) => parseInt(pair, 16)) as [number, number, number, number?];
     return { rgb: [r, g, b], alpha: a / 255 };
   }
-  const parts = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*(\d*\.?\d+)\s*)?\)$/.exec(text);
+  const parts = RGB.exec(value);
   if (parts === null) return null;
-  const rgb = [Number(parts[1]), Number(parts[2]), Number(parts[3])] as const;
-  const alpha = parts[4] === undefined ? 1 : Number(parts[4]);
-  return rgb.every((channel) => channel <= 255) && alpha <= 1 ? { rgb, alpha } : null;
+  return { rgb: [Number(parts[1]), Number(parts[2]), Number(parts[3])], alpha: parts[4] === undefined ? 1 : Number(parts[4]) };
 }
 
 /** A colour as a stylesheet writes it: `#rrggbb`, or `rgba(…)` when it is not opaque. */

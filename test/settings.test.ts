@@ -41,7 +41,7 @@ const entry = (settings: DotabSettings, index: number) => settings.linkGroups.pa
 
 describe("dotab's own look", () => {
   test('is what no settings, an empty file and the example file all give, with nothing to tell', () => {
-    for (const input of [undefined, {}, { theme: {}, linkGroups: {} }]) assert.deepEqual(readSettings(input), { settings: DEFAULT_SETTINGS, problems: [] });
+    for (const input of [undefined, {}, { theme: {}, linkGroups: {} }]) assert.deepEqual(readSettings(input), { settings: DEFAULT_SETTINGS, problems: [], moved: [] });
     const { settings, problems } = readSettings(example);
     assert.deepEqual(problems, []);
     assert.deepEqual(settingsProperties(settings), settingsProperties(DEFAULT_SETTINGS));
@@ -51,7 +51,7 @@ describe("dotab's own look", () => {
   test("the example names the groups as each label set does", () => {
     const { settings } = readSettings(example);
     for (const locale of DOTAB_LOCALES) {
-      assert.deepEqual(linkGroupNamesFor(settings, locale).map((names) => names[0]), [...labelsFor(locale).linkGroupNames], locale);
+      assert.deepEqual([...linkGroupNamesFor(settings, locale)], [...labelsFor(locale).linkGroupNames], locale);
     }
   });
 
@@ -60,14 +60,12 @@ describe("dotab's own look", () => {
     assert.equal(Object.keys(properties).length, 42);
     for (const [name, value] of Object.entries(properties)) {
       const [, theme, rest] = /^--dotab-(dark|light)-(.+)$/.exec(name)!;
-      if (rest === 'on-accent') continue;
       for (const block of theme === 'dark' ? ['dark'] as const : ['light', 'paper'] as const) {
         assert.equal(BLOCKS[block].get(`--dotab-${rest}`), `var(${name}, ${value})`, `${rest} in ${block}`);
       }
     }
-    assert.equal(BLOCKS.dark.get('--dotab-on-accent'), 'var(--dotab-theme-on-accent, #011412)');
-    for (const [block, theme] of [['dark', 'dark'], ['light', 'light'], ['paper', 'light']] as const) {
-      assert.equal(BLOCKS[block].get('--dotab-theme-on-accent'), `var(--dotab-${theme}-on-accent)`);
+    for (const [name, value] of Object.values(BLOCKS).flatMap((block) => [...block])) {
+      if (/--dotab-(dark|light)-/.test(value)) assert.match(value, /^var\(--dotab-(dark|light)-[a-z0-9-]+, (#[0-9a-f]{6}|rgba\([\d., ]+\))\)$/, `${name} holds a colour without settings`);
     }
   });
 });
@@ -114,6 +112,43 @@ describe('reading', () => {
     assert.deepEqual(entry(settings, 3).name, { en: 'Four' });
   });
 
+  test("a name two entries share, in any language or by dotab's own, is told and keeps both entries", () => {
+    const told = (palette: unknown[]) => problemsOf({ linkGroups: { palette } });
+    assert.deepEqual(told([{ name: 'Red' }, { name: 'Red' }, { name: 'Blue' }]), ['linkGroups.palette[1].name']);
+    assert.deepEqual(told([{ name: 'Violet' }, { colour: '#2f9e4f' }, { colour: '#2563eb' }]), ['linkGroups.palette[2].name']);
+    assert.deepEqual(told([{ name: { en: 'Red', ko: '팀' } }, { name: { en: 'Blue', ko: '팀' } }]), ['linkGroups.palette[1].name']);
+    assert.deepEqual(told([{ name: { en: 'Red' } }, { name: { en: 'Blue' } }, {}]), []);
+    assert.equal(readSettings({ linkGroups: { palette: [{ name: 'Red' }, { name: 'Red' }] } }).settings.linkGroups.palette.length, 2);
+  });
+
+  test('a colour of the file drawn otherwise than given is listed apart from the problems, with its place and theme', () => {
+    const { problems, moved, settings } = readSettings({ theme: { accent: '#ffd400' }, linkGroups: { palette: [{ colour: { dark: '#60a5fa', light: '#fca5a5' } }, { colour: { light: { colour: '#fca5a5', line: '#b42318' } } }, {}] } });
+    assert.deepEqual(problems, []);
+    assert.deepEqual(moved.map(({ path, theme, from }) => [path, theme, from]), [['theme.accent', 'light', '#ffd400'], ['linkGroups.palette[0].colour.light', 'light', '#fca5a5']]);
+    assert.deepEqual(moved.map(({ to }) => to), [settings.theme.light.accent, entry(settings, 0).light.line]);
+    assert.equal(entry(settings, 1).light.line, '#b42318', 'a line given outright is drawn, and the colour behind it moves nothing');
+    assert.deepEqual(readSettings(example).moved, []);
+    assert.deepEqual(readSettings({ theme: { accent: '#7c3aed' } }).moved, [], "dotab's own are not the file's");
+  });
+
+  test('what is no colour is told as that, whatever it is; a long one is refused at once, and a list with holes is read', () => {
+    for (const value of [123456, null, true, ['#fff']]) {
+      const { problems } = readSettings({ theme: { accent: value }, linkGroups: { palette: [{ colour: { dark: value } }] } });
+      assert.deepEqual(problems.map(({ path }) => path), ['theme.accent', 'linkGroups.palette[0].colour.dark']);
+      for (const { message } of problems) assert.match(message, /^is neither a colour \(#rrggbb/);
+    }
+    for (const value of ['rgba(1, 2, 3, 1.5)', 'rgba(1, 2, 3, 2)', 'rgb(256, 0, 0)', ' #fff', `rgba(1,1,1,${'1'.repeat(200_000)}x`, `rgba(1,1,1,0.${'1'.repeat(100)})`]) {
+      const from = performance.now();
+      assert.equal(parseColour(value), null, value.slice(0, 40));
+      assert.ok(performance.now() - from < 50, 'at once');
+    }
+    const holed: unknown[] = [];
+    holed[1] = { name: 'Second' };
+    const { settings, problems } = readSettings({ linkGroups: { palette: holed } });
+    assert.deepEqual(problems.map(({ path }) => path), ['linkGroups.palette[0]']);
+    assert.equal(Object.keys(settingsProperties(settings)).length, 18);
+  });
+
   test('a palette is as long as it is, up to eight; an empty one is none', () => {
     const list = (count: number) => ({ linkGroups: { palette: Array.from({ length: count }, (_, index) => ({ name: `N${index}` })) } });
     for (const count of [1, 3, 8]) {
@@ -143,19 +178,17 @@ describe('reading', () => {
     assert.equal(entry(good.settings, 0).light.ground, '#ffe4e6');
     assert.equal(good.settings.theme.dark.on, '#000000');
     assert.equal(good.settings.theme.dark.soft, 'rgba(96, 165, 250, 0.125)');
-    const bad = { linkGroups: { palette: [{ colour: { light: { colour: '#e11d48', ground: '#881337' } } }] }, theme: { accent: { dark: { colour: '#60a5fa', on: '#fff', strong: '#1e3a8a', soft: '#fff', wash: '#fff' } } } };
-    assert.deepEqual(problemsOf(bad).sort(), ['linkGroups.palette[0].colour.light.ground', 'theme.accent.dark.on', 'theme.accent.dark.soft', 'theme.accent.dark.strong', 'theme.accent.dark.wash']);
+    const bad = { linkGroups: { palette: [{ colour: { light: { colour: '#e11d48', ground: '#881337', line: '#fecdd3' } } }] }, theme: { accent: { dark: { colour: '#60a5fa', on: '#fff', strong: '#1e3a8a', soft: '#fff', wash: '#fff' } } } };
+    assert.deepEqual(problemsOf(bad).sort(), ['linkGroups.palette[0].colour.light.ground', 'linkGroups.palette[0].colour.light.line', 'theme.accent.dark.on', 'theme.accent.dark.soft', 'theme.accent.dark.strong', 'theme.accent.dark.wash']);
     assert.deepEqual(readSettings(bad).settings.theme.dark, readSettings({ theme: { accent: { dark: '#60a5fa' } } }).settings.theme.dark);
   });
 
   test("a group's name is the language's, then English, then the first given; without one the label set's; every other name comes after it", () => {
     const { settings } = readSettings({ linkGroups: { palette: [{ name: { ko: '빨강', EN: 'Red' } }, { name: { ko: '파랑' } }, { name: 'Team' }, {}] } });
-    const first = (language: string, own?: readonly string[]) => linkGroupNamesFor(settings, language, own).map((names) => names[0]);
+    const first = (language: string, own?: readonly string[]) => [...linkGroupNamesFor(settings, language, own)];
     assert.deepEqual(first('ko_KR', labelsFor('ko').linkGroupNames), ['빨강', '파랑', 'Team', '연두']);
     assert.deepEqual(first('vi'), ['Red', '파랑', 'Team', 'Lime']);
     assert.deepEqual(first(''), ['Red', '파랑', 'Team', 'Lime']);
-    assert.ok(linkGroupNamesFor(settings, 'en')[0]!.includes('빨강'));
-    assert.deepEqual(linkGroupNamesFor(settings, 'ko', labelsFor('ko').linkGroupNames)[3], ['연두', 'Lime']);
   });
 });
 
@@ -164,12 +197,12 @@ describe('the schema', () => {
   const schema = JSON.parse(read('dotab.config.schema.json')) as Schema;
   /** The keywords the schema uses, and no others: enough to hold it against the reader. */
   function valid(value: unknown, by: Schema): boolean {
-    const known = new Set(['$schema', 'title', 'description', '$defs', '$ref', 'anyOf', 'enum', 'type', 'pattern', 'properties', 'patternProperties', 'additionalProperties', 'required', 'minProperties', 'items', 'minItems', 'maxItems']);
+    const known = new Set(['$schema', 'title', 'description', '$defs', '$ref', 'anyOf', 'enum', 'type', 'pattern', 'properties', 'patternProperties', 'additionalProperties', 'required', 'minProperties', 'items', 'minItems', 'maxItems', 'maxLength']);
     for (const key of Object.keys(by)) assert.ok(known.has(key), `the keyword ${key}`);
     if (typeof by.$ref === 'string' && !valid(value, (schema.$defs as Record<string, Schema>)[by.$ref.replace('#/$defs/', '')]!)) return false;
     if (Array.isArray(by.anyOf) && !by.anyOf.some((one) => valid(value, one as Schema))) return false;
     if (Array.isArray(by.enum) && !by.enum.includes(value)) return false;
-    if (by.type === 'string' && (typeof value !== 'string' || (typeof by.pattern === 'string' && !new RegExp(by.pattern).test(value)))) return false;
+    if (by.type === 'string' && (typeof value !== 'string' || (typeof by.maxLength === 'number' && value.length > by.maxLength) || (typeof by.pattern === 'string' && !new RegExp(by.pattern).test(value)))) return false;
     if (by.type === 'array') {
       if (!Array.isArray(value) || value.length < Number(by.minItems) || value.length > Number(by.maxItems)) return false;
       return value.every((item) => valid(item, by.items as Schema));
@@ -186,7 +219,30 @@ describe('the schema', () => {
     });
   }
 
-  test('takes what the reader takes without a problem, the example first, and nothing the reader tells of', () => {
+  test('takes each written colour and each shape that the reader takes, and no other; what hangs on the colours and the names themselves the reader alone tells', () => {
+    const written = ['#fff', '#FFF', '#ffff', '#abcdef', '#abcdefff', '#abcde', ' #fff ', '#ggg', 'fff', 'red', 'transparent', '',
+      ...['0', '7', '07', '007', '99', '199', '249', '255', '256', '300', '-1', '1.5', ''].map((channel) => `rgb(${channel}, 0, 0)`),
+      'RGB(1, 2, 3)', 'rgb( 1 , 2,3 )', 'rgb(1, 2, 3, 1)', 'rgba(1, 2, 3)', ...['0', '1', '1.0', '1.5', '0.5', '.5', '5', '0.', '00.5', '1e-1'].map((alpha) => `rgba(1, 2, 3, ${alpha})`),
+      `rgb(1, 2, 3${' '.repeat(80)})`, 7, null, [], {}];
+    let taken = 0;
+    for (const value of written) {
+      const places: unknown[] = [
+        { theme: { accent: value } }, { theme: { accent: { dark: value } } }, { theme: { accent: { light: { colour: value } } } },
+        { theme: { accent: { dark: { colour: '#60a5fa', soft: value } } } }, { theme: { accent: { dark: { colour: '#60a5fa', strong: value } } } },
+        { linkGroups: { palette: [{ colour: value }] } }, { linkGroups: { palette: [{ colour: { dark: { colour: '#60a5fa', ground: value } } }] } },
+        { linkGroups: { palette: [{ colour: { dark: { colour: '#60a5fa', line: value } } }] } }, { linkGroups: { palette: [{ name: value }] } }, { $schema: value },
+      ];
+      for (const input of places) {
+        // "Readable" and "the same name" are no matter of form.
+        const told = readSettings(input).problems.filter(({ message }) => !message.startsWith('does not keep') && !message.startsWith('is "'));
+        assert.equal(valid(input, schema), told.length === 0, `${JSON.stringify(input).slice(0, 120)}: ${JSON.stringify(told)}`);
+        if (told.length === 0) taken += 1;
+      }
+    }
+    assert.ok(taken > 60, `${taken} taken`);
+  });
+
+  test('takes the example, and refuses what the reader tells of', () => {
     const one = (value: unknown) => ({ linkGroups: { palette: [{ colour: value }] } });
     const good = [example, {}, { theme: { accent: '#abc' } }, { theme: { accent: { dark: { colour: 'rgb(1, 2, 3)' } } } }, { linkGroups: { sign: 'dot' } },
       { linkGroups: { palette: [{ name: 'A' }, { name: { 'pt-BR': 'B' } }, {}] } }, one('#123456'), one({ light: { colour: '#e11d48', ground: 'rgba(255, 228, 230, 0.5)' } })];
@@ -204,7 +260,7 @@ describe('whatever colour is given', () => {
   for (let l = 0.05; l < 1; l += 0.1) for (let h = 0; h < 360; h += 15) for (const c of [0.03, 0.1, 0.4]) given.push(formatColour(fromLch({ l, c, h })));
 
   /** Text at 4.5:1 and marks at 3:1 on everything drawn in one theme; answers how many pairs were held. */
-  function hold(settings: DotabSettings, theme: ThemeName, what: string): number {
+  function hold(settings: DotabSettings, theme: ThemeName, what: string, chips = true): number {
     let pairs = 0;
     const reads = (ink: Colour, ground: Colour, least: number, pair: string) => {
       pairs += 1;
@@ -217,6 +273,8 @@ describe('whatever colour is given', () => {
     for (const surface of ['bg', 'bg-raised', 'bg-panel', 'bg-panel-muted']) {
       reads(strong, token(theme, `--dotab-${surface}`), 4.5, `the strong accent on ${surface}`);
       reads(colour(accent.accent), token(theme, `--dotab-${surface}`), 3, `the accent on ${surface}`);
+      // dotab's own light pair stands at 4.1 on the muted surface: it draws no such text itself.
+      if (chips) reads(strong, layOver(colour(accent.soft), token(theme, `--dotab-${surface}`)), 4.5, `the strong accent as text on the soft tint over ${surface}`);
     }
     reads(colour(accent.on), colour(accent.accent), 4.5, 'the ink on the accent');
     const raised = token(theme, '--dotab-bg-raised');
@@ -229,7 +287,7 @@ describe('whatever colour is given', () => {
       reads(text, front, 4.5, `the tab in front on ${name}`);
       for (const ground of [heading, front]) {
         reads(danger, ground, 3, `a close mark under the pointer on ${name}`);
-        reads(strong, ground, 3, `the line in front on ${name}`);
+        reads(strong, ground, chips ? 4.5 : 3, `the strong accent, a line or a text, on ${name}`);
       }
       for (const [index, group] of settings.linkGroups.palette.entries()) {
         const behind = layOver(colour(group[theme].ground), heading);
@@ -260,7 +318,11 @@ describe('whatever colour is given', () => {
       for (const theme of THEMES) pairs += hold(beside, theme, `accent ${accent}, dotab's own groups`);
     }
     assert.ok(pairs > 100_000, `${pairs} pairs held`);
-    for (const theme of THEMES) hold(DEFAULT_SETTINGS, theme, 'own');
+    const dots = readSettings({ linkGroups: { sign: 'dot' } }).settings;
+    for (const theme of THEMES) {
+      hold(DEFAULT_SETTINGS, theme, "dotab's own", false);
+      hold(dots, theme, "dotab's own as dots", false);
+    }
   });
 
   test('a colour that stands out is drawn as given, and its hue is kept in what is derived from it', () => {
@@ -277,6 +339,21 @@ describe('whatever colour is given', () => {
     }
   });
 
+  test('what is drawn on a heading of its own given outright is moved for it: the strong accent, and a ground picked for another', () => {
+    let taken = 0;
+    // The palest and the darkest washes the inks of a heading allow, one after another.
+    for (const [theme, washes] of [['dark', ['#1f1a10', '#10201c', '#1c1c1c', '#241010']], ['light', ['#e8e8e8', '#ffe9d6', '#dff0ff', '#f3e2ff']]] as const) {
+      for (const wash of washes) {
+        for (const accent of ['#808080', '#7c3aed', '#0e8f84', '#55cfc4', '#c2410c']) {
+          const { settings } = readSettings({ theme: { accent: { [theme]: { colour: accent, wash } } } });
+          if (settings.theme[theme].wash === wash) taken += 1;
+          hold(settings, theme, `accent ${accent} with the wash ${wash}`);
+        }
+      }
+    }
+    assert.ok(taken >= 15, `${taken} of 40 washes taken as given`);
+  });
+
   test("the rule gives dotab's own grounds within a shade: a colour one step beside each of the eight gets nearly its ground", () => {
     for (const theme of THEMES) {
       for (const own of DEFAULT_SETTINGS.linkGroups.palette) {
@@ -285,6 +362,8 @@ describe('whatever colour is given', () => {
         const drawn = colour(entry(readSettings({ linkGroups: { palette: [{ colour: beside }] } }).settings, 0)[theme].ground);
         const picked = colour(own[theme].ground);
         assert.equal(drawn.alpha, picked.alpha);
+        const line = colour(entry(readSettings({ linkGroups: { palette: [{ colour: beside }] } }).settings, 0)[theme].line);
+        for (const at of [0, 1, 2]) assert.ok(Math.abs(line.rgb[at]! - rgb[at]!) <= 1, `${theme}: the line of ${beside} is ${formatColour(line)}`);
         for (const at of [0, 1, 2]) assert.ok(Math.abs(drawn.rgb[at]! - picked.rgb[at]!) <= 8, `${theme} ${own[theme].line}: ${formatColour(drawn)} beside ${own[theme].ground}`);
       }
     }

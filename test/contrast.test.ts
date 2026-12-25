@@ -234,6 +234,13 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
       for (const ink of [STRIP.behind.label, STRIP.front.label]) holds(ink, "the glyph's box", colour('--dotab-bg-panel-muted'), 4.5);
     });
 
+    test("the outline of a tab a drag would drop on stands at 3:1: on a tab behind, and on the tab in front", () => {
+      const inkOf = (selector: string, property: string) => /var\((--dotab-[a-z-]+)\)/.exec(ruleOf(selector).get(property) ?? '')?.[1] ?? 'none';
+      const target = '.dotab-tab-strip__tab--drop-target';
+      const front = inkOf(`.dotab-tab-strip__tab--active${target}`, 'outline-color');
+      for (const [name, ground] of Object.entries(headings)) holds(fronts.includes(name) ? front : inkOf(target, 'outline'), name, ground, 3);
+    });
+
     test("a linked tab's line, in its group's strong tone, stands at 3:1 on its ground, behind and in front", () => {
       for (const { slot, under, behind, front } of linked) {
         const line = `--dotab-link-${SLOTS.indexOf(slot)}`;
