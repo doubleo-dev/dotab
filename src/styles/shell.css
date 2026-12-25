@@ -665,15 +665,23 @@ a.dotab-topbar__identity {
   background: var(--dotab-bg-panel-muted);
   border: 1px solid var(--dotab-border);
 }
-/* In a collapsed desk (a narrow viewport) a strip whose tabs do not fit with their glyphs draws the
-   names alone. */
+/* In a collapsed desk (a narrow viewport) a strip whose tabs would not fit with their glyphs,
+   whichever of them is in front, draws the names alone. */
 .dotab-tab-strip--names-alone .dotab-tab-strip__glyph {
   display: none;
 }
+/* As high as with a glyph (its 19 pixels and the padding), which in some faces is higher than the
+   name: the heading keeps its height, and the tab's body its place, as the glyphs go and come. */
+.dotab-tab-strip--names-alone .dotab-tab-strip__select {
+  min-height: 31px;
+}
 /* The row while the strip measures what it has room for, never painted: the buttons of a full strip
-   take no room in it. */
+   take no room in it, and a tab behind is at its least width. */
 .dotab-tab-bar--measured > :is(.dotab-tab-bar__scroll, .dotab-tab-bar__list) {
   position: absolute;
+}
+.dotab-tab-bar--measured .dotab-tab-strip__tab:not(.dotab-tab-strip__tab--active) {
+  flex-basis: 0;
 }
 /* At least 24 by 24 pixels for the pointer, beside the tab's own button and never inside it. */
 .dotab-tab-strip__close {
