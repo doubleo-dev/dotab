@@ -21,6 +21,16 @@ async function open(path = '/', size = undefined) {
 const windows = (page) => page.evaluate('dt.windows()');
 const stored = (page) => page.evaluate(`dt.stored(${JSON.stringify(DESK_KEY)})`);
 const control = (windowId, title) => `document.querySelector('.dotab-window[data-window-id="${windowId}"] .dotab-window__control[title="${title}"]')`;
+/** Does one of a window's own actions, by its button or, in a narrow heading, by the entry of its menu. */
+async function act(page, windowId, title) {
+  if (await page.evaluate(`${control(windowId, title)} !== null`)) await page.evaluate(`${control(windowId, title)}.click()`);
+  else {
+    await page.evaluate(`document.querySelector('.dotab-window[data-window-id="${windowId}"] .dotab-window__drag-handle').click()`);
+    await page.waitFor('the window\'s menu', `!!document.querySelector('.dotab-menu[data-menu="window"]')`);
+    await page.evaluate(`dt.all('.dotab-menu[data-menu="window"] .dotab-menu__item').find((entry) => entry.textContent === ${JSON.stringify(title)}).click()`);
+  }
+  await page.frames();
+}
 const inTab = (tabId, selector) => `dt.body(${JSON.stringify(tabId)}).querySelector(${JSON.stringify(selector)})`;
 
 /** Ends a suite: nothing may have thrown, warned or failed to load while it ran. */
@@ -274,14 +284,12 @@ const suites = {
       same(a2.titles, b.titles) && same(b2.titles, a.titles) && same([a2.x, a2.y, a2.w, a2.h], [a.x, a.y, a.w, a.h]) && same([b2.x, b2.y, b2.w, b2.h], [b.x, b.y, b.w, b.h]), { a, b, a2, b2 });
 
     const emptyOne = seen.find((w) => w.empty);
-    await page.evaluate(`${control(emptyOne.id, 'Close window')}.click()`);
-    await page.frames();
+    await act(page, emptyOne.id, 'Close window');
     const fewer = await windows(page);
     rec.check('windows.close', 'a window closed gives its room to its neighbour', fewer.length === seen.length - 1 && !fewer.some((w) => w.id === emptyOne.id), fewer.map((w) => w.id));
 
     const withTabs = fewer.find((w) => w.titles.includes('Tasks'));
-    await page.evaluate(`${control(withTabs.id, 'Close window')}.click()`);
-    await page.frames();
+    await act(page, withTabs.id, 'Close window');
     const session = await stored(page);
     rec.check('windows.close-takes-tabs', 'the tabs of a closed window are closed with it',
       !session.tabs.some((tab) => tab.typeId === 'tasks') && !(await windows(page)).some((w) => w.titles.includes('Tasks')), session.tabs.map((tab) => tab.typeId));
@@ -289,8 +297,7 @@ const suites = {
     for (let rounds = 0; rounds < 8; rounds += 1) {
       const open_ = await windows(page);
       if (open_.length === 1 && open_[0].empty) break;
-      await page.evaluate(`${control(open_[0].id, 'Close window')}.click()`);
-      await page.frames();
+      await act(page, open_[0].id, 'Close window');
     }
     const last = await windows(page);
     rec.check('windows.never-blank', 'closing every window leaves one empty window that offers the launcher',
@@ -905,7 +912,7 @@ const suites = {
 
     const fixed = await desk(8, { width: 480, height: 800 }, '/?collapse=never');
     const never = await read(fixed);
-    rec.check('names.never', 'a desk that never collapses keeps its glyphs in a full strip at 480 pixels', never.scrolls && !never.alone && never.glyphs === 8, never);
+    rec.check('names.never', 'a desk that never collapses draws the names alone too in a full strip at 480 pixels', never.scrolls && holds(never) && never.alone, never);
     await fixed.close();
   },
 
@@ -1543,10 +1550,8 @@ const suites = {
     await ragged.waitFor('the menu', `!!document.querySelector('body > .dotab-launcher__menu')`);
     const shown = await ragged.evaluate(`dt.all('body > .dotab-launcher__menu .dotab-launcher__entry').map((e) => e.dataset.entryId)`);
     await ragged.press('Escape');
-    await ragged.evaluate(`${control(raggedWindows[1].id, 'Split right')}.click()`);
-    await ragged.frames();
-    await ragged.evaluate(`${control(raggedWindows[1].id, 'Split down')}.click()`);
-    await ragged.frames();
+    await act(ragged, raggedWindows[1].id, 'Split right');
+    await act(ragged, raggedWindows[1].id, 'Split down');
     const kept = { windows: (await windows(ragged)).length, inline: await ragged.evaluate(`dt.all('.dotab-window__empty').map((w) => dt.all('.dotab-launcher__entry', w).map((e) => e.dataset.entryId))`), told: ragged.problems.filter((problem) => problem.includes('rows that cannot be drawn')).length, others: ragged.problems.filter((problem) => !problem.includes('rows that cannot be drawn')).length };
     ragged.forget();
     rec.check('entries.ragged', 'an entries() array with a null and a row without a label among good rows: the good rows show in the "+" and in empty windows, the desk stands, and the dropped rows are told once',
@@ -2491,7 +2496,7 @@ const suites = {
 
     const fixed = await open('/?collapse=never', { width: 700, height: 900 });
     const kept = await windows(fixed);
-    rec.check('collapse.never', 'a desk told never to collapse keeps its windows at any width', kept.length === 3 && kept.every((w) => w.controls === 4), kept.map((w) => [w.w, w.controls]));
+    rec.check('collapse.never', 'a desk told never to collapse keeps its windows at any width, each with the one control of a narrow heading', kept.length === 3 && kept.every((w) => w.controls === 1), kept.map((w) => [w.w, w.controls]));
     await fixed.close();
   },
 

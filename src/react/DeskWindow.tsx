@@ -48,6 +48,14 @@ export interface DeskWindowProps {
    * own close button, a tab dragged along the strip and the drag handle stay.
    */
   readonly collapsed?: boolean;
+  /**
+   * The heading is narrow, by the screen or by a division: its strip draws names alone while the
+   * tabs do not fit with their glyphs, and the window's actions stand in its menu (`windowMenu`
+   * then holds them), which the drag handle opens. The desk gives a link control in its small form.
+   */
+  readonly narrow?: boolean;
+  /** Every division of the desk is drawn down: the window divides downwards alone. */
+  readonly stacked?: boolean;
   /** Another window's drag handle dropped onto this window: the two trade places. */
   readonly onSwapWindows: (sourceWindowId: string) => void;
   /** The tab strip's trailing "+" launcher widget. */
@@ -79,7 +87,7 @@ export interface DeskWindowProps {
   readonly linkControl?: ReactNode;
   /**
    * Keeps the control's place in the heading while the tab in front has none, so that the strip
-   * beside it is as wide whichever tab is in front (a collapsed desk).
+   * beside it is as wide whichever tab is in front (a narrow heading).
    */
   readonly linkPlace?: boolean;
 }
@@ -99,7 +107,8 @@ export interface DeskWindowProps {
  * The drag handle, pressed without a drag (or by Enter or Space), opens the window's menu
  * (`windowMenu`): trade places with another window, make the two sides of its split equal, widen,
  * narrow, make taller or shorter by a step. It does without a drag what the handle and the
- * divider do by dragging.
+ * divider do by dragging. In a narrow heading (`narrow`) it is the one control, and the menu holds
+ * the window's other actions too: divide it, close it.
  */
 export function DeskWindow(props: DeskWindowProps) {
   const labels = { ...DEFAULT_LABELS, ...DEFAULT_EXTRA_LABELS, ...props.labels };
@@ -162,6 +171,7 @@ export function DeskWindow(props: DeskWindowProps) {
     const zone = offeredDropZone(
       dropZoneAt(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height),
       props.collapsed === true,
+      props.stacked === true,
     );
     setDropZone((previous) => (previous === zone ? previous : zone));
   }
@@ -201,16 +211,18 @@ export function DeskWindow(props: DeskWindowProps) {
   }
 
   const linked = props.linkControl !== undefined && props.linkControl !== null && props.linkControl !== false;
+  const narrow = props.collapsed !== true && props.narrow === true;
+  const handleName = narrow ? formatLabel(labels.windowMenu, { window: props.name ?? '' }) : labels.moveWindow;
   return (
     <section
-      className={`dotab-window${focused ? ' dotab-window--focused' : ''}`}
+      className={`dotab-window${focused ? ' dotab-window--focused' : ''}${narrow ? ' dotab-window--narrow' : ''}`}
       data-window-id={props.window.id}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
       <header className="dotab-window__header" ref={headerRef}>
         <TabStrip
-          collapsed={props.collapsed}
+          narrow={props.collapsed === true || narrow}
           windowId={props.window.id}
           tabIds={props.window.tabIds}
           activeTabId={props.window.activeTabId}
@@ -230,7 +242,7 @@ export function DeskWindow(props: DeskWindowProps) {
         />
         {/* The place alone is empty: nothing there to press, and nothing for a screen reader to say. */}
         {(linked || props.linkPlace) && (
-          <div className={`dotab-window__link${props.collapsed ? ' dotab-window__link--compact' : ''}${linked ? '' : ' dotab-window__link--empty'}`}>
+          <div className={`dotab-window__link${props.collapsed || narrow ? ' dotab-window__link--compact' : ''}${linked ? '' : ' dotab-window__link--empty'}`}>
             {props.linkControl}
           </div>
         )}
@@ -247,8 +259,8 @@ export function DeskWindow(props: DeskWindowProps) {
             }}
             aria-haspopup={props.windowMenu === undefined ? undefined : 'menu'}
             aria-expanded={props.windowMenu === undefined ? undefined : menuAt !== null}
-            title={labels.moveWindow}
-            aria-label={labels.moveWindow}
+            title={handleName}
+            aria-label={handleName}
           >
             ⠿
           </button>
@@ -265,17 +277,19 @@ export function DeskWindow(props: DeskWindowProps) {
               }}
             />
           )}
-          {props.collapsed !== true && (
+          {props.collapsed !== true && !narrow && (
             <>
-              <button
-                type="button"
-                className="dotab-window__control"
-                onClick={() => props.onSplit('row')}
-                title={labels.splitRight}
-                aria-label={labels.splitRight}
-              >
-                ◫
-              </button>
+              {props.stacked !== true && (
+                <button
+                  type="button"
+                  className="dotab-window__control"
+                  onClick={() => props.onSplit('row')}
+                  title={labels.splitRight}
+                  aria-label={labels.splitRight}
+                >
+                  ◫
+                </button>
+              )}
               <button
                 type="button"
                 className="dotab-window__control"

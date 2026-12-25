@@ -7,6 +7,12 @@ import { useEffect, useState } from 'react';
  */
 export const COLLAPSE_MEDIA_QUERY = '(max-width: 767px)';
 
+/**
+ * A screen no wider than the collapse breakpoint and taller than wide (or square): the query a
+ * program hands `Desk` as `stackQuery` to have its windows one below the other there.
+ */
+export const STACK_MEDIA_QUERY = '(max-width: 767px) and (orientation: portrait)';
+
 function matches(query: string | null): boolean {
   if (query === null || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
   return window.matchMedia(query).matches;

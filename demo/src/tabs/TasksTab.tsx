@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 
-import { useRefresh, useTab, useTopicVersion } from 'dotab';
+import { BESIDE_STEPS, useRefresh, useTab, useTopicVersion } from 'dotab';
 
 import { fetchTasks, taskReads, type Task } from '../data.ts';
 import type { SharedTask, TaskState } from './TaskTab.tsx';
+
+/** Whether the page was asked for a desk that divides on a narrow screen (`?narrow=divide`). */
+const dividesNarrow = () => new URLSearchParams(window.location.search).get('narrow') === 'divide';
 
 /**
  * The task list. It needs no link to stay in step: it merely shows the same tasks a Task tab edits, and
@@ -38,6 +41,8 @@ export default function TasksTab() {
     scope: 'tasks',
     shared: () => ({ taskId: task.id }),
     name: 'Tasks',
+    // Where the desk divides on a narrow screen, an item stands beside its list there too.
+    ...(dividesNarrow() ? { steps: [...BESIDE_STEPS, { from: 400, share: 1 / 2 }] } : {}),
   });
 
   return (

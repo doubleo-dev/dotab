@@ -359,6 +359,37 @@ a.dotab-topbar__identity {
 .dotab-window__drag-handle {
   cursor: grab;
 }
+/* A narrow heading (`dotab-window--narrow`): its actions stand in the menu of the one control. A row
+   with little room gives up the buttons that scroll the strip, so that the tab in front keeps its
+   name: the list of its tabs, a swipe and the wheel reach the others. */
+.dotab-window--narrow .dotab-tab-bar {
+  container: dotab-tab-bar / inline-size;
+}
+@container dotab-tab-bar (max-width: 239.98px) {
+  .dotab-tab-bar__scroll {
+    display: none;
+  }
+}
+/* Under a finger the heading is 40 pixels high, its control as wide. */
+@media (pointer: coarse) {
+  .dotab-window--narrow .dotab-window__header {
+    min-height: 40px;
+  }
+  .dotab-window--narrow .dotab-window__controls {
+    align-items: stretch;
+    padding: 0;
+  }
+  .dotab-window--narrow .dotab-window__control {
+    min-width: 40px;
+  }
+  .dotab-window--narrow .dotab-launcher,
+  .dotab-window--narrow .dotab-launcher__toggle {
+    align-self: stretch;
+  }
+  .dotab-window--narrow .dotab-launcher {
+    align-items: stretch;
+  }
+}
 /* The window's body AREA: the drop target and the empty-window state. The tab bodies are not
    inside it: the flat tab-body layer lays them over it (`.dotab-tab-body`). */
 .dotab-window__body {
@@ -682,7 +713,7 @@ a.dotab-topbar__identity {
   background: var(--dotab-bg-panel-muted);
   border: 1px solid var(--dotab-border);
 }
-/* In a collapsed desk (a narrow viewport) a strip whose tabs would not fit with their glyphs,
+/* In a narrow heading (a collapsed desk's, or a narrow window's) a strip whose tabs would not fit with their glyphs,
    whichever of them is in front, draws the names alone. */
 .dotab-tab-strip--names-alone .dotab-tab-strip__glyph {
   display: none;
@@ -828,7 +859,7 @@ a.dotab-topbar__identity {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* In a collapsed desk, whose one heading the strip needs whole: a button as wide as a window
+/* In a narrow heading, which the strip needs whole: a button as wide as a window
    control and as high as the heading. Its place has one width, linked or not, and keeps it, empty,
    while the tab in front has no control: the strip beside it does not change with that tab. */
 .dotab-window__link--compact {
@@ -923,6 +954,12 @@ a.dotab-topbar__identity {
   color: var(--dotab-text);
   cursor: pointer;
   text-align: left;
+}
+/* An entry a finger can take. */
+@media (pointer: coarse) {
+  .dotab-menu__item {
+    min-height: 40px;
+  }
 }
 .dotab-menu__item:hover:not(:disabled),
 .dotab-menu__item:focus {
