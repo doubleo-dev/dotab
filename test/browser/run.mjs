@@ -1561,7 +1561,25 @@ const suites = {
     await page.evaluate(`dt.select(${JSON.stringify(viewerId)})`);
     await page.forcedColours(false);
     rec.check('links.tab-forced-colours', 'in forced colours, which drop a ground, a linked tab has a dashed line along its top and the tab in front a solid one, a linked tab in front both, one under the other; a tab that is neither has none, nor has any tab in its own colours',
-      same(own, [null, null]) && same(forced, { linkedFront: ['solid 3px 0px', 'dashed 2px 4px'], linkedBehind: [null, 'dashed 3px 0px'], plainBehind: [null, null], plainFront: ['solid 3px 0px', null] }), { own, forced });
+      same(own, [null, null]) && same(forced, { linkedFront: ['solid 3px 0px Highlight', 'dashed 2px 4px CanvasText'], linkedBehind: [null, 'dashed 3px 0px CanvasText'], plainBehind: [null, null], plainFront: ['solid 3px 0px Highlight', null] }), { own, forced });
+
+    // A tab held over another: the outline, on a linked tab's tint and on a tab of no group.
+    const outlined = (tabId) => page.evaluate(`(async () => {
+      const t = dt.tab(${JSON.stringify(tabId)}), data = new DataTransfer();
+      const fire = (element, type) => element.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+      const drawnNow = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const source = dt.tab(${JSON.stringify(outlineId)});
+      fire(source, 'dragstart'); fire(t, 'dragover'); await drawnNow();
+      const s = getComputedStyle(t), probe = document.body.appendChild(document.createElement('i'));
+      const token = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+      const names = { [token('--dotab-accent')]: 'accent', [token('--dotab-accent-strong')]: 'accent-strong' };
+      const seen = [s.outlineStyle, s.outlineWidth, names[s.outlineColor] ?? s.outlineColor].join(' ');
+      probe.remove(); fire(t, 'dragleave'); fire(source, 'dragend'); await drawnNow();
+      return seen;
+    })()`);
+    const targets = { linked: await outlined(secondId), plain: await outlined(bottom.tabs[0]) };
+    rec.check('links.tab-drop-target', "a tab held over a linked one outlines it in the accent's strong tone, which reads on every tint, and one of no group in the accent",
+      same(targets, { linked: 'dashed 1px accent-strong', plain: 'dashed 1px accent' }), targets);
 
     await page.evaluate(`${inTab(viewerId, '[data-testid="viewer-lines"]')}.scrollTop = 900`);
     const scrolled = await page.settles(`Math.abs(${inTab(secondId, '[data-testid="viewer-lines"]')}.scrollTop - 900) <= 1`, 2000);

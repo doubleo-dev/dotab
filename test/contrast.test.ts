@@ -103,6 +103,27 @@ const LINKED = {
   behind: { label: STRIP.behind.label, close: colourOf('.dotab-tab-strip__tab--linked .dotab-tab-strip__close') ?? STRIP.behind.close },
   front: STRIP.front,
 };
+/** The declarations of the top-level rule of exactly this selector. */
+function ruleOf(selector: string): Map<string, string> {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rule = new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(shell);
+  assert.ok(rule !== null, `${selector} has a rule`);
+  return new Map(rule[1]!.split(';').filter((line) => line.includes(':')).map((line) => [line.slice(0, line.indexOf(':')).trim(), line.slice(line.indexOf(':') + 1).trim()]));
+}
+
+const TINT = 'var(--dotab-tab-link-soft)';
+/**
+ * How often the sheet lays a group's tint on a tab, behind and in front: once as the ground and
+ * once for a shadow of it whose spread fills the tab (from each side, so past half its height).
+ */
+const LAID = (() => {
+  const behind = ruleOf('.dotab-tab-strip__tab--linked');
+  const front = ruleOf('.dotab-tab-strip__tab--linked.dotab-tab-strip__tab--active');
+  const ground = (front.get('background') ?? behind.get('background')) === TINT ? 1 : 0;
+  const fills = (rule: Map<string, string>) => [...(rule.get('box-shadow') ?? '').matchAll(/inset 0 0 0 (\d+)px var\(--dotab-tab-link-soft\)/g)].filter((match) => Number(match[1]) >= 50).length;
+  return { behind: (behind.get('background') === TINT ? 1 : 0) + fills(behind), front: ground + fills(front) };
+})();
+
 const SLOTS = ['amber', 'cyan', 'violet', 'lime', 'rose', 'slate', 'teal', 'coral'];
 
 /** How far apart two opaque colours look: a hundred times their distance in OKLab. */
@@ -123,6 +144,17 @@ function apart(a: Colour, b: Colour): number {
 const TEXT = ['--dotab-text', '--dotab-text-muted', '--dotab-text-faint', '--dotab-accent-strong'];
 const STATES = ['ok', 'warn', 'danger', 'info'];
 
+test('each of the eight slots of a linked tab takes the line and the ground of its own group', () => {
+  for (const [index, slot] of SLOTS.entries()) {
+    assert.deepEqual([...ruleOf(`.dotab-tab-strip__tab--linked[data-link-slot="${index}"]`)],
+      [['--dotab-tab-link', `var(--dotab-link-${index})`], ['--dotab-tab-link-soft', `var(--dotab-link-${index}-soft)`]], slot);
+  }
+});
+
+test("a mark of the link control takes its own group's colour", () => {
+  for (const [index, slot] of SLOTS.entries()) assert.equal(ruleOf(`.dotab-link-badge--${index}`).get('background'), `var(--dotab-link-${index})`, slot);
+});
+
 for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
   const colour = (name: string): Colour => {
     const value = tokens.get(name);
@@ -139,11 +171,11 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
   };
   const fronts = ['the tab in front', 'the tab in front of the focused window'];
 
-  /** A linked tab's grounds: its group's tint over the heading, focused or not, once behind and twice in front. */
+  /** A linked tab's grounds: its group's tint over the heading, focused or not, as often as the sheet lays it. */
   const linked = SLOTS.flatMap((slot, index) => ['a heading', "the focused window's heading"].map((under) => {
     const tint = colour(`--dotab-link-${index}-soft`);
-    const behind = over(tint, headings[under]!);
-    return { slot, under, behind, front: over(tint, behind) };
+    const laid = (times: number) => Array.from({ length: times }).reduce<Colour>((ground) => over(tint, ground), headings[under]!);
+    return { slot, under, behind: laid(LAID.behind), front: laid(LAID.front) };
   }));
 
   const holds = (ink: string, groundName: string, ground: Colour, least: number) => {
