@@ -565,12 +565,15 @@ const suites = {
           const box = t.getBoundingClientRect(), close = t.querySelector('.dotab-tab-strip__close').getBoundingClientRect();
           return {
             name: title.textContent, front: t.getAttribute('aria-selected') === 'true', w: box.width, shown: title.getBoundingClientRect().width,
-            cut: title.scrollWidth > title.clientWidth + 1, whole: measured(title, 'font-weight: 600', title.textContent),
+            cut: title.scrollWidth > title.clientWidth + 1, plain: measured(title, '', title.textContent), whole: Math.max(measured(title, 'font-weight: 600', title.textContent), measured(title, 'font-weight: 400', title.textContent)),
+            heavier: measured(title, 'font-weight: 600', title.textContent) - measured(title, 'font-weight: 400', title.textContent),
             most: measured(title, 'width: 28ch', ''), floor: measured(title, 'width: 8em', ''), closeInside: close.right <= box.right + 1,
           };
         }),
       };
     })()`);
+    // A name that has room is whole to the last fraction of a pixel, or it ends in an ellipsis.
+    const uncut = (tab) => !tab.cut && tab.plain <= tab.shown + 0.001;
     const desk = async (names, size) => {
       const page = await open('/', size);
       const tabs = names.map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'pulse', title, state: null }));
@@ -586,7 +589,7 @@ const suites = {
     const roomy = await desk(['Notes', long, '일', korean, 'Inbox'], { width: 1600, height: 900 });
     const room = await read(roomy);
     rec.check('floor.room', 'in a strip with room every name takes its whole width, up to that of 28 characters, whatever the floor',
-      room.tabs.length === 5 && room.scroll[0] <= room.scroll[1] && room.tabs.every((tab) => near(tab.shown, Math.min(tab.whole, tab.most))), room);
+      room.tabs.length === 5 && room.scroll[0] <= room.scroll[1] && room.tabs.every((tab) => near(tab.shown, Math.min(tab.whole, tab.most)) && (tab.whole > tab.most || uncut(tab))), room);
     await roomy.evaluate(`dt.select('tab-4')`);
     await roomy.frames();
     const moved = await read(roomy);
@@ -595,13 +598,36 @@ const suites = {
     quiet(roomy, 'floor.room');
     await roomy.close();
 
+    // A face whose plain weight is a little wider than its heavier one, as Pretendard's is for some
+    // names: the same face twice, the plain one drawn a little larger.
+    for (const width of [1600, 480]) {
+      const page = await desk(['Notes', '사업 목록', '출장비', 'Tasks', long, korean, 'Inbox'], { width, height: 900 });
+      await page.evaluate(`(async () => {
+        const locals = ['DejaVu Sans', 'Arial', 'Helvetica', 'Liberation Sans', 'Noto Sans', 'Noto Sans CJK KR Regular'].map((name) => 'local("' + name + '")').join(', ');
+        const face = (weight, size) => '@font-face { font-family: Leaning; font-weight: ' + weight + '; src: ' + locals + '; size-adjust: ' + size + '; }';
+        dt.rules(face(400, '101%'), face(600, '100%'), ':root { --dotab-font-sans: Leaning, "Noto Sans CJK KR", sans-serif; }');
+        await Promise.all(['400 14px Leaning', '600 14px Leaning'].map((font) => document.fonts.load(font, 'Notes')));
+      })()`);
+      await page.frames();
+      await page.frames();
+      const seen = [await read(page)];
+      await page.evaluate(`dt.select('tab-4')`);
+      await page.frames();
+      seen.push(await read(page));
+      const short = seen.flatMap((one) => one.tabs).filter((tab) => tab.whole < tab.floor);
+      rec.check(`floor.plain-wider-${width}`, `at ${width} pixels, in a face whose plain weight is the wider one, no name with room for it is cut, in front or behind, and a tab is as wide in front as behind`,
+        short.length === 10 && short.some((tab) => tab.heavier < -0.2) && short.every(uncut) && [0, 1, 2, 3, 6].every((at) => near(seen[0].tabs[at].w, seen[1].tabs[at].w, 0.05)), short.map((tab) => [tab.name, tab.front, tab.plain, tab.shown, tab.heavier]));
+      quiet(page, `floor.plain-wider-${width}`);
+      await page.close();
+    }
+
     const names = ['Notes', long, '일', korean, 'Inbox', 'Warehouse handbook, second floor', '인박스', 'Receiving and inspection', '사업 목록', 'Stocktake of the cold store'];
     for (const width of [360, 480, 1024]) {
       const page = await desk(names, { width, height: 800 });
       const full = await read(page);
       const behind = full.tabs.filter((tab) => !tab.front);
       rec.check(`floor.full-${width}`, `at ${width} pixels every name behind shows the lesser of its whole width and the floor, and no more: a short one is whole and not padded`,
-        behind.length === 9 && behind.every((tab) => near(tab.shown, Math.min(tab.whole, tab.floor)) && tab.cut === (tab.whole > tab.floor + 1) && tab.closeInside)
+        behind.length === 9 && behind.every((tab) => near(tab.shown, Math.min(tab.whole, tab.floor)) && (tab.whole > tab.floor ? tab.cut : uncut(tab)) && tab.closeInside)
           && behind.some((tab) => tab.cut) && behind.some((tab) => !tab.cut), full);
       await page.evaluate(`${strip}.scrollLeft = 1e6`);
       await page.frames();
@@ -634,29 +660,74 @@ const suites = {
     }
   },
 
+  /* ── The tab in front, whose own width changes ─────────────────────────────────────────── */
+  async grows() {
+    const strip = `document.querySelector('.dotab-tab-strip')`;
+    for (const width of [485, 1024]) {
+      const page = await open('/', { width, height: 800 });
+      const names = ['Receiving and inspection', 'Stocktake of the cold store', 'Warehouse handbook, second floor', 'Dispatch of the week', 'Returns and complaints', 'Labelling of the pallets'];
+      const tabs = [...names.map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'pulse', title, state: null })), { id: 'tab-7', typeId: 'task', title: null, state: { kind: 'task', taskId: 't1', title: '#31' } }];
+      const session = { version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: tabs.map((tab) => tab.id), activeTabId: 'tab-7' }, tabs, focusedTabId: 'tab-7', linkGroups: [] };
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
+      await page.reload();
+      await page.waitFor('the task', `!!${inTab('tab-7', '[data-testid="task-save"]')}`);
+      const rename = async (title) => {
+        await page.evaluate(`dt.setValue(${inTab('tab-7', '[data-testid="task-title"]')}, ${JSON.stringify(title)})`);
+        await page.evaluate(`${inTab('tab-7', '[data-testid="task-save"]')}.click()`);
+        await page.waitFor('the name on the strip', `dt.tab('tab-7').querySelector('.dotab-tab-strip__title').textContent === ${JSON.stringify(title)}`);
+        await page.frames();
+        return page.evaluate(`(() => { const s = ${strip}, box = s.getBoundingClientRect(), tab = dt.tab('tab-7').getBoundingClientRect(); return { w: tab.width, before: box.left - tab.left, after: tab.right - box.right, at: s.scrollLeft, most: s.scrollWidth - s.clientWidth }; })()`);
+      };
+      const inView = (seen) => seen.before <= 1 && seen.after <= 1;
+      const short = await rename('#31');
+      const long = await rename('Count aisle 5 and every shelf');
+      rec.check(`grows.in-view-${width}`, `at ${width} pixels the tab in front, at the end of a strip that scrolls, is wholly in view after its name has grown`,
+        short.most > 1 && inView(short) && long.w > short.w + 50 && inView(long), { short, long });
+      // By its type alone, nothing drawn anew.
+      await page.evaluate(`dt.tab('tab-7').querySelector('.dotab-tab-strip__select').style.letterSpacing = '0.1em'`);
+      await page.frames();
+      await page.frames();
+      const spaced = await page.evaluate(`(() => { const box = ${strip}.getBoundingClientRect(), tab = dt.tab('tab-7').getBoundingClientRect(); return { w: tab.width, before: box.left - tab.left, after: tab.right - box.right }; })()`);
+      rec.check(`grows.type-${width}`, 'and after its type has', spaced.w > long.w + 10 && inView(spaced), { long, spaced });
+      // Scrolled away from it on purpose: the strip stays where the person left it.
+      await page.evaluate(`${strip}.scrollLeft = 0`);
+      await page.frames();
+      const away = await rename('Count');
+      const back = await rename('Count aisle 5 and every shelf');
+      rec.check(`grows.left-alone-${width}`, 'a strip scrolled until that tab is out of view stays where it is as the name changes',
+        away.at === 0 && back.at === 0 && !inView(back) && back.w > away.w + 50, { away, back });
+      quiet(page, `grows.${width}`);
+      await page.close();
+    }
+  },
+
   /* ── The names alone, in a collapsed desk ─────────────────────────────────────────────── */
   async names() {
     const all = ['Notes', 'Count aisle 5, then every shelf', '일', '초격차 스타트업 육성 사업', 'Inbox', 'Warehouse handbook', '인박스', 'Receiving and inspection'];
     const strip = `document.querySelector('.dotab-tab-strip')`;
-    // The strip as it stands, and whether its tabs would fit with their glyphs, laid out beside it
-    // in a copy of the row that has no button of a full strip.
+    // The strip as it stands, and whether its tabs would fit with their glyphs with each of them in
+    // front in turn, laid out beside it in a copy of the row that has no button of a full strip.
     const read = (page) => page.evaluate(`(() => {
       const s = ${strip}, bar = s.parentElement, copy = bar.cloneNode(true), twin = copy.querySelector('.dotab-tab-strip');
       copy.querySelectorAll('.dotab-tab-bar__scroll, .dotab-tab-bar__list').forEach((button) => button.remove());
       twin.classList.remove('dotab-tab-strip--names-alone');
       copy.style.cssText = 'position: fixed; top: 0; left: 0; visibility: hidden; width: ' + bar.getBoundingClientRect().width + 'px';
-      document.querySelector('.dotab-frame').append(copy);
-      const fits = twin.scrollWidth <= twin.clientWidth + 1;
+      s.closest('.dotab-desk').append(copy);
+      const fits = [...twin.children].every((front) => {
+        for (const tab of twin.children) tab.classList.toggle('dotab-tab-strip__tab--active', tab === front);
+        return [...twin.children].reduce((sum, tab) => sum + tab.getBoundingClientRect().width, 0) <= twin.getBoundingClientRect().width + 0.25;
+      });
       copy.remove();
       const glyphs = dt.all('.dotab-tab-strip__glyph', s).filter((glyph) => glyph.getClientRects().length > 0).length;
       return { alone: s.classList.contains('dotab-tab-strip--names-alone'), glyphs, tabs: s.children.length, fits, scrolls: s.scrollWidth > s.clientWidth + 1, buttons: !!bar.querySelector('.dotab-tab-bar__list'), windows: dt.windows().length };
     })()`);
     const holds = (seen) => (seen.fits ? !seen.alone && seen.glyphs === seen.tabs && !seen.buttons : seen.alone && seen.glyphs === 0) && seen.scrolls === seen.buttons;
-    const desk = async (count, size, path = '/', linked = false) => {
-      const page = await open(path, size);
-      const tabs = all.slice(0, count).map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'pulse', title, state: null }));
-      const session = { version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: tabs.map((tab) => tab.id), activeTabId: 'tab-1' }, tabs, focusedTabId: 'tab-1', linkGroups: linked ? [{ id: 'lg-1', name: 'Amber', paletteIndex: 0, scope: null, members: ['tab-1', 'tab-2', 'tab-3'].slice(0, count), shared: { line: 0 } }] : [] };
-      await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
+    // `heading`: the desk whose heading draws the link control of the tab in front.
+    const desk = async (count, size, path = '/', linked = false, names = all, heading = false) => {
+      const page = await open(heading ? '/vanilla.html' : path, size);
+      const tabs = names.slice(0, count).map((title, at) => ({ id: `tab-${at + 1}`, typeId: heading ? 'counter' : 'pulse', title, state: heading ? { kind: 'counter', count: at } : null }));
+      const session = { version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: tabs.map((tab) => tab.id), activeTabId: 'tab-1' }, tabs, focusedTabId: 'tab-1', linkGroups: linked ? [{ id: 'lg-1', name: 'Amber', paletteIndex: 0, scope: null, members: ['tab-1', 'tab-2', 'tab-3'].slice(0, count), shared: heading ? { count: 0 } : { line: 0 } }] : [] };
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(heading ? 'dotab.demo.plain.v1' : DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
       await page.reload();
       return page;
     };
@@ -664,11 +735,14 @@ const suites = {
     const seenStates = new Set();
     // Each number of tabs on a page of its own, all at once: one after the other takes minutes.
     // Then with the first three linked: a group's colour takes no room, so every state is the same.
-    const plain = new Map();
-    for (const linked of [false, true]) await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(async (count) => {
-      const id = `names.sweep-${count}${linked ? '-linked' : ''}`;
-      const page = await desk(count, { width: 320, height: 800 }, '/', linked);
-      const worn = await page.evaluate(`dt.all('.dotab-tab-strip__tab--linked').length`);
+    // Both again with the link control in the heading, which takes its room from the strip's row.
+    const plain = new Map(), costly = [];
+    // Last with the first three wearing the dot, which does take room: measured by itself, as the copy has it.
+    for (const [heading, linked, dotted = false] of [[false, false], [false, true], [true, false], [true, true], [false, true, true]]) await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(async (count) => {
+      const id = `names.sweep-${count}${heading ? '-control' : ''}${dotted ? '-dotted' : linked ? '-linked' : ''}`;
+      const page = await desk(count, { width: 320, height: 800 }, dotted ? '/?settings=dots' : '/', linked, all, heading);
+      const worn = await page.evaluate(`dt.all('.dotab-tab-strip__tab--${dotted ? 'dotted' : 'linked'}').length`);
+      const controls = await page.evaluate(`dt.all('.dotab-link-control__button').length`);
       const wrong = [];
       const narrowing = new Map();
       const at = async (width, way) => {
@@ -691,18 +765,110 @@ const suites = {
         const seen = await at(width, 'narrowing');
         if (width <= 767 && !same(seen, narrowing.get(width))) wrong.push({ way: 'the two ways differ', width, seen, before: narrowing.get(width) });
       }
-      if (linked) {
-        for (const [width, seen] of narrowing) if (!same(seen, plain.get(count).get(width))) wrong.push({ way: 'not as unlinked', width, seen, unlinked: plain.get(count).get(width) });
-      } else plain.set(count, narrowing);
-      rec.check(id, `${count} ${linked ? 'tabs, linked' : 'tabs'}, 320 to 800 pixels and back: names alone exactly while the tabs do not fit with their glyphs and the desk is collapsed, settled at once and the same both ways${linked ? ', as with none linked' : ''}`,
-        wrong.length === 0 && worn === (linked ? Math.min(count, 3) : 0), wrong.slice(0, 4));
+      if (dotted) {
+        for (const [width, seen] of narrowing) if (seen.alone && !plain.get(`${count}`).get(width).alone) costly.push([count, width]);
+      } else if (linked) {
+        // On a desk that is not collapsed the whole control is wider for a linked tab: it holds the name's field.
+        for (const [width, seen] of narrowing) if ((!heading || width <= 767) && !same(seen, plain.get(`${count}${heading ? ' control' : ''}`).get(width))) wrong.push({ way: 'not as unlinked', width, seen, unlinked: plain.get(`${count}${heading ? ' control' : ''}`).get(width) });
+      } else plain.set(`${count}${heading ? ' control' : ''}`, narrowing);
+      rec.check(id, `${count} ${dotted ? 'tabs, with dots' : linked ? 'tabs, linked' : 'tabs'}${heading ? ', the link control in the heading' : ''}, 320 to 800 pixels and back: names alone exactly while the tabs would not fit with their glyphs, whichever is in front, and the desk is collapsed, settled at once and the same both ways${linked && !dotted ? ', as with none linked' : ''}`,
+        wrong.length === 0 && worn === (linked ? Math.min(count, 3) : 0) && controls === (heading ? 1 : 0), wrong.slice(0, 4));
       quiet(page, id);
       await page.close();
     }));
+    rec.check('names.dots-room', 'the dots take room: at some widths they alone cost the tabs their glyphs', costly.length > 0, costly);
     rec.check('names.states', 'the sweep met all three: glyphs, names alone that fit, names alone that scroll', ['false-false', 'true-false', 'true-true'].every((state) => seenStates.has(state)), [...seenStates]);
+
+    // Every tab brought to the front at every width. What is painted is read in a task of its own
+    // after each frame, before the one in which React would draw what an observer asked for.
+    const ordinary = {
+      two: ['초격차26-1', '결과보고 시제품 제작 지원 용역'],
+      three: ['사업 목록', '초격차26-1', '결과보고 시제품 제작 지원 용역'],
+      four: ['Notes', 'Warehouse handbook', 'Inbox', 'Stocktake'],
+      five: ['Notes', '인박스', 'Inbox', 'Tasks', '일'],
+    };
+    // Each again with dots on its first three tabs.
+    await Promise.all(Object.entries(ordinary).flatMap(([many, names]) => [[many, names, false], [`${many}-dotted`, names, true]]).map(async ([many, names, dotted]) => {
+      const page = await desk(names.length, { width: 360, height: 800 }, dotted ? '/?settings=dots' : '/', dotted, names);
+      await page.evaluate(`(() => {
+        window.__errors = [];
+        window.addEventListener('error', (event) => __errors.push(event.message));
+        window.__painted = {};
+        const s = ${strip}, bar = s.parentElement, channel = new MessageChannel();
+        channel.port1.onmessage = () => {
+          const key = innerWidth + ' ' + s.querySelector('[aria-selected="true"]').dataset.tabId;
+          const state = (s.classList.contains('dotab-tab-strip--names-alone') ? 'names' : 'glyphs') + (bar.querySelector('.dotab-tab-bar__list') ? ' buttons' : '');
+          (__painted[key] ??= []).includes(state) || __painted[key].push(state);
+        };
+        const frame = () => { channel.port2.postMessage(null); requestAnimationFrame(frame); };
+        frame();
+      })()`);
+      const seen = () => page.evaluate(`(() => { const s = ${strip}; return { alone: s.classList.contains('dotab-tab-strip--names-alone'), scrolls: s.scrollWidth > s.clientWidth + 1, cut: dt.all('.dotab-tab-strip__title', s).some((t) => t.scrollWidth > t.clientWidth + 1), tabs: [...s.children].map((t) => { const r = t.getBoundingClientRect(); return [r.x, r.width]; }) }; })()`);
+      const swings = [], moves = [];
+      let still = 0;
+      for (let width = 360; width <= 767; width += 8) {
+        await page.viewport(width, 800);
+        let before = await seen();
+        for (const at of [...names.keys(), 0]) {
+          await page.evaluate(`dt.select('tab-${at + 1}')`);
+          await page.frames();
+          const after = await seen();
+          if (after.alone !== before.alone) swings.push({ width, at });
+          // With every name whole before and after, no tab has room to give or to take.
+          if (![before, after].some((one) => one.scrolls || one.cut)) {
+            still += 1;
+            if (before.tabs.some(([x, w], index) => !near(x, after.tabs[index][0], 0.1) || !near(w, after.tabs[index][1], 0.1))) moves.push({ width, at, before, after });
+          }
+          before = after;
+        }
+      }
+      rec.check(`names.front-${many}`, `${names.length} ordinary names${dotted ? ' with dots' : ''}, 360 to 767 pixels: no tab brought to the front drops the glyphs or brings them back, nor moves another while every name is whole`,
+        swings.length === 0 && moves.length === 0 && still > 0, { swings: swings.slice(0, 4), moves: moves.slice(0, 2), still });
+      for (let width = 767; width >= 360; width -= 3) await page.viewport(width, 800);
+      const stale = await page.evaluate(`Object.entries(__painted).filter(([, states]) => states.length > 1)`);
+      // The tabs' own widths changed with nothing drawn anew, as by a typeface that comes late: the
+      // strip follows, both ways. At a width with just the room for the glyphs.
+      await page.viewport({ two: 496, three: 624, four: 688, five: 640 }[many.replace('-dotted', '')] + (dotted ? 16 * Math.min(names.length, 3) : 0), 800);
+      const spaced = [];
+      for (const spacing of ['2em', '']) {
+        await page.evaluate(`dt.all('.dotab-tab-strip__select', ${strip}).forEach((button) => { button.style.letterSpacing = '${spacing}'; })`);
+        await page.frames();
+        await page.frames();
+        spaced.push((await seen()).alone);
+      }
+      rec.check(`names.tabs-grow-${many}`, 'tabs grown by their type alone lose their glyphs where they no longer fit, and have them back', same(spaced, [true, false]), spaced);
+      const painted = await page.evaluate(`({ widths: Object.keys(__painted).length, errors: __errors })`);
+      rec.check(`names.painted-${many}`, 'at every width and with every tab in front one state is painted, never the one before it for a frame, and the page hears of no error',
+        stale.length === 0 && painted.errors.length === 0 && painted.widths > 100, { ...painted, stale: stale.slice(0, 6) });
+      quiet(page, `names.front-${many}`);
+      await page.close();
+    }));
+
+    // In a face whose line is lower than a glyph, as some browsers set the names.
+    const low = await desk(3, { width: 400, height: 800 });
+    await low.evaluate(`dt.rules('.dotab-tab-strip__select { line-height: 16px; }')`);
+    const heading = () => low.evaluate(`({ alone: !!document.querySelector('.dotab-tab-strip--names-alone'), h: document.querySelector('.dotab-window__header').getBoundingClientRect().height, glyph: document.querySelector('.dotab-tab-strip__glyph').getBoundingClientRect().height })`);
+    await low.frames();
+    const without = await heading();
+    await low.viewport(767, 800);
+    const having = await heading();
+    rec.check('names.heading-height', "the window's heading is as high with the names alone as with the glyphs, also where a name's line is lower than a glyph",
+      without.alone && !having.alone && having.glyph > 16 && without.h === having.h, { without, having });
+    await low.close();
 
     const page = await desk(8, { width: 480, height: 800 });
     await page.shot('names-alone-480');
+    // At its end, a press on a tab wholly in view (its name and that of the tab leaving are short)
+    // leaves the strip where it is: measuring its room does not move it.
+    await page.evaluate(`${strip}.scrollLeft = 1e6`);
+    await page.frames();
+    const atEnd = await page.evaluate(`${strip}.scrollLeft`);
+    await page.evaluate(`dt.select('tab-7')`);
+    await page.frames();
+    const pressed = await page.evaluate(`${strip}.scrollLeft`);
+    rec.check('names.stays', 'a press on a tab in view leaves a strip that stands at its end where it is', atEnd > 100 && near(pressed, atEnd), { atEnd, pressed });
+    await page.evaluate(`dt.select('tab-1')`);
+    await page.frames();
     const tips = await page.evaluate(`dt.all('.dotab-tab-strip__select', ${strip}).map((b) => b.getAttribute('title'))`);
     await page.evaluate(`document.querySelector('.dotab-tab-bar__list').click()`);
     await page.waitFor('the list', `!!document.querySelector('.dotab-menu[data-menu="tabs"]')`);
@@ -773,6 +939,17 @@ const suites = {
     }
     const moreTabs = await stopsBetween();
     await page.viewport(1440, 900);
+    const fullStrip = [];
+    for (let opened = 0; opened <= 3; opened += 1) {
+      const full = await page.evaluate(`!!document.querySelector('.dotab-window[data-window-id="${left.id}"] .dotab-tab-bar__list')`);
+      fullStrip.push({ full, stops: await stopsBetween() });
+      await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+      await page.waitFor('the menu', 'dt.menu() !== null');
+      await page.evaluate(`dt.choose('pulse')`);
+      await page.frames();
+    }
+    rec.check('keyboard.tab-order-full', 'nor do they in a full strip, whose list button is one stop more whatever the number of its tabs',
+      fullStrip.every((seen) => seen.full && seen.stops === fewTabs + 1), { fewTabs, fullStrip });
     rec.check('keyboard.tab-order', 'the presses of Tab from one strip to the next do not grow with the tabs of the first', fewTabs !== null && fewTabs === moreTabs && fewTabs <= 6, { fewTabs, moreTabs });
     for (const tabId of (await windows(page))[0].tabs.slice(2)) {
       await page.evaluate(`dt.close(${JSON.stringify(tabId)})`);
@@ -918,7 +1095,7 @@ const suites = {
 
     // The window's controls hidden by a program's sheet refuse the focus: the keyboard goes to the desk itself.
     const hidden = await open('/?offers=none');
-    await hidden.evaluate(`(() => { const sheet = [...document.styleSheets].at(-1); sheet.insertRule('.dotab-window__controls { display: none; }', sheet.cssRules.length); return true; })()`);
+    await hidden.evaluate(`dt.rules('.dotab-window__controls { display: none; }')`);
     for (let rounds = 0; rounds < 4 && (await windows(hidden)).length > 1; rounds += 1) {
       await hidden.evaluate(`${control((await windows(hidden))[1].id, 'Close window')}.click()`);
       await hidden.frames();
@@ -2712,6 +2889,69 @@ const suites = {
       same(longer, { slots: ['2', '2'], badges: ['dotab-link-badge dotab-link-badge--2'] }), longer);
     quiet(narrow, 'settings.narrow');
     await narrow.close();
+
+    // A strip that is given its dots while it stands: decided in the frame that shows them, never a frame later.
+    const changed = await chrome.newPage({ width: 640, height: 800 });
+    await changed.navigate(`${demo.base}/`);
+    await changed.evaluate(`(() => {
+      window.__painted = [];
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => { const s = document.querySelector('.dotab-tab-strip'); __painted.push([dt.all('.dotab-link-badge', s).length > 0, s.classList.contains('dotab-tab-strip--names-alone')]); };
+      const frame = () => { channel.port2.postMessage(null); requestAnimationFrame(frame); };
+      frame();
+    })()`);
+    const mixed = [];
+    let turned = 0;
+    for (let width = 320; width <= 767; width += 6) {
+      await changed.viewport(width, 800);
+      await changed.evaluate('(__painted.length = 0, true)');
+      const states = {};
+      for (const name of ['dots', '', 'dots', '']) {
+        await changed.evaluate(`(demoSettings(${JSON.stringify(name)}), true)`);
+        await changed.frames();
+        await changed.frames();
+      }
+      for (const [dots, alone] of await changed.evaluate('__painted')) (states[dots] ??= new Set()).add(alone);
+      if (Object.values(states).some((seenStates) => seenStates.size > 1)) mixed.push(width);
+      else if ([...states.true ?? []][0] !== [...states.false ?? []][0]) turned += 1;
+    }
+    rec.check('settings.dots-painted', 'at every width one strip is painted with the dots and one without, never the one before for a frame, and at some the dots cost the glyphs', mixed.length === 0 && turned > 0, { mixed, turned });
+    quiet(changed, 'settings.dots-painted');
+    await changed.close();
+
+    // The tab in front at the end of a strip that scrolls, and a dot after a name in a face whose plain weight is the wider.
+    const last = await chrome.newPage({ width: 485, height: 800 });
+    await last.navigate(`${demo.base}/`);
+    const titles = ['Receiving and inspection', 'Stocktake of the cold store', 'Warehouse handbook, second floor', 'Dispatch', 'Returns', 'Count aisle 5'];
+    const many = titles.map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'pulse', title, state: null }));
+    const row = { version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: many.map((tab) => tab.id), activeTabId: 'tab-6' }, tabs: many, focusedTabId: 'tab-6', linkGroups: [{ id: 'lg-1', name: 'Amber', paletteIndex: 0, scope: null, members: ['tab-1', 'tab-4', 'tab-5', 'tab-6'], shared: { line: 0 } }] };
+    await last.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(row))})`);
+    await last.reload();
+    const stands = (id = 'tab-6') => last.evaluate(`(() => { const s = document.querySelector('.dotab-tab-strip'), box = s.getBoundingClientRect(), tab = dt.tab('${id}').getBoundingClientRect(); return { w: tab.width, inView: tab.left >= box.left - 1 && tab.right <= box.right + 1, at: s.scrollLeft, most: s.scrollWidth - s.clientWidth }; })()`);
+    const give = async (name) => { await last.evaluate(`(demoSettings(${JSON.stringify(name)}), true)`); await last.frames(); await last.frames(); return stands(); };
+    const kept = [await stands(), await give('dots'), await give('harbour'), await give('plum')];
+    await last.evaluate(`document.querySelector('.dotab-tab-strip').scrollLeft = 0`);
+    await last.frames();
+    const left = [await give(''), await give('dots')];
+    rec.check('settings.dots-in-view', 'the tab in front stays wholly in view as the sign gives it a dot, takes it away and the palette changes; a strip scrolled away from it stays where it is',
+      kept.every((seen) => seen.inView && seen.most > 1) && near(kept[1].w, kept[0].w + 16, 0.1) && near(kept[2].w, kept[0].w, 0.1) && near(kept[3].w, kept[1].w, 0.1) && left.every((seen) => seen.at === 0 && !seen.inView), { kept, left });
+    await last.evaluate(`(async () => {
+      const locals = ['DejaVu Sans', 'Arial', 'Helvetica', 'Liberation Sans', 'Noto Sans', 'Noto Sans CJK KR Regular'].map((name) => 'local("' + name + '")').join(', ');
+      const face = (weight, size) => '@font-face { font-family: Leaning; font-weight: ' + weight + '; src: ' + locals + '; size-adjust: ' + size + '; }';
+      dt.rules(face(400, '103%'), face(600, '100%'), ':root { --dotab-font-sans: Leaning, sans-serif; }');
+      await Promise.all(['400 14px Leaning', '600 14px Leaning'].map((font) => document.fonts.load(font, 'Notes')));
+    })()`);
+    await last.viewport(1400, 800);
+    const names = () => last.evaluate(`['tab-4', 'tab-5', 'tab-6'].map((id) => { const t = dt.tab(id), title = t.querySelector('.dotab-tab-strip__title'), dot = t.querySelector('.dotab-link-badge').getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(title); return { front: t.classList.contains('dotab-tab-strip__tab--active'), w: t.getBoundingClientRect().width, text: range.getBoundingClientRect().width, shown: title.getBoundingClientRect().width, gap: dot.left - t.querySelector('.dotab-tab-strip__room').getBoundingClientRect().right, close: t.querySelector('.dotab-tab-strip__close').getBoundingClientRect().left - dot.right }; })`);
+    const weights = [await names()];
+    await last.evaluate(`dt.select('tab-4')`);
+    await last.frames();
+    weights.push(await names());
+    rec.check('settings.dots-weights', 'in a face whose plain weight is the wider a name with a dot is whole in front and behind, its tab as wide in both, and the dot stands clear of the name and of the close mark',
+      weights.flat().every((tab) => tab.text <= tab.shown + 0.01 && near(tab.gap, 6, 0.1) && tab.close >= 0) && weights[0].every((tab, at) => near(tab.w, weights[1][at].w, 0.05))
+        && weights[1][2].text > weights[0][2].text + 0.2, weights);
+    quiet(last, 'settings.dots-in-view');
+    await last.close();
 
     const broken = await open('/?settings=broken');
     const fallen = await broken.evaluate(`({ accent: getComputedStyle(document.documentElement).getPropertyValue('--dotab-accent'), linked: dt.all('.dotab-tab-strip__tab--linked').length })`);

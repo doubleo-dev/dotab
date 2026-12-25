@@ -356,6 +356,8 @@ export const TOOLKIT = `(() => {
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       return { zone, types, dragging, under };
     },
+    /** Rules put at the end of the page's own sheet, as a program's would stand: its content policy refuses a style element. */
+    rules: (...rules) => { const sheet = [...document.styleSheets].at(-1); for (const rule of rules) sheet.insertRule(rule, sheet.cssRules.length); return true; },
     /** What the browser keeps for the page under a key, parsed. */
     stored: (key) => { const raw = localStorage.getItem(key); return raw === null ? null : JSON.parse(raw); },
     /** Sets a form control's value as typing would, so React hears of it. */
