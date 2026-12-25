@@ -144,7 +144,8 @@ function sideOf(session: Session, link: LinkGroup, tabId: string, alongside: Alo
  * list, closed and opened again, joins instead of making a second. It is marked as such
  * (`isBesideLinkGroup`), over the same `scope`, and has the list's name, numbered or not. Of
  * several, one whose item is in front in its window, else the one made last; `null` for none. Where
- * no link holds a tab of that type, one that holds a tab of an `alongside` type, chosen the same way.
+ * no link holds a tab of that type, one that holds a tab of an `alongside` type, chosen the same way
+ * (`pressListItem` joins such a one only where the item then opens beside the list).
  *
  * The name is all that tells one list's link from another's: it belongs to one list, not to a type
  * of list, and is not another's with a number after it. Lists that share a name share a link.

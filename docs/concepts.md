@@ -227,7 +227,7 @@ joins the link, with nothing split and no room asked. It does so also where that
 another. Of several such windows it is the one with such a tab in front, else that of the first in
 the link. From then on each kind is driven in its own tab, the one behind coming forward. A list
 opened again joins the link made for it that holds a tab of the item's type, else one that holds a
-tab of another kind. The members share one state, so a list with two kinds holds each under a key of
+tab of another kind (where that tab shares the list's window, only when there is room to split it). The members share one state, so a list with two kinds holds each under a key of
 its own.
 
 Which press counts, whether a person wants items beside at all (`beside`), what a list is called
