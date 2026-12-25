@@ -269,6 +269,8 @@ function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; rea
   // `?narrow=stack`: downwards on every screen.
   const divides = search.get('narrow') === 'divide';
   const stacks = search.get('narrow') === 'stack';
+  // `?narrow=headings`: narrow headings alone; the two above have them too.
+  const headings = divides || stacks || search.get('narrow') === 'headings';
   const none = search.get('offers') === 'none';
   const listing = search.get('launcher');
   const { actions } = useDotab<DemoState, DemoShared>();
@@ -293,6 +295,7 @@ function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; rea
       categories={props.categories}
       offers={none ? offerNothing : props.offers}
       collapseQuery={never || divides || stacks ? null : undefined}
+      narrowHeadings={headings || undefined}
       stackQuery={stacks ? 'all' : divides ? STACK_MEDIA_QUERY : undefined}
       loading={<div className="dotab-tab-loading" data-open-tabs={session.tabs.length}>Loading…</div>}
       onTabError={(error, _info, tab) => {

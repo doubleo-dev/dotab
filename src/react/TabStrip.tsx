@@ -343,6 +343,14 @@ export function TabStrip(props: TabStripProps) {
     tabElement(wanted)?.focus();
   });
 
+  // The keyboard on a button of a full strip that goes with the last of its use (the window
+  // widened): it goes to the strip's tab in the Tab order.
+  const holding = typeof document === 'undefined' ? null : document.activeElement;
+  const onButton = holding !== null && holding.matches('.dotab-tab-bar__list, .dotab-tab-bar__scroll') && holding.parentElement === stripRef.current?.parentElement;
+  useLayoutEffect(() => {
+    if (onButton && !holding.isConnected && tabbable !== null) tabElement(tabbable)?.focus();
+  });
+
   function tabElement(tabId: string): HTMLElement | null {
     const strip = stripRef.current;
     if (strip === null) return null;

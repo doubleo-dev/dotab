@@ -36,7 +36,7 @@ behaviour map.
    `besidePlaceIn` its own steps and `stacked`, whether `stackQuery` matches. A program that builds a `TabHandle`
    itself (for `TabProvider`, or a test) must give it `openListItem`, which the type asks for.
    On a narrow screen nothing stands beside a list unless the desk divides there (`collapseQuery:
-   null` with `stackQuery: STACK_MEDIA_QUERY`) and `steps` reach down to it; "The place comes from
+   null` with `stackQuery: STACK_MEDIA_QUERY`, and `narrowHeadings` for the room of its tabs) and `steps` reach down to it; "The place comes from
    the list's own window" in `docs/concepts.md` says what to think of when picking the least one.
 8. **Announce changes**: after a save, `announce` the topics of what changed; a surface that
    shows them depends on `useTopicVersion` and on `useRefresh().generation`.

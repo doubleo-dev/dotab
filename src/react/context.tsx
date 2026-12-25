@@ -23,6 +23,8 @@ export interface DotabEnvironment {
 
 export const DotabHandleContext = createContext<DotabHandle | null>(null);
 export const DotabEnvironmentContext = createContext<DotabEnvironment | null>(null);
+/** Whether the desk around has narrow headings (`DeskProps.narrowHeadings`): a finger can then take an entry of its menus. */
+export const NarrowHeadingsContext = createContext(false);
 
 /**
  * The desk's handle: the session and every operation over it. For the program's own chrome (a

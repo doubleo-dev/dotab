@@ -212,6 +212,31 @@ export function DeskWindow(props: DeskWindowProps) {
 
   const linked = props.linkControl !== undefined && props.linkControl !== null && props.linkControl !== false;
   const narrow = props.collapsed !== true && props.narrow === true;
+  // The keyboard on a control that goes as the heading takes its other form: it goes on to the one
+  // that stands for it. The control is read while it is still there, and found again by its name.
+  const controlsRef = useRef<HTMLDivElement | null>(null);
+  const linkRef = useRef<HTMLDivElement | null>(null);
+  const standsFor = useRef<string | null>(null);
+  const holding = typeof document === 'undefined' ? null : document.activeElement;
+  const held = holding === null ? null : controlsRef.current?.contains(holding) ? 'control' : linkRef.current?.contains(holding) ? 'link' : null;
+  const heldName = held === 'control' ? holding!.getAttribute('aria-label') : null;
+  useLayoutEffect(() => {
+    const handle = handleRef.current;
+    if (held === null || handle === null) return;
+    const lost = !holding!.isConnected;
+    if (held === 'link') {
+      if (lost) (linkRef.current?.querySelector<HTMLElement>('button, select') ?? handle).focus();
+      return;
+    }
+    if (lost) {
+      handle.focus();
+      standsFor.current = heldName;
+    }
+    if (narrow || document.activeElement !== handle || standsFor.current === null) return;
+    [...controlsRef.current!.querySelectorAll<HTMLElement>('button')].find((button) => button.getAttribute('aria-label') === standsFor.current)?.focus();
+    // When the heading takes its other form, and only then: the browser may tell of a narrow screen
+    // and of a stacked one in turn, and each takes buttons away or gives them back.
+  }, [narrow, props.stacked]);
   const handleName = narrow ? formatLabel(labels.windowMenu, { window: props.name ?? '' }) : labels.moveWindow;
   return (
     <section
@@ -242,17 +267,18 @@ export function DeskWindow(props: DeskWindowProps) {
         />
         {/* The place alone is empty: nothing there to press, and nothing for a screen reader to say. */}
         {(linked || props.linkPlace) && (
-          <div className={`dotab-window__link${props.collapsed || narrow ? ' dotab-window__link--compact' : ''}${linked ? '' : ' dotab-window__link--empty'}`}>
+          <div ref={linkRef} className={`dotab-window__link${props.collapsed || narrow ? ' dotab-window__link--compact' : ''}${linked ? '' : ' dotab-window__link--empty'}`}>
             {props.linkControl}
           </div>
         )}
-        <div className="dotab-window__controls">
+        <div className="dotab-window__controls" ref={controlsRef}>
           <button
             ref={handleRef}
             type="button"
             className="dotab-window__control dotab-window__drag-handle"
             draggable
             onDragStart={handleDragStart}
+            onBlur={() => { standsFor.current = null; }}
             onClick={(event) => {
               if (props.windowMenu === undefined) return;
               setMenuAt(menuAt === null ? event.currentTarget.getBoundingClientRect() : null);

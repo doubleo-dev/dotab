@@ -90,6 +90,8 @@ const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   categories: [{ id: 'plain', title: 'Plain' }],
   storageKey: 'dotab.demo.plain.v1',
   // `?narrow=divide`: the desk divides on a narrow screen too, downwards on one taller than wide.
+  // `?narrow=headings`: narrow headings alone.
+  ...(['divide', 'headings'].includes(new URLSearchParams(window.location.search).get('narrow') ?? '') ? { narrowHeadings: true } : {}),
   ...(new URLSearchParams(window.location.search).get('narrow') === 'divide' ? { collapseQuery: null, stackQuery: STACK_MEDIA_QUERY } : {}),
   settings: (asked === 'plum' ? plum : asked === 'dots' ? dots : asked === 'harbour' ? harbour : undefined) as DotabSettingsFile | undefined,
   locale: search.get('locale') ?? undefined,

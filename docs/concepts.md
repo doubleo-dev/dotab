@@ -306,9 +306,10 @@ takes that tab's place in that tab's window.
 
 ### A narrow heading
 
-A window's heading goes by its own room. It is narrow under 600 pixels (`NARROW_HEADING`), whether
-the screen or a division made the window so, and in every window on a screen of 767 pixels and
-narrower; the one strip of a collapsed desk is drawn by the same rules, but for the actions of a
+A program may have its headings go by their own room (`narrowHeadings`, off unless given). A heading
+is then narrow under 600 pixels (`NARROW_HEADING`), whether the screen or a division made the window
+so, and in every window on a screen of 767 pixels and narrower. Without the option a heading is the
+same at any width; the one strip of a collapsed desk is drawn by the same rules, but for the actions of a
 window, which it has none of.
 
 While the tabs would not all fit with their glyphs, the strip of a narrow heading draws their names alone, which leaves
@@ -329,14 +330,16 @@ its width. Renaming a group waits for a wider heading, or for the control a surf
 
 The window's own actions stand in one menu, which the move control opens when it is pressed: split
 right and down, trade places with another window, even, wider, narrower, taller, shorter, close, as
-far as each applies. Under a finger the control and every entry are 40 pixels high.
+far as each applies. The keyboard on a button that goes as the window narrows is on that control
+afterwards, and back on the button when the window widens. Under a finger the heading, its control
+and every entry of the desk's menus are 40 pixels high.
 
 ### A desk that divides on a narrow screen
 
 A program may have its windows there in place of the one strip:
 
 ```tsx
-<Desk collapseQuery={null} stackQuery={STACK_MEDIA_QUERY} />
+<Desk collapseQuery={null} stackQuery={STACK_MEDIA_QUERY} narrowHeadings />
 ```
 
 `collapseQuery: null` never collapses. While `stackQuery` matches (`STACK_MEDIA_QUERY`: at most 767

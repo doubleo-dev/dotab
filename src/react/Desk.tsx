@@ -40,7 +40,7 @@ import {
   type WindowSlot,
 } from '../core/windowTree.ts';
 import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
-import { useDotab, useDotabEnvironment } from './context.tsx';
+import { NarrowHeadingsContext, useDotab, useDotabEnvironment } from './context.tsx';
 import type { DeskMenuItem } from './DeskMenu.tsx';
 import { DeskWindow } from './DeskWindow.tsx';
 import { LinkGroupControl } from './LinkGroupControl.tsx';
@@ -89,6 +89,14 @@ export interface DeskProps {
    */
   readonly stackQuery?: string | null;
   /**
+   * Gives a window's heading a narrow form where it has little room: in every window under 600
+   * pixels (`NARROW_HEADING`), and in every window on a screen under the stylesheet's own breakpoint.
+   * The strip draws names alone while the tabs do not fit with their glyphs, the link control is one
+   * button, and the window's actions stand in the menu of its one control; under a finger what is
+   * pressed is 40 pixels high. Off unless given. A program with `stackQuery` wants it.
+   */
+  readonly narrowHeadings?: boolean;
+  /**
    * A launcher of the program's own entries in place of the tab types, on every window's "+" and in
    * an empty window: listed under their groups, and handed back with the window whose launcher was
    * used when one is chosen. With it, `categories` and `offers` are not used.
@@ -124,9 +132,8 @@ export interface HeadingLinkControl<G = unknown> {
  * never feature removal. Every tab stays reachable and nothing here filters one out. A program may
  * have its desk divide on a narrow screen instead (`collapseQuery: null`, with `stackQuery`).
  *
- * A window's heading goes by its own room (`NARROW_HEADING`), whether the screen is narrow or a
- * division made the window so: names alone while the tabs do not fit with their glyphs, the link
- * control as one button, and the window's actions in the menu of its one control.
+ * With `narrowHeadings` a window's heading goes by its own room, whether the screen is narrow or a
+ * division made the window so.
  *
  * The desk fills its parent, which must have a definite height (`AppFrame` gives it one).
  *
@@ -148,14 +155,16 @@ export function Desk(props: DeskProps) {
   const layout = useMemo(() => layoutWindowTree(plan.tree), [plan.tree]);
   const deskRef = useRef<HTMLDivElement | null>(null);
 
-  // Which headings are narrow: every one on a narrow screen, and on a wider one those of windows
+  // Which headings are narrow: the one strip of a collapsed desk, and, where the program has them
+  // (`narrowHeadings`), every one on a narrow screen, and on a wider one those of windows
   // under `NARROW_HEADING`. By the model (the plane's width times the window's fraction), so that a
   // window made by a division is drawn right at once; the plane is measured before the first paint,
   // and drawn from again only where its new width changes the answer.
+  const narrowHeadings = props.narrowHeadings === true;
   const narrowScreen = useViewportCollapsed(COLLAPSE_MEDIA_QUERY);
   const planeWidth = useRef(Infinity);
   const [, drawAgain] = useReducer((count: number) => count + 1, 0);
-  const narrowIn = (width: number) => (slot: WindowSlot) => plan.collapsed || narrowScreen || width * slot.rect.width < NARROW_HEADING;
+  const narrowIn = (width: number) => (slot: WindowSlot) => plan.collapsed || (narrowHeadings && (narrowScreen || width * slot.rect.width < NARROW_HEADING));
   const narrowWindows = new Set(layout.windows.filter(narrowIn(planeWidth.current)).map((slot) => slot.id));
   const readPlane = useRef((_width: number): boolean => false);
   useLayoutEffect(() => {
@@ -566,7 +575,12 @@ export function Desk(props: DeskProps) {
           else handle.moveTabIntoSplit({ tabId, windowId: own(window.id), ...split });
         }}
         onSplit={(direction) => handle.splitWindow(own(window.id), direction)}
-        onCloseWindow={() => handle.closeWindow(own(window.id))}
+        onCloseWindow={() => {
+          // The button goes with its window: the keyboard, if it was there, goes on as after a menu's action.
+          const held = document.activeElement?.closest<HTMLElement>('.dotab-window')?.dataset.windowId === window.id;
+          handle.closeWindow(own(window.id));
+          if (held) askFocus();
+        }}
         onSwapWindows={(sourceWindowId) => handle.swapWindows(own(sourceWindowId), own(window.id))}
         collapsed={plan.collapsed}
         narrow={narrowWindows.has(window.id)}
@@ -581,7 +595,8 @@ export function Desk(props: DeskProps) {
   }
 
   return (
-    <div ref={deskRef} className={`dotab-desk${plan.stacked ? ' dotab-desk--stacked' : ''}${props.className ? ` ${props.className}` : ''}`} onKeyDown={onDeskKeyDown}>
+   <NarrowHeadingsContext.Provider value={narrowHeadings}>
+    <div ref={deskRef} className={`dotab-desk${plan.stacked ? ' dotab-desk--stacked' : ''}${narrowHeadings ? ' dotab-desk--narrow-headings' : ''}${props.className ? ` ${props.className}` : ''}`} onKeyDown={onDeskKeyDown}>
       {/* The tab bodies come after ALL the window chrome in document order, so the keyboard (Tab)
           and a screen reader reach every window's strip and controls before any body, whatever
           the windows' visual arrangement. Interleaving them would move a body among its siblings
@@ -613,6 +628,7 @@ export function Desk(props: DeskProps) {
        </LoadingContext.Provider>
       </WindowPlane>
     </div>
+   </NarrowHeadingsContext.Provider>
   );
 }
 

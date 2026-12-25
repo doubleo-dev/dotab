@@ -307,19 +307,20 @@ a.dotab-topbar__identity {
 .dotab-divider:focus-visible::after {
   background: var(--dotab-on-accent);
 }
-/* A finger takes the divider from a little beside it: more above one that lies across, where a body
-   ends, than below it, where a heading begins; no more, or it takes the taps of what stands there. */
+/* On a desk with narrow headings a finger takes the divider from a little beside it, but from no
+   heading: from the body above one that lies across, and from the right of an upright one, below the
+   headings. No more, or it takes the taps of what stands there. */
 @media (pointer: coarse) {
-  .dotab-divider {
+  .dotab-desk--narrow-headings .dotab-divider {
     z-index: 1;
   }
-  .dotab-divider::before {
+  .dotab-desk--narrow-headings .dotab-divider::before {
     content: '';
     position: absolute;
-    inset: 0 -6px;
+    inset: 41px -8px 0 0;
   }
-  .dotab-divider--column::before {
-    inset: -8px 0 -4px;
+  .dotab-desk--narrow-headings .dotab-divider--column::before {
+    inset: -8px 0 0;
   }
 }
 
@@ -407,6 +408,10 @@ a.dotab-topbar__identity {
   }
   .dotab-window--narrow .dotab-window__control {
     min-width: 40px;
+  }
+  /* A tab answers over the whole height, as its close mark does. */
+  .dotab-window--narrow .dotab-tab-strip__select {
+    align-self: stretch;
   }
   .dotab-window--narrow .dotab-launcher,
   .dotab-window--narrow .dotab-launcher__toggle {
@@ -981,9 +986,9 @@ a.dotab-topbar__identity {
   cursor: pointer;
   text-align: left;
 }
-/* An entry a finger can take. */
+/* On a desk with narrow headings, an entry a finger can take. */
 @media (pointer: coarse) {
-  .dotab-menu__item {
+  .dotab-menu--roomy .dotab-menu__item {
     min-height: 40px;
   }
 }

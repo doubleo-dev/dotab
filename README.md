@@ -55,7 +55,8 @@ other programs can share it. It is a library with no run-time dependency but Rea
   strip, which draws the tabs' names without their glyphs while they do not fit with them; widened
   again, every window is back where it was. A program may have the desk divide there instead, one
   window below the other on a phone held upright (`collapseQuery: null` with `stackQuery`), and
-  a window's heading keeps its tabs readable and its actions in reach at any width.
+  have a window's heading keep its tabs readable and its actions in reach at any width
+  (`narrowHeadings`).
 - **One look.** Dark and light themes from one set of tokens, the desk's chrome, and the controls
   a surface is built from (panels, forms, buttons, tables, badges, banners, a dialog), held to
   their contrast and to a least size, and a print sheet that puts the tab in front on paper.
@@ -363,7 +364,7 @@ desk.actions.openTab({ typeId: 'notes' });
 A tab that links with others can have its link-group control drawn in its window's heading
 rather than in a row of its own: `linkControl` (of `mountDesk`, and of `Desk`) says for a tab what
 it is over and what a new group starts from, and the heading of each window draws the control for
-the tab in front. A narrow heading draws it as one small button that opens a menu of the groups.
+the tab in front. A collapsed desk, or a narrow heading, draws it as one small button that opens a menu of the groups.
 
 ```ts
 mountDesk(element, {

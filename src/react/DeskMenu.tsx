@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 
+import { NarrowHeadingsContext } from './context.tsx';
 import { placeMenu, type MenuPlacement, type PlacementRect } from '../core/placement.ts';
 
 /** One entry of a menu of the desk. */
@@ -49,6 +50,7 @@ export interface DeskMenuProps {
  */
 export function DeskMenu({ label, anchor, items, onClose, kind, opener = null }: DeskMenuProps) {
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const roomy = useContext(NarrowHeadingsContext);
   const [placement, setPlacement] = useState<MenuPlacement | null>(null);
   const closeRef = useRef(onClose);
   useEffect(() => {
@@ -83,12 +85,16 @@ export function DeskMenu({ label, anchor, items, onClose, kind, opener = null }:
     function onLeave() {
       closeRef.current(false);
     }
+    // The menu is not where it opened any more: closed, with the keyboard it holds given back.
+    function onResize() {
+      closeRef.current(menuRef.current?.contains(document.activeElement) === true);
+    }
     document.addEventListener('pointerdown', onPointerDown, true);
-    window.addEventListener('resize', onLeave);
+    window.addEventListener('resize', onResize);
     window.addEventListener('blur', onLeave);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true);
-      window.removeEventListener('resize', onLeave);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('blur', onLeave);
     };
   }, [opener]);
@@ -122,7 +128,7 @@ export function DeskMenu({ label, anchor, items, onClose, kind, opener = null }:
   return createPortal(
     <div
       ref={menuRef}
-      className="dotab-menu"
+      className={`dotab-menu${roomy ? ' dotab-menu--roomy' : ''}`}
       role="menu"
       aria-label={label}
       data-menu={kind}
