@@ -5,6 +5,30 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 3.0.0 (2026-12-25)
+
+A tab opened beside its list, in a window and a link made for it, is the library's own.
+
+Added or changed:
+
+- an item pressed in a list opens beside the list (or below it, in a window taller than wide),
+  in a window made by a split whose share follows the list's own window (a half from 1,200
+  pixels of its longer side, a third from 1,800, a quarter from 2,400; none below), the two
+  tabs joined in a link group made for them and joined again the next time; a link a person
+  made or renamed is left alone, and a linked tab hidden behind another comes forward
+- `tab.openListItem` and the action `openListItem` do it for a program without a rule of its
+  own; `besidePlace`, `besidePlaceIn`, `openLinkedBeside`, `pressListItem`, `openListItem`,
+  `standingBesideLink` and `isBesideLinkGroup` are the pure parts, in the core
+- `paletteSlot` stands in the core as well
+
+For a program built on dotab:
+
+- `TabHandle` has a new required member, `openListItem`: a program that builds a handle of its
+  own must give it one. `DotabActions.openListItem` is optional
+- a link made this way has the id `beside-<n>`; dotab's other link groups keep `lg-<n>`
+- an item's type should be `multiInstance`, and a list's name must belong to one list: the
+  guides say what happens otherwise
+
 ## 2.16.0 (2026-12-25)
 
 A tab in a link group wears its group's colour, and a collapsed desk leaves the strip its room.
