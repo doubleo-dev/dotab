@@ -1548,7 +1548,7 @@ const suites = {
     rec.check('links.tab-no-circle', 'it holds no circle, and is as wide as it was', joined.circles === 0 && near(joined.width, alone.width, 0.5), { alone, joined });
     rec.check('links.tab-named', "its tooltip gives its whole name, then the group's; so does its name for a screen reader",
       joined.title === `${alone.title} (Link group: Amber)` && spoken === 'Warehouse handbook (Link group: Amber)' && alone.label === null, { alone, joined, spoken });
-    const drawn = (tabId) => page.evaluate(`(() => { const t = dt.tab(${JSON.stringify(tabId)}); const line = (part, edge) => { const s = getComputedStyle(t, part); return s.content === 'none' ? 0 : parseFloat(s[edge]); }; return { top: line('::before', 'borderTopWidth'), foot: line('::after', 'borderBottomWidth') }; })()`);
+    const drawn = (tabId) => page.evaluate(`(() => { const t = dt.tab(${JSON.stringify(tabId)}); return ['::before', '::after'].map((part) => { const s = getComputedStyle(t, part); return s.content === 'none' ? null : [s.borderTopStyle, s.borderTopWidth, s.top].join(' '); }); })()`);
     const own = await drawn(secondId);
     await page.forcedColours(true);
     const forced = { linkedFront: await drawn(secondId), linkedBehind: null, plainBehind: await drawn(bottom.tabs[0]) };
@@ -1557,8 +1557,8 @@ const suites = {
     Object.assign(forced, { linkedBehind: await drawn(viewerId), plainFront: await drawn(left.tabs[1]) });
     await page.evaluate(`dt.select(${JSON.stringify(viewerId)})`);
     await page.forcedColours(false);
-    rec.check('links.tab-forced-colours', 'in forced colours, which drop a ground, a linked tab has a line along its foot and the tab in front one along its top; a tab that is neither has none, nor has any tab in its own colours',
-      same(own, { top: 0, foot: 0 }) && same(forced, { linkedFront: { top: 3, foot: 3 }, linkedBehind: { top: 0, foot: 3 }, plainBehind: { top: 0, foot: 0 }, plainFront: { top: 3, foot: 0 } }), { own, forced });
+    rec.check('links.tab-forced-colours', 'in forced colours, which drop a ground, a linked tab has a dashed line along its top and the tab in front a solid one, a linked tab in front both, one under the other; a tab that is neither has none, nor has any tab in its own colours',
+      same(own, [null, null]) && same(forced, { linkedFront: ['solid 3px 0px', 'dashed 2px 4px'], linkedBehind: [null, 'dashed 3px 0px'], plainBehind: [null, null], plainFront: ['solid 3px 0px', null] }), { own, forced });
 
     await page.evaluate(`${inTab(viewerId, '[data-testid="viewer-lines"]')}.scrollTop = 900`);
     const scrolled = await page.settles(`Math.abs(${inTab(secondId, '[data-testid="viewer-lines"]')}.scrollTop - 900) <= 1`, 2000);
@@ -1591,8 +1591,19 @@ const suites = {
     rec.check('links.new-group-still', 'making a group moves nothing: the tab that left a group kept the place it last showed, and gives it to the group it makes',
       Math.abs(afterNew[0] - 900) <= 1 && Math.abs(afterNew[1] - 900) > 1, afterNew);
     const tints = await page.evaluate(`(() => { const line = (tabId) => getComputedStyle(dt.tab(tabId)).boxShadow; const badge = ${inTab(secondId, '.dotab-link-control__current .dotab-link-badge')}; return { control: badge ? getComputedStyle(badge).backgroundColor : null, strip: line(${JSON.stringify(secondId)}), amber: line(${JSON.stringify(viewerId)}) }; })()`);
-    rec.check('links.control-badge', "the link control wears its group's colour beside the name: that of the line along the tab's foot, not another group's",
+    rec.check('links.control-badge', "the link control wears its group's colour beside the name: that of the line along the tab's top, not another group's",
       tints.control !== null && tints.strip.includes(tints.control) && !tints.amber.includes(tints.control), tints);
+
+    // The lines a tab draws are its inset shadows with a height: [colour, height], the top's above nought.
+    const lines = (tabId) => page.evaluate(`[...getComputedStyle(dt.tab(${JSON.stringify(tabId)})).boxShadow.matchAll(/(rgba?\\([^)]*\\)) 0px (-?\\d+)px 0px 0px inset/g)].filter((m) => m[2] !== '0').map((m) => [m[1], Number(m[2])])`);
+    const lined = { front: await lines(secondId), behind: null };
+    await page.evaluate(`dt.select(${JSON.stringify(bottom.tabs[0])})`);
+    await page.frames();
+    lined.behind = await lines(secondId);
+    await page.evaluate(`dt.select(${JSON.stringify(secondId)})`);
+    await page.frames();
+    rec.check('links.tab-line', "a linked tab draws one line, along its top and in its group's colour, thicker in front, and none along its foot",
+      same(lined, { front: [[tints.control, 3]], behind: [[tints.control, 2]] }), { lined, control: tints.control });
 
     // A name typed in the control and Enter pressed: the field keeps the focus, nothing blurs it.
     const rename = inTab(secondId, '.dotab-link-control__rename');
@@ -2111,10 +2122,13 @@ const suites = {
     const [front, behind] = before;
     rec.check('look.front-tab', 'the tab in front has a tinted ground, a weightier label in the main ink and a line along its top, and a tab behind none of them',
       front.front && !behind.front && front.ground !== behind.ground && behind.ground === 'rgba(0, 0, 0, 0)' && front.weight === '600' && behind.weight === '400'
-        && front.ink !== behind.ink && /inset/.test(front.line) && /2px/.test(front.line) && behind.line === 'none', before);
+        && front.ink !== behind.ink && / 0px 3px 0px 0px inset/.test(front.line) && behind.line === 'none', before);
     await page.evaluate(`dt.select(${JSON.stringify(behind.id)})`);
     await page.frames();
     const after = await strip(left.id);
+    const plain = after.find((tab) => tab.id === behind.id);
+    rec.check('look.front-plain', "in front, a tab of no group has the accent's line along its top, 2 pixels, and no other",
+      plain.front && plain.line === await page.evaluate(`(() => { const probe = document.body.appendChild(document.createElement('i')); probe.style.color = 'var(--dotab-accent-strong)'; const seen = getComputedStyle(probe).color; probe.remove(); return seen + ' 0px 2px 0px 0px inset'; })()`), plain);
     rec.check('look.front-tab-steady', 'a tab coming to the front, and the one leaving it, keep their widths: nothing on the strip moves',
       after[1].front && same(after.map((t) => t.w), before.map((t) => t.w)), { before: before.map((t) => t.w), after: after.map((t) => t.w) });
     await page.evaluate(`dt.select(${JSON.stringify(front.id)})`);

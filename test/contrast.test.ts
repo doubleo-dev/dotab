@@ -200,7 +200,15 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
       for (const ink of [STRIP.behind.label, STRIP.front.label]) holds(ink, "the glyph's box", colour('--dotab-bg-panel-muted'), 4.5);
     });
 
-    test("on each of the eight tints a close mark under the pointer, the front tab's line and a drop target's outline stand at 3:1", () => {
+    test("a linked tab's line, in its group's strong tone, stands at 3:1 on its ground, behind and in front", () => {
+      for (const { slot, under, behind, front } of linked) {
+        const line = `--dotab-link-${SLOTS.indexOf(slot)}`;
+        holds(line, `a ${slot} tab behind, ${under}`, behind, 3);
+        holds(line, `a ${slot} tab in front, ${under}`, front, 3);
+      }
+    });
+
+    test("on each of the eight tints a close mark under the pointer, the keyboard's ring and a drop target's outline stand at 3:1", () => {
       for (const { slot, under, behind, front } of linked) {
         for (const [place, ground] of [['behind', behind], ['in front', front]] as const) {
           holds('--dotab-danger', `a ${slot} tab ${place}, ${under}`, ground, 3);
@@ -209,7 +217,7 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
       }
     });
 
-    test("the eight groups' mid tones, the line along a linked tab's foot, are told apart at a glance", () => {
+    test("the eight groups' strong tones, the line along a linked tab's top, are told apart at a glance", () => {
       const tones = SLOTS.map((slot, index) => ({ slot, tone: colour(`--dotab-link-${index}`) }));
       for (const [at, one] of tones.entries()) {
         for (const other of tones.slice(at + 1)) {

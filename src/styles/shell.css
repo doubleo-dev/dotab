@@ -574,15 +574,15 @@ a.dotab-topbar__identity {
   outline: 1px dashed var(--dotab-accent);
   outline-offset: -1px;
 }
-/* A tab in a link group wears the group's colour: a tint for its ground and a line in the full
-   colour along its foot. In front, the tint is laid twice (the second as a shadow) under the line
-   along the top that every tab in front has. */
+/* A tab in a link group wears the group's colour: a tint for its ground and a line in its
+   strong tone along the top, where the tab in front of no group has the accent's. In front, the tint
+   is laid twice (the second as a shadow) and the line is a pixel thicker. */
 .dotab-tab-strip__tab--linked {
   background: var(--dotab-tab-link-soft);
-  box-shadow: inset 0 -2px 0 var(--dotab-tab-link);
+  box-shadow: inset 0 2px 0 var(--dotab-tab-link);
 }
 .dotab-tab-strip__tab--linked.dotab-tab-strip__tab--active {
-  box-shadow: inset 0 2px 0 var(--dotab-accent-strong), inset 0 -2px 0 var(--dotab-tab-link), inset 0 0 0 100px var(--dotab-tab-link-soft);
+  box-shadow: inset 0 3px 0 var(--dotab-tab-link), inset 0 0 0 100px var(--dotab-tab-link-soft);
 }
 .dotab-tab-strip__tab--linked.dotab-tab-strip__tab--drop-target {
   outline-color: var(--dotab-accent-strong);
@@ -703,9 +703,9 @@ a.dotab-topbar__identity {
   color: var(--dotab-danger);
 }
 
-/* Forced colours drop a ground and a shadow but draw a border: there the line along a linked tab's
-   foot, and the one along the top of the tab in front, are borders in the system's colours. They
-   stand behind what the tab holds and under its outline, so that they hide no part of the
+/* Forced colours drop a ground and a shadow but draw a border: there the line of a linked tab
+   is a dashed border along its top and the one of the tab in front a solid one, in the system's
+   colours; a linked tab in front has both, the dashed under the solid. They stand behind what the tab holds and under its outline, so that they hide no part of the
    keyboard's ring, and take no room. */
 @media (forced-colors: active) {
   .dotab-tab-strip__tab {
@@ -727,8 +727,12 @@ a.dotab-topbar__identity {
     border-top: 3px solid Highlight;
   }
   .dotab-tab-strip__tab--linked::after {
-    inset: auto 0 0;
-    border-bottom: 3px solid CanvasText;
+    inset: 0 0 auto;
+    border-top: 3px dashed CanvasText;
+  }
+  .dotab-tab-strip__tab--linked.dotab-tab-strip__tab--active::after {
+    top: 4px;
+    border-top-width: 2px;
   }
 }
 
