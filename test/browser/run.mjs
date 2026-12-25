@@ -1901,6 +1901,142 @@ const suites = {
     await page.close();
   },
 
+  /* ── An item opened beside its list ────────────────────────────────────────────────────── */
+  async beside() {
+    const TASKS_ALONE = {
+      version: 1,
+      tree: { type: 'leaf', id: 'window-1', tabIds: ['tab-1'], activeTabId: 'tab-1' },
+      tabs: [{ id: 'tab-1', typeId: 'tasks', title: null, state: null }],
+      linkGroups: [],
+      focusedTabId: 'tab-1',
+    };
+    const plane = (page) => page.evaluate(`dt.box(document.querySelector('.dotab-plane'))`);
+    /** Presses "Show" on a task of the list and waits until a tab in front shows the task. */
+    const show = async (page, listId, task, title) => {
+      await page.waitFor('the list', `${inTab(listId, `[data-testid="task-show-${task}"]`)} !== null`);
+      await page.evaluate(`${inTab(listId, `[data-testid="task-show-${task}"]`)}.click()`);
+      await page.frames();
+      return page.settles(`dt.windows().some((w) => w.titles[w.tabs.indexOf(w.active)] === ${JSON.stringify(title)})`);
+    };
+    /** A desk whose one window holds the task list. */
+    const alone = async (size) => {
+      const page = await open('/', size);
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(TASKS_ALONE))})`);
+      await page.reload();
+      return page;
+    };
+
+    // The share follows the list's window: a half, a third, a quarter of it, below where it is tall.
+    for (const [name, size, share, tall] of [
+      ['half', { width: 1440, height: 900 }, 1 / 2, false],
+      ['third', { width: 1920, height: 1000 }, 1 / 3, false],
+      ['quarter', { width: 2560, height: 1300 }, 1 / 4, false],
+      ['below', { width: 1100, height: 1920 }, 1 / 3, true],
+    ]) {
+      const page = await alone(size);
+      const whole = await plane(page);
+      const shown = await show(page, 'tab-1', 't1', 'Count aisle 4');
+      const seen = await windows(page);
+      const [list, item] = seen;
+      const placed = seen.length === 2 && (tall
+        ? near(item.h, whole.h * share, 4) && item.y > list.y && item.w === whole.w
+        : near(item.w, whole.w * share, 4) && item.x > list.x && item.h === whole.h);
+      rec.check(`beside.${name}`, `in a window ${whole.w} by ${whole.h} pixels an item opens ${tall ? 'below' : 'at the right of'} its list, in ${name === 'below' ? 'a third' : `a ${name}`} of the window, focused`,
+        shown && placed && item.focused && same(seen.map((w) => w.titles), [['Tasks'], ['Count aisle 4']]), { whole, seen });
+      await page.shot(`beside-${name}`);
+      quiet(page, `beside.${name}`);
+      await page.close();
+    }
+
+    // Too small a window: a tab, linked to nothing.
+    const small = await alone({ width: 1180, height: 900 });
+    await show(small, 'tab-1', 't1', 'Count aisle 4');
+    const asTab = await windows(small);
+    rec.check('beside.no-room', 'in a window under 1,200 pixels the item is a tab of the list\'s window, linked to nothing',
+      asTab.length === 1 && same(asTab[0].titles, ['Tasks', 'Count aisle 4']) && (await stored(small)).linkGroups.length === 0, asTab);
+    quiet(small, 'beside.no-room');
+    await small.close();
+
+    const page = await alone({ width: 1440, height: 900 });
+    await show(page, 'tab-1', 't1', 'Count aisle 4');
+    const pair = await windows(page);
+    const itemId = pair[1].tabs[0];
+    const links = await page.evaluate(`['tab-1', ${JSON.stringify(itemId)}].map((id) => dt.link(id))`);
+    rec.check('beside.linked', "the list and the item wear one link, with the list's name and the last tint, marked in the stored desk by its id alone",
+      same(links, [{ slot: 7, name: 'Tasks' }, { slot: 7, name: 'Tasks' }])
+        && same((await stored(page)).linkGroups, [{ id: 'beside-1', name: 'Tasks', paletteIndex: 7, scope: 'tasks', members: ['tab-1', itemId], shared: { taskId: 't1' } }]), { links, groups: (await stored(page)).linkGroups });
+
+    await page.evaluate(`dt.select('tab-1')`);
+    const second = await show(page, 'tab-1', 't3', 'Order pallet wrap');
+    let seen = await windows(page);
+    rec.check('beside.drives', 'the next item pressed shows in the same tab, and the list keeps the focus',
+      second && same(seen.map((w) => w.tabs), pair.map((w) => w.tabs)) && seen[0].focused, seen);
+
+    await page.reload();
+    await page.waitFor('the item again', `dt.tab(${JSON.stringify(itemId)}) !== null`);
+    const after = await windows(page);
+    rec.check('beside.reload', 'a reload brings back the pair, its share and its link', same(after, seen), { before: seen, after });
+    const driven = await show(page, 'tab-1', 't2', 'Re-label returns shelf');
+    rec.check('beside.reload-drives', 'and the list still drives the item', driven && (await windows(page)).length === 2, await windows(page));
+
+    // Another tab over the item, in its window.
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(seen[1].id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('notes')`);
+    await page.evaluate(`dt.select('tab-1')`);
+    await page.frames();
+    const covered = await windows(page);
+    const forward = await show(page, 'tab-1', 't1', 'Count aisle 4');
+    seen = await windows(page);
+    rec.check('beside.forward', 'an item\'s tab hidden behind another comes forward, focused, and shows the item pressed',
+      covered[1].active !== itemId && forward && seen.length === 2 && seen[1].active === itemId && seen[1].focused, { covered, seen });
+
+    // The list closed, and opened again in the window that is left.
+    await page.evaluate(`dt.close('tab-1')`);
+    await page.frames();
+    const left = (await windows(page))[0];
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('tasks')`);
+    await page.frames();
+    const again = await page.evaluate(`dt.tabId('Tasks')`);
+    await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(again)}), document.querySelector('.dotab-window__body'), 'left')`);
+    await page.evaluate(`dt.select(${JSON.stringify(itemId)})`);
+    await page.evaluate(`dt.select(${JSON.stringify(again)})`);
+    await page.frames();
+    const unlinked = await page.evaluate(`dt.link(${JSON.stringify(again)})`);
+    const joined = await show(page, again, 't3', 'Order pallet wrap');
+    const groups = (await stored(page)).linkGroups;
+    seen = await windows(page);
+    rec.check('beside.joins', 'a list closed and opened again joins the link made beside it, and nothing more opens',
+      unlinked === null && joined && seen.length === 2 && seen.find((w) => w.focused)?.active === again
+        && same(groups.map((g) => [g.id, g.name, g.members]), [['beside-1', 'Tasks', [itemId, again]]]), { unlinked, seen, groups });
+
+    // Collapsed, the item comes in front of the one strip; widened again, the two stand side by side.
+    await page.viewport(700, 900);
+    const strip = await show(page, again, 't1', 'Count aisle 4');
+    const narrow = await windows(page);
+    await page.viewport(1440, 900);
+    const wide = await windows(page);
+    rec.check('beside.collapsed', 'on a desk collapsed into one strip the item comes in front of it, and widened again the two stand side by side',
+      strip && narrow.length === 1 && narrow[0].active === itemId && wide.length === 2 && same(wide.map((w) => w.tabs), seen.map((w) => w.tabs)), { narrow, wide });
+    quiet(page, 'beside');
+    await page.close();
+
+    // The same action on a desk mounted into a page without React.
+    const plain = await open('/vanilla.html', { width: 1440, height: 900 });
+    await plain.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    await plain.frames();
+    await plain.evaluate(`(() => { const box = document.querySelector('.dotab-plane').getBoundingClientRect(); const { desk } = plainDemo;
+      desk.actions.openListItem({ tabId: desk.getSession().focusedTabId, typeId: 'counter', state: { kind: 'counter', count: 5 }, scope: null, shared: () => ({ count: 5 }), name: 'Counters', plane: { width: box.width, height: box.height } }); })()`);
+    await plain.frames();
+    const mounted = await windows(plain);
+    rec.check('beside.plain', 'a desk mounted without React has the same action', mounted.length === 2 && near(mounted[0].w, mounted[1].w, 4)
+      && await plain.evaluate(`plainDemo.desk.getSession().linkGroups.map((g) => g.name).join()`) === 'Counters', mounted);
+    quiet(plain, 'beside.plain');
+    await plain.close();
+  },
+
   /* ── A narrow viewport ─────────────────────────────────────────────────────────────────── */
   async collapse() {
     const page = await open();

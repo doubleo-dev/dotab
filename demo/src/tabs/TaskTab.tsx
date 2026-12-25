@@ -17,15 +17,25 @@ export function isTaskState(value: unknown): value is TaskState {
   return state.kind === 'task' && typeof state.taskId === 'string' && typeof state.title === 'string';
 }
 
+/** What a link of the task list and a task shares: which task was pressed last. */
+export interface SharedTask {
+  readonly taskId: string;
+}
+
+export function isSharedTask(value: unknown): value is SharedTask {
+  return typeof value === 'object' && value !== null && typeof (value as SharedTask).taskId === 'string';
+}
+
 /**
- * One task. Saving announces two topics: the task's own, which any other tab open on the same
- * task reads again on, and the list's, which the Tasks tab reads again on. No tab knows of
- * another.
+ * One task: the tab's own, or, while the tab is linked to the list, the one pressed there. Saving
+ * announces two topics: the task's own, which any other tab open on the same task reads again on,
+ * and the list's, which the Tasks tab reads again on. No tab knows of another.
  */
 export default function TaskTab() {
-  const tab = useTab<TaskState>();
+  const tab = useTab<TaskState, SharedTask>();
   const announce = useAnnounce();
-  const taskId = isTaskState(tab.tab.state) ? tab.tab.state.taskId : null;
+  const own = isTaskState(tab.tab.state) ? tab.tab.state.taskId : null;
+  const taskId = tab.linkGroup ? tab.linkGroup.shared.taskId : own;
   const changed = useTopicVersion(taskId === null ? null : `task:${taskId}`);
   const { generation } = useRefresh();
   const [task, setTask] = useState<Task | null>(null);
@@ -41,6 +51,9 @@ export default function TaskTab() {
       current = false;
     };
   }, [taskId, changed, generation]);
+
+  // What was typed belongs to the task it was typed for.
+  useEffect(() => setDraft(null), [taskId]);
 
   // The strip names the tab by the task's title, which the tab keeps in its state.
   const { setState } = tab;
