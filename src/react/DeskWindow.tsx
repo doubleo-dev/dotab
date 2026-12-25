@@ -54,7 +54,7 @@ export interface DeskWindowProps {
    * then holds them), which the drag handle opens. The desk gives a link control in its small form.
    */
   readonly narrow?: boolean;
-  /** Every division of the desk is drawn down: the window divides downwards alone. */
+  /** Every division of the desk is drawn down: the window has one split, kept as a division across. */
   readonly stacked?: boolean;
   /** Another window's drag handle dropped onto this window: the two trade places. */
   readonly onSwapWindows: (sourceWindowId: string) => void;
@@ -293,9 +293,9 @@ export function DeskWindow(props: DeskWindowProps) {
               <button
                 type="button"
                 className="dotab-window__control"
-                onClick={() => props.onSplit('column')}
-                title={labels.splitDown}
-                aria-label={labels.splitDown}
+                onClick={() => props.onSplit(props.stacked === true ? 'row' : 'column')}
+                title={props.stacked === true ? labels.splitWindow : labels.splitDown}
+                aria-label={props.stacked === true ? labels.splitWindow : labels.splitDown}
               >
                 ⬓
               </button>

@@ -39,6 +39,8 @@ export const vi: DotabAllLabels = {
   moveTabRight: 'Chuyển sang phải',
   splitTabRight: 'Sang cửa sổ mới bên phải',
   splitTabDown: 'Sang cửa sổ mới bên dưới',
+  splitTab: 'Sang cửa sổ mới',
+  splitWindow: 'Chia làm hai',
   closeOtherTabs: 'Đóng các thẻ khác',
   windowMenu: 'Menu của {window}',
   swapWindowWith: 'Đổi chỗ với {window}',

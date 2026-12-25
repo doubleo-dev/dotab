@@ -265,8 +265,10 @@ function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; rea
   const { session } = useDotab<DemoState, DemoShared>();
   const search = new URLSearchParams(window.location.search);
   const never = search.get('collapse') === 'never';
-  // `?narrow=divide`: the desk divides on a narrow screen too, downwards on one taller than wide.
+  // `?narrow=divide`: the desk divides on a narrow screen too, downwards on one taller than wide;
+  // `?narrow=stack`: downwards on every screen.
   const divides = search.get('narrow') === 'divide';
+  const stacks = search.get('narrow') === 'stack';
   const none = search.get('offers') === 'none';
   const listing = search.get('launcher');
   const { actions } = useDotab<DemoState, DemoShared>();
@@ -290,8 +292,8 @@ function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; rea
       launcher={launcher}
       categories={props.categories}
       offers={none ? offerNothing : props.offers}
-      collapseQuery={never || divides ? null : undefined}
-      stackQuery={divides ? STACK_MEDIA_QUERY : undefined}
+      collapseQuery={never || divides || stacks ? null : undefined}
+      stackQuery={stacks ? 'all' : divides ? STACK_MEDIA_QUERY : undefined}
       loading={<div className="dotab-tab-loading" data-open-tabs={session.tabs.length}>Loading…</div>}
       onTabError={(error, _info, tab) => {
         demoLog.errors.push({ tab: tab.id, message: error.message });

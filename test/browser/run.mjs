@@ -531,8 +531,8 @@ const suites = {
     await openMenu(actions, 'win-1');
     const offered = await menuItems(actions);
     const named = await actions.accessibleName(handleOf('win-1'));
-    rec.check('narrow.menu', 'a tap on the control opens the window\'s menu, named after the window: divide it downwards, trade places, even, taller, shorter, close; each entry 40 pixels high, none that does not apply',
-      same(offered.map((item) => item.id), ['split-down', 'swap:win-2', 'even', 'taller', 'shorter', 'close']) && offered.every((item) => item.h >= 40 && item.in) && named === 'Menu of Window 1', { offered, named });
+    rec.check('narrow.menu', 'a tap on the control opens the window\'s menu, named after the window: split it in two, trade places, even, taller, shorter, close; each entry 40 pixels high, none that does not apply',
+      same(offered.map((item) => item.id), ['split', 'swap:win-2', 'even', 'taller', 'shorter', 'close']) && offered.every((item) => item.h >= 40 && item.in) && offered[0].label === 'Split in two' && named === 'Menu of Window 1', { offered, named });
     await actions.shot('narrow-menu');
     await tapItem(actions, 'taller');
     const taller = (await treeOf(actions)).ratio;
@@ -540,12 +540,12 @@ const suites = {
     await tapItem(actions, 'swap:win-2');
     const swapped = (await windows(actions)).map((w) => w.titles[0]);
     await openMenu(actions, 'win-1');
-    await tapItem(actions, 'split-down');
+    await tapItem(actions, 'split');
     const three = await look(actions);
     const divided = await treeOf(actions);
     const empty = three.windows.length === 3 ? null : three;
-    rec.check('narrow.actions', 'each does what it says: taller by a step, the places traded, the window divided downwards, in the session too',
-      near(taller, 0.45, 0.001) && same(swapped, ['Warehouse handbook', 'Notes']) && empty === null && JSON.stringify(divided).split('"column"').length === 2 && divided.direction === 'row', { taller, swapped, divided, empty });
+    rec.check('narrow.actions', 'each does what it says: taller by a step, the places traded, the window split in two, one below the other there and side by side in the session',
+      near(taller, 0.45, 0.001) && same(swapped, ['Warehouse handbook', 'Notes']) && empty === null && three.windows.every((w) => near(w.w, three.plane.w)) && !JSON.stringify(divided).includes('"column"'), { taller, swapped, divided, empty });
     const fresh = (await windows(actions)).find((w) => w.empty);
     await openMenu(actions, fresh.id);
     await tapItem(actions, 'close');
@@ -559,15 +559,21 @@ const suites = {
     await actions.press('Enter');
     await actions.frames();
     const byKey = { windows: (await windows(actions)).length, back: await actions.evaluate(`document.activeElement === ${handleOf('win-1')}`) };
-    rec.check('narrow.keyboard', 'by the keyboard Enter opens the menu on its first entry, Enter divides the window, and the control has the keyboard again', first === 'split-down' && byKey.windows === 3 && byKey.back, { first, byKey });
+    rec.check('narrow.keyboard', 'by the keyboard Enter opens the menu on its first entry, Enter divides the window, and the control has the keyboard again', first === 'split' && byKey.windows === 3 && byKey.back, { first, byKey });
     await actions.evaluate(`dt.tab('tab-1').focus()`);
     await actions.press('F10', { shift: true });
     await actions.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="tab"]')`);
     const tabItems = await actions.evaluate(`dt.all('.dotab-menu[data-menu="tab"] .dotab-menu__item').map((e) => e.dataset.menuItem)`);
-    rec.check('narrow.tab-menu', 'a tab\'s menu splits it off downwards alone', tabItems.includes('split-down') && !tabItems.includes('split-right'), tabItems);
+    rec.check('narrow.tab-menu', 'a tab\'s menu offers one split', same(tabItems.filter((id) => id.startsWith('split')), ['split']), tabItems);
     await actions.press('Escape');
     const drop = await actions.evaluate(`dt.drag(dt.tab('tab-2'), document.querySelector('.dotab-window[data-window-id="win-2"] .dotab-window__body'), 'right')`);
     rec.check('narrow.drop', 'a tab dragged to the right edge of a body is offered the lower half', drop.zone === 'Split down', drop);
+    // Unfolded, everything divided there stands side by side: the menu's splits and the tab dropped.
+    const before = (await windows(actions)).map((w) => w.id);
+    await actions.viewport(1300, 800);
+    const opened = await look(actions);
+    rec.check('narrow.unfolds', 'on a wide desk every window made there stands beside the others, in the same order', !opened.stacked && before.length === 4 && same(opened.windows.map((w) => w.id), before)
+      && opened.windows.every((w, at) => near(w.h, opened.plane.h) && (at === 0 || w.x > opened.windows[at - 1].x)), { before, opened });
     quiet(actions, 'narrow.actions');
     await actions.close();
     const landscape = await desk(TREES.one, { width: 767, height: 485, touch: true });
@@ -625,9 +631,10 @@ const suites = {
       const focused = await page.evaluate(`dt.windows().map((w) => w.focused)`);
       const twice = await show(page, 't2');
       const session = await stored(page);
-      const direction = below ? 'column' : 'row';
-      rec.check(`narrow.beside-${width}x${height}`, `at ${width} by ${height} an item tapped opens ${below ? 'below' : 'beside'} its list, half of it, focused and linked, and the next one shows there`,
-        once.windows.length === 2 && twice.windows.length === 2 && session.tree.direction === direction && session.tree.ratio === 0.5 && same(focused, [false, true]) && session.tabs.length === 2
+      await page.viewport(1100, 800);
+      const open_ = await windows(page);
+      rec.check(`narrow.beside-${width}x${height}`, `at ${width} by ${height} an item tapped opens ${below ? 'below' : 'beside'} its list, half of it, focused and linked, the next one shows there, and on a wide desk the two stand side by side`,
+        once.windows.length === 2 && twice.windows.length === 2 && session.tree.direction === 'row' && open_[1].x > open_[0].x && near(open_[0].h, open_[1].h) && session.tree.ratio === 0.5 && same(focused, [false, true]) && session.tabs.length === 2
           && (below ? twice.windows[1].y > twice.windows[0].y && near(twice.windows[1].w, twice.plane.w) : twice.windows[1].x > twice.windows[0].x)
           && session.linkGroups[0].id === 'beside-1' && session.linkGroups[0].shared.taskId === 't2', { once, twice, session, focused });
       quiet(page, 'narrow.beside');
@@ -682,6 +689,15 @@ const suites = {
       quiet(page, 'narrow.wide-desk');
       await page.close();
     }
+
+    /* A program that stacks on a wide screen too: a wide heading has one split button. */
+    const tower = await desk(TREES.one, { width: 1300, height: 900 }, { path: '?narrow=stack' });
+    const towerButtons = await tower.evaluate(`dt.all('.dotab-window__control').map((c) => c.getAttribute('aria-label'))`);
+    await tower.evaluate(`${control('win-1', 'Split in two')}?.click()`);
+    await tower.frames();
+    const towerLook = await windows(tower);
+    rec.check('narrow.stacked-wide', 'on a wide desk a program stacks, a window has one button to split it in two, kept as a division across and drawn down', same(towerButtons, ['Move window', 'Split in two', 'Close window']) && towerLook.length === 2 && towerLook[1].y > towerLook[0].y && (await treeOf(tower)).direction === 'row', { towerButtons, towerLook });
+    await tower.close();
 
     /* By the keyboard the menu stands where the buttons did, its entries named as they were. */
     const order = await desk(TREES.two, { width: 1440, height: 900 }, { path: '' });

@@ -11,7 +11,8 @@
  * window's fractions (`besidePlaceIn`); the window drawn is a little less, by its half of the
  * dividers, so half of a plane of 2,400 pixels would miss its step of 1,200. On a stacked desk
  * (`stackTree`) every division is down, so there the window's height alone counts, as it is drawn,
- * and an item opens below. Steps of a program's own reach down to a narrow screen.
+ * and an item opens below, by a division kept as one across: side by side once the desk is wide.
+ * Steps of a program's own reach down to a narrow screen.
  *
  * ## The link is marked as made, not chosen
  *
@@ -91,7 +92,8 @@ export function besidePlace(width: number, height: number, steps: readonly Besid
  * `besidePlace` for the window holding `tabId`, on a desk whose plane is `plane` pixels: the size
  * is the plane's times the window's fractions. `null` for a tab no window holds. With `stacked`, for
  * a desk that draws every division down, the item goes below the list, by the steps the height of
- * the list's window reaches as that desk draws it: the side the division would halve.
+ * the list's window reaches as that desk draws it: the side the division would halve. The place is
+ * still `'row'`, which that desk draws down and a wide one side by side.
  */
 export function besidePlaceIn(
   session: Session,
@@ -104,8 +106,9 @@ export function besidePlaceIn(
   const { windows } = layoutWindowTree(stacked ? stackTree(session.tree) : session.tree);
   const slot = holder === null ? undefined : windows.find((candidate) => candidate.id === holder.id);
   if (slot === undefined) return null;
-  // Of no width, the height is the longer side.
-  return besidePlace(stacked ? 0 : plane.width * slot.rect.width, plane.height * slot.rect.height, steps);
+  // Stacked, the height stands for the width the division will halve on a wide desk.
+  if (stacked) return besidePlace(plane.height * slot.rect.height, 0, steps);
+  return besidePlace(plane.width * slot.rect.width, plane.height * slot.rect.height, steps);
 }
 
 const BESIDE_ID = /^beside-(\d{1,9})$/;

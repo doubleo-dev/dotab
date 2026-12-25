@@ -39,6 +39,8 @@ export const ko: DotabAllLabels = {
   moveTabRight: '오른쪽으로 옮기기',
   splitTabRight: '오른쪽 새 창으로',
   splitTabDown: '아래쪽 새 창으로',
+  splitTab: '새 창으로',
+  splitWindow: '둘로 분할',
   closeOtherTabs: '다른 탭 모두 닫기',
   windowMenu: '{window} 메뉴',
   swapWindowWith: '{window} 자리와 바꾸기',

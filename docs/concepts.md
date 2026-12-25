@@ -347,10 +347,12 @@ above, the one at the right below. It is a projection, as the one strip is (`pro
 windows stand side by side again. Every division keeps its own ratio in both forms, and a divider
 dragged in one changes the other.
 
-There the desk divides downwards alone. "Split right" is not offered, neither for a window nor for a
-tab; a tab dragged to the left edge of a body is offered the upper half, to the right edge the lower.
-What is divided there is divided downwards in the session, and stays so on a wide screen. A
-program's own call that divides to the right is kept as it was asked, and drawn down meanwhile.
+There one split is offered in place of "Split right" and "Split down": "Split in two" for a window,
+"Split into a new window" for a tab (the labels `splitWindow` and `splitTab`). A tab dragged to the
+left edge of a body is offered the upper half, to the right edge the lower. **What is divided there,
+an item opened below its list too, follows the screen**: when it widens, the two windows stand side
+by side, the upper one at the left. A division made downwards on a wide desk stays one below the
+other everywhere.
 
 Without `stackQuery`, `collapseQuery: null` keeps the windows side by side at any width.
 

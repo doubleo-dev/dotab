@@ -45,8 +45,14 @@ export function offeredDropZone(zone: DropZone, collapsed: boolean, stacked = fa
   return zone;
 }
 
-/** The split an edge zone asks for; `null` for the centre, which is a move, not a split. */
-export function splitForZone(zone: DropZone): { readonly direction: SplitDirection; readonly placement: SplitPlacement } | null {
+/**
+ * The split an edge zone asks for; `null` for the centre, which is a move, not a split. A stacked
+ * desk's halves are kept as a division across (the upper half the left one), which it draws down and
+ * a wide desk side by side.
+ */
+export function splitForZone(zone: DropZone, stacked = false): { readonly direction: SplitDirection; readonly placement: SplitPlacement } | null {
+  if (stacked && zone === 'top') return { direction: 'row', placement: 'before' };
+  if (stacked && zone === 'bottom') return { direction: 'row', placement: 'after' };
   switch (zone) {
     case 'left':
       return { direction: 'row', placement: 'before' };

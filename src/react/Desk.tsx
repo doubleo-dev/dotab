@@ -352,7 +352,7 @@ export function Desk(props: DeskProps) {
   /**
    * A tab's menu: to another window, each named; one place left or right along its strip, as a
    * drag along it does; into a new window to the right or below; closed, or the only tab of its
-   * window. A stacked desk divides downwards alone, so it offers that one. The collapsed strip,
+   * window. A stacked desk offers one split, which is below there and at the right on a wide desk. The collapsed strip,
    * which stands for every window and shows none, offers moving along the strip and closing alone.
    */
   function tabMenuFor(window: WindowLeaf) {
@@ -377,16 +377,21 @@ export function Desk(props: DeskProps) {
           });
         }
         items.push({ ...along[0]!, separated: items.length > 0 }, along[1]!);
-        if (!plan.stacked) {
+        if (plan.stacked) {
+          items.push({
+            id: 'split', label: labels.splitTab, disabled: alone,
+            onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'row', placement: 'after' })),
+          });
+        } else {
           items.push({
             id: 'split-right', label: labels.splitTabRight, disabled: alone,
             onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'row', placement: 'after' })),
           });
+          items.push({
+            id: 'split-down', label: labels.splitTabDown, disabled: alone,
+            onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'column', placement: 'after' })),
+          });
         }
-        items.push({
-          id: 'split-down', label: labels.splitTabDown, disabled: alone,
-          onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'column', placement: 'after' })),
-        });
       } else {
         items.push(...along);
       }
@@ -409,7 +414,7 @@ export function Desk(props: DeskProps) {
    * its split. What does not apply is listed disabled. A window whose menu would offer nothing to
    * choose (the lone window of a desk) has none, and its move control is a drag handle alone, as
    * the collapsed strip's is. The menu of a narrow heading stands in for its other controls too:
-   * divide the window (downwards alone on a stacked desk), and close it; longer for that, it leaves
+   * divide the window (one entry on a stacked desk, `splitWindow`), and close it; longer for that, it leaves
    * out what does not apply.
    */
   function windowMenuFor(window: WindowLeaf): (() => readonly DeskMenuItem[]) | undefined {
@@ -458,8 +463,9 @@ export function Desk(props: DeskProps) {
     if (!narrow) return enabled.length > 0 ? () => entries : undefined;
     const split = (direction: SplitDirection, id: string, label: string): DeskMenuItem => ({ id, label, onSelect: () => handle.splitWindow(window.id, direction) });
     const all: readonly DeskMenuItem[] = [
-      ...(plan.stacked ? [] : [split('row', 'split-right', labels.splitRight)]),
-      split('column', 'split-down', labels.splitDown),
+      ...(plan.stacked
+        ? [split('row', 'split', labels.splitWindow)]
+        : [split('row', 'split-right', labels.splitRight), split('column', 'split-down', labels.splitDown)]),
       ...enabled.map((entry, index) => (index === 0 ? { ...entry, separated: true } : entry)),
       { id: 'close', label: labels.closeWindow, separated: true, onSelect: thenFocus(() => handle.closeWindow(window.id)) },
     ];
@@ -555,7 +561,7 @@ export function Desk(props: DeskProps) {
         onDropTab={(tabId, _fromWindowId, index) => placeTab(window, tabId, index)}
         onDropTabZone={(tabId, _fromWindowId, zone) => {
           // The collapsed strip offers the centre alone (`offeredDropZone`); asked again here, so no edge splits it whatever was lit.
-          const split = splitForZone(offeredDropZone(zone, plan.collapsed, plan.stacked));
+          const split = splitForZone(offeredDropZone(zone, plan.collapsed, plan.stacked), plan.stacked);
           if (split === null) handle.moveTab({ tabId, toWindowId: own(window.id) });
           else handle.moveTabIntoSplit({ tabId, windowId: own(window.id), ...split });
         }}
