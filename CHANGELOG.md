@@ -5,6 +5,42 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.0.0 (2026-12-25)
+
+A program keeps one settings file for dotab's look: the theme's colour, the link groups, dot or
+tab colour.
+
+Added or changed:
+
+- a settings file (`dotab.config.json` by convention; a JSON Schema and an example stand in the
+  repository) that a program hands to the provider or to `mountDesk`: the theme's colour, one
+  for both themes or one for each; the link groups' palette, one to eight entries, each with a
+  default name (one, or one for each language) and a colour; and the sign of a link group,
+  `"tab"` (the tab's own colour) or `"dot"` (a dot after the tab's name)
+- `readSettings` fills what is left out, falls back entry by entry, and answers the settings
+  with the problems it met and the colours it moved; `applySettings` sets the result on the
+  document's root, through script alone; `settingsProperties` gives the same for a sheet
+- every drawn colour is derived from the one a program gives, so that an ink reads at 4.5:1 and
+  a line or a dot at 3:1 whatever colour is given; a colour that would not is moved, and told
+- a new link group takes its default name and its tint from the settings, also one made by
+  opening a tab beside its list
+- no settings at all is the look of 3.0.0, but for the dashed outline of a drop on the tab in
+  front, which takes the stronger accent
+
+For a program built on dotab:
+
+- the accent's and the link groups' tokens in `tokens.css` now read
+  `var(--dotab-dark-…, <colour>)` and `var(--dotab-light-…, <colour>)`: a test that reads the
+  sheet's values as plain colours must take the fallback, and a loop that resolves `var()`
+  must know a fallback. In a browser the computed values are colours as before
+- a sheet that sets `--dotab-on-accent` must set it for the light theme too
+- a sheet that sets one of these tokens itself still wins over the settings: take the rule
+  out to let the file decide
+- `createLinkGroupWithTab`'s `palette` and the answer of `linkGroupNamesFor` are plain lists
+  of names; `openLinkedBeside`, `pressListItem` and `openListItem` take `palette`
+- under the sign `"dot"` a linked tab carries `dotab-tab-strip__tab--dotted` in place of
+  `--linked`; `data-link-slot`, the tooltip and the description stand under both
+
 ## 3.0.0 (2026-12-25)
 
 A tab opened beside its list, in a window and a link made for it, is the library's own.
