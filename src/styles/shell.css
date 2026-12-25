@@ -381,6 +381,10 @@ a.dotab-topbar__identity {
 .dotab-window--narrow .dotab-tab-bar {
   container: dotab-tab-bar / inline-size;
 }
+/* Its parts stand side by side with nothing between them: each has padding of its own. */
+.dotab-window--narrow .dotab-window__header {
+  gap: 0;
+}
 @container dotab-tab-bar (max-width: 239.98px) {
   .dotab-tab-bar > .dotab-tab-bar__scroll {
     display: none;

@@ -54,7 +54,7 @@ other programs can share it. It is a library with no run-time dependency but Rea
 - **A narrow viewport collapses, never removes.** At 767 pixels and narrower every tab gathers into one
   strip, which draws the tabs' names without their glyphs while they do not fit with them; widened
   again, every window is back where it was. A program may have the desk divide there instead, one
-  window below the other on a screen taller than wide (`collapseQuery: null` with `stackQuery`), and
+  window below the other on a phone held upright (`collapseQuery: null` with `stackQuery`), and
   a window's heading keeps its tabs readable and its actions in reach at any width.
 - **One look.** Dark and light themes from one set of tokens, the desk's chrome, and the controls
   a surface is built from (panels, forms, buttons, tables, badges, banners, a dialog), held to

@@ -435,12 +435,12 @@ const suites = {
     const PLAIN = 'dotab.demo.plain.v1';
     const leaf = (id, tabIds, activeTabId = tabIds[0]) => ({ type: 'leaf', id, tabIds, activeTabId });
     const split = (id, direction, ratio, first, second) => ({ type: 'split', id, direction, ratio, first, second });
-    const NAMES = { 'tab-1': 'Notes', 'tab-2': 'Count aisle 5, then every shelf', 'tab-3': 'Inbox', 'tab-4': 'Warehouse handbook', 'tab-5': 'Receiving and inspection', 'tab-6': 'Stocktake' };
+    const NAMES = { 'tab-1': 'Notes', 'tab-2': 'Count aisle 5, then every shelf', 'tab-3': 'Inbox', 'tab-4': 'Warehouse handbook', 'tab-5': 'Receiving and inspection', 'tab-6': 'Stocktake', 'tab-7': '초격차26-1' };
     // One, two and three windows; the third tree has divisions both ways.
     const TREES = {
-      one: leaf('win-1', ['tab-1', 'tab-2', 'tab-3', 'tab-4', 'tab-5', 'tab-6']),
-      two: split('split-1', 'row', 0.4, leaf('win-1', ['tab-1', 'tab-2', 'tab-3']), leaf('win-2', ['tab-4', 'tab-5', 'tab-6'])),
-      three: split('split-1', 'row', 0.4, leaf('win-1', ['tab-1', 'tab-2']), split('split-2', 'column', 0.5, leaf('win-2', ['tab-3', 'tab-4']), leaf('win-3', ['tab-5', 'tab-6']))),
+      one: leaf('win-1', ['tab-1', 'tab-2', 'tab-3', 'tab-4', 'tab-5', 'tab-6', 'tab-7']),
+      two: split('split-1', 'row', 0.4, leaf('win-1', ['tab-1', 'tab-2', 'tab-3']), leaf('win-2', ['tab-4', 'tab-5', 'tab-6', 'tab-7'])),
+      three: split('split-1', 'row', 0.4, leaf('win-1', ['tab-1', 'tab-2']), split('split-2', 'column', 0.5, leaf('win-2', ['tab-3', 'tab-4']), leaf('win-3', ['tab-5', 'tab-6', 'tab-7']))),
     };
     /** The demo's desk with this tree; `control`: the page whose headings draw the link control. */
     const desk = async (tree, size, { control: linked = false, path = '?narrow=divide', only = Object.keys(NAMES), groups = linked } = {}) => {
@@ -463,7 +463,7 @@ const suites = {
           const controls = dt.all('.dotab-window__control', w).map((c) => dt.box(c)), head = dt.box(w.querySelector('.dotab-window__header'));
           const link = w.querySelector('.dotab-window__link');
           return { id: w.dataset.windowId, ...box, narrow: w.classList.contains('dotab-window--narrow'), head: head.h, controls: controls.map((c) => [c.w, c.h]), inside: controls.every((c) => c.x >= box.x && c.x + c.w <= box.x + box.w + 1),
-            ...(title ? { name: title.getBoundingClientRect().width, cut: title.scrollWidth > title.clientWidth, front: [tab.left - strip.left, strip.right - tab.right] } : {}), strip: strip.width,
+            ...(title ? { name: title.getBoundingClientRect().width, whole: (() => { const probe = document.createElement('span'), s = getComputedStyle(title); for (const key of ['fontFamily', 'fontSize', 'fontWeight']) probe.style[key] = s[key]; probe.style.position = 'absolute'; probe.style.whiteSpace = 'nowrap'; probe.textContent = title.textContent; document.body.append(probe); const { width } = probe.getBoundingClientRect(); probe.remove(); return width; })(), cut: title.scrollWidth > title.clientWidth, front: [tab.left - strip.left, strip.right - tab.right] } : {}), strip: strip.width,
             link: link === null ? null : [Math.round(link.getBoundingClientRect().width), link.querySelectorAll('select, input').length], bodySideways: w.querySelector('.dotab-window__body').scrollWidth <= w.querySelector('.dotab-window__body').clientWidth };
         }),
       };
@@ -482,8 +482,9 @@ const suites = {
     };
 
     /* Every size, with one, two and three windows, under a finger. */
-    for (const [width, height] of [[360, 800], [485, 900], [485, 650], [600, 900], [767, 1000], [600, 360], [650, 485], [767, 485], [767, 650]]) {
-      const tall = height > width;
+    for (const [width, height] of [[360, 800], [485, 900], [485, 650], [600, 900], [767, 1000], [485, 350], [600, 360], [650, 485], [700, 400], [767, 485], [767, 650]]) {
+      // Under 600 pixels whatever the height: a phone's keyboard may have taken half of it.
+      const tall = height > width || width < 600;
       const seen = [];
       for (const [many, tree] of Object.entries(TREES)) {
         const page = await desk(tree, { width, height, touch: true });
@@ -577,19 +578,29 @@ const suites = {
     rec.check('narrow.split-right', 'on a narrow screen wider than tall a window divides both ways, and to the right by a tap', same(both, ['split-right', 'split-down', 'close']) && beside.windows.length === 2 && near(beside.windows[0].h, beside.plane.h), { both, beside });
     await landscape.close();
 
-    /* Two windows of 240 pixels, the link control in their headings. */
+    /* The keyboard on a page that shrinks for it: nothing moves to the side, and all is back after. */
+    const typing = await desk(TREES.two, { width: 485, height: 650, touch: true });
+    const upright = await look(typing);
+    await typing.viewport(485, 350);
+    const typed = await look(typing);
+    await typing.viewport(485, 650);
+    rec.check('narrow.on-screen-keyboard', 'a page of 485 by 650 pixels cut to 350 by the on-screen keyboard keeps its windows one below the other, and has them as they were afterwards',
+      typed.stacked && typed.windows[1].y > typed.windows[0].y && typed.windows.every((w) => near(w.w, typed.plane.w)) && typed.page.every(Boolean) && same(await look(typing), upright), { upright, typed });
+    await typing.close();
+
+    /* Two windows of 240 pixels beside a third, the link control in their headings. */
     for (const linked of [false, true]) {
-      const page = await desk(split('split-1', 'row', 0.5, leaf('win-1', ['tab-1', 'tab-2', 'tab-3']), leaf('win-2', ['tab-4', 'tab-5'])), { width: 512, height: 400, touch: true }, { control: linked });
+      const page = await desk(split('split-1', 'row', 0.36, leaf('win-1', ['tab-1', 'tab-2', 'tab-3']), split('split-2', 'row', 0.56, leaf('win-2', ['tab-7', 'tab-4', 'tab-5']), leaf('win-3', ['tab-6']))), { width: 700, height: 400, touch: true }, { control: linked });
       const tiny = await look(page);
-      const reached = await page.evaluate(`dt.all('.dotab-window').map((w) => ['.dotab-launcher__toggle', '.dotab-window__drag-handle', ...(${linked} ? ['.dotab-link-control__button'] : []), '.dotab-tab-bar__list'].map((selector) => { const b = w.querySelector(selector); if (!b) return selector; const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }))`);
-      rec.check(`narrow.tiny${linked ? '-linked' : ''}`, `two windows of 240 pixels${linked ? ', the link control in each,' : ''} show the name of their tab in front and every button of the heading, each reached at its middle`,
-        tiny.windows.length === 2 && tiny.windows.every((w) => w.w <= 245 && w.inside && (w.name >= 60 || !w.cut) && w.front.every((room) => room >= -1)) && !tiny.windows[0].cut && tiny.page.every(Boolean) && reached.flat().every((one) => one === true)
+      const reached = await page.evaluate(`dt.all('.dotab-window').slice(0, 2).map((w) => ['.dotab-launcher__toggle', '.dotab-window__drag-handle', ...(${linked} ? ['.dotab-link-control__button'] : []), '.dotab-tab-bar__list'].map((selector) => { const b = w.querySelector(selector); if (!b) return selector; const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }))`);
+      rec.check(`narrow.tiny${linked ? '-linked' : ''}`, `two windows of 240 pixels${linked ? ', the link control in each,' : ''} show the whole name of their tab in front, of five Latin letters or of seven signs of Hangul and digits, and every button of the heading, each reached at its middle`,
+        tiny.windows.length === 3 && tiny.windows.slice(0, 2).every((w) => w.w <= 240 && w.inside && w.whole <= w.name + 0.001 && w.front.every((room) => room >= -1)) && tiny.page.every(Boolean) && reached.flat().every((one) => one === true)
           && (!linked || tiny.windows.every((w) => same(w.link, [33, 0]))), { tiny, reached });
       await page.shot(`narrow-tiny${linked ? '-linked' : ''}`);
       quiet(page, 'narrow.tiny');
       await page.close();
     }
-    const blank = await desk(split('split-1', 'row', 0.5, leaf('win-1', Object.keys(NAMES)), { type: 'leaf', id: 'win-2', tabIds: [], activeTabId: null }), { width: 512, height: 400, touch: true });
+    const blank = await desk(split('split-1', 'row', 0.58, leaf('win-1', Object.keys(NAMES)), { type: 'leaf', id: 'win-2', tabIds: [], activeTabId: null }), { width: 600, height: 400, touch: true });
     rec.check('narrow.empty', 'an empty window of 240 pixels lists what it opens without a sideways scroll', await blank.evaluate(`(() => { const e = document.querySelector('.dotab-window__empty'); return e.scrollWidth <= e.clientWidth; })()`), null);
     await blank.close();
 
@@ -671,6 +682,30 @@ const suites = {
       quiet(page, 'narrow.wide-desk');
       await page.close();
     }
+
+    /* By the keyboard the menu stands where the buttons did, its entries named as they were. */
+    const order = await desk(TREES.two, { width: 1440, height: 900 }, { path: '' });
+    const stops = async (windowId) => {
+      await order.evaluate(`document.querySelector('.dotab-window[data-window-id="${windowId}"] [role="tab"][tabindex="0"]').focus()`);
+      const names = [];
+      for (;;) {
+        await order.press('Tab');
+        const name = await order.evaluate(`document.activeElement.closest('.dotab-window')?.dataset.windowId === '${windowId}' && document.activeElement.matches('button') ? document.activeElement.getAttribute('aria-label') : null`);
+        if (name === null) return names;
+        names.push(name);
+      }
+    };
+    const wideStops = await stops('win-2');
+    const narrowStops = await stops('win-1');
+    await order.evaluate(`${handleOf('win-1')}.focus()`);
+    await order.press('Enter');
+    await order.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="window"]')`);
+    const entries = (await menuItems(order)).map((item) => item.label);
+    const buttons = ['Split right', 'Split down', 'Close window'];
+    rec.check('narrow.tab-order', 'by Tab the menu of a narrow heading comes where the move control and the three buttons of a wide one come, last in the heading, and holds an entry of each button\'s name',
+      same(wideStops.slice(-4), ['Move window', ...buttons]) && same(narrowStops.slice(-1), ['Menu of Window 1']) && same(narrowStops.slice(0, -1), wideStops.slice(0, -4)) && buttons.every((name) => entries.includes(name)), { wideStops, narrowStops, entries });
+    quiet(order, 'narrow.tab-order');
+    await order.close();
 
     /* The window resized across the width: one state is painted, never the one before it. */
     const painted = await desk(TREES.two, { width: 1600, height: 800 }, { control: true, path: '' });

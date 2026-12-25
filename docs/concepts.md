@@ -340,7 +340,8 @@ A program may have its windows there in place of the one strip:
 ```
 
 `collapseQuery: null` never collapses. While `stackQuery` matches (`STACK_MEDIA_QUERY`: at most 767
-pixels, and taller than wide) the desk draws every division down: the window at the left stands
+pixels and taller than wide, or under 600 pixels whatever the height, so that nothing jumps when a
+phone's keyboard takes half of the page) the desk draws every division down: the window at the left stands
 above, the one at the right below. It is a projection, as the one strip is (`projectSession`,
 `stackTree`): the session's tree is not touched, so on a wider screen, or one turned on its side, the
 windows stand side by side again. Every division keeps its own ratio in both forms, and a divider

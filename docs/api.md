@@ -349,7 +349,7 @@ The provider, the desk, the top bar and the hooks.
 ### `src/react/useViewportCollapsed.ts`
 
 - **`COLLAPSE_MEDIA_QUERY`** (constant): The desk's collapse breakpoint: the SAME 767px threshold as the `@media (max-width: 767px)` block of the stylesheet, restated here as a `matchMedia` query so the desk's collapse and the top bar's own narrow layout cannot drift apart.
-- **`STACK_MEDIA_QUERY`** (constant): A screen no wider than the collapse breakpoint and taller than wide (or square): the query a program hands `Desk` as `stackQuery` to have its windows one below the other there.
+- **`STACK_MEDIA_QUERY`** (constant): A screen no wider than the collapse breakpoint and taller than wide (or square), or one under 600 pixels wide whatever its height: the query a program hands `Desk` as `stackQuery` to have its windows one below the other there. The second part is for a phone whose browser shrinks the page for its on-screen keyboard: wider than tall for as long as somebody types, it stays as it was.
 - **`useViewportCollapsed(query)`** (function): Whether the viewport is below the collapse breakpoint. The flag is the ONLY thing the desk reads: the collapsed rendering itself is `projectSession`'s pure projection. `null` never collapses, for a desk that sits in a place of fixed size.
 
 ### `src/settings.ts`
@@ -429,7 +429,7 @@ The desk for a page that is not a React program, and the theme as plain function
 ### `src/react/useViewportCollapsed.ts`
 
 - **`COLLAPSE_MEDIA_QUERY`** (constant): The desk's collapse breakpoint: the SAME 767px threshold as the `@media (max-width: 767px)` block of the stylesheet, restated here as a `matchMedia` query so the desk's collapse and the top bar's own narrow layout cannot drift apart.
-- **`STACK_MEDIA_QUERY`** (constant): A screen no wider than the collapse breakpoint and taller than wide (or square): the query a program hands `Desk` as `stackQuery` to have its windows one below the other there.
+- **`STACK_MEDIA_QUERY`** (constant): A screen no wider than the collapse breakpoint and taller than wide (or square), or one under 600 pixels wide whatever its height: the query a program hands `Desk` as `stackQuery` to have its windows one below the other there. The second part is for a phone whose browser shrinks the page for its on-screen keyboard: wider than tall for as long as somebody types, it stays as it was.
 
 ### `src/settings.ts`
 

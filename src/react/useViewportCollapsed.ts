@@ -8,10 +8,12 @@ import { useEffect, useState } from 'react';
 export const COLLAPSE_MEDIA_QUERY = '(max-width: 767px)';
 
 /**
- * A screen no wider than the collapse breakpoint and taller than wide (or square): the query a
- * program hands `Desk` as `stackQuery` to have its windows one below the other there.
+ * A screen no wider than the collapse breakpoint and taller than wide (or square), or one under 600
+ * pixels wide whatever its height: the query a program hands `Desk` as `stackQuery` to have its
+ * windows one below the other there. The second part is for a phone whose browser shrinks the page
+ * for its on-screen keyboard: wider than tall for as long as somebody types, it stays as it was.
  */
-export const STACK_MEDIA_QUERY = '(max-width: 767px) and (orientation: portrait)';
+export const STACK_MEDIA_QUERY = '(max-width: 767px) and (orientation: portrait), (max-width: 599.98px)';
 
 function matches(query: string | null): boolean {
   if (query === null || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
