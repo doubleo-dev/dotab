@@ -2389,6 +2389,32 @@ const suites = {
         && await surface.evaluate(`plainDemo.desk.getSession().tabs.at(-1).state.count`) === 7, { without, fallen });
     quiet(surface, 'beside.surface');
     await surface.close();
+
+    // A list with a second kind of item: the list's window is what the first split left, too small for another.
+    const kinds = await open('/vanilla.html', { width: 1440, height: 900 });
+    await kinds.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    await kinds.frames();
+    const kindsList = (await windows(kinds))[0].tabs[0];
+    const pressKind = async (typeId, alongside, count) => {
+      await kinds.evaluate(`plainDemo.tabs[${JSON.stringify(kindsList)}].openListItem({ typeId: '${typeId}', alongside: ['${alongside}'], shared: () => ({ count: ${count} }), name: 'Counters' })`);
+      await kinds.frames();
+    };
+    await pressKind('counter', 'about', 1);
+    const firstKind = await windows(kinds);
+    await pressKind('about', 'counter', 2);
+    const secondKind = await windows(kinds);
+    const firstItem = firstKind[1].tabs[0];
+    rec.check('beside.second-kind', 'an item of a second kind opens in the window where the first stands, in front, focused and linked, and nothing splits',
+      firstKind.length === 2 && same(secondKind.map((w) => [w.id, w.x, w.w]), firstKind.map((w) => [w.id, w.x, w.w]))
+        && same(secondKind.map((w) => w.titles), [['Counter'], ['Counter', 'About']]) && secondKind[1].focused && secondKind[1].active === secondKind[1].tabs[1]
+        && same(await kinds.evaluate(`plainDemo.desk.getSession().linkGroups.map((g) => g.members)`), [[kindsList, ...secondKind[1].tabs]]), { firstKind, secondKind });
+    await pressKind('counter', 'about', 3);
+    const firstAgain = await windows(kinds);
+    rec.check('beside.first-kind-again', 'and the first kind pressed again comes forward in its own tab',
+      same(firstAgain.map((w) => w.tabs), secondKind.map((w) => w.tabs)) && firstAgain[1].active === firstItem && firstAgain[1].focused, firstAgain);
+    await kinds.shot('beside-second-kind');
+    quiet(kinds, 'beside.second-kind');
+    await kinds.close();
   },
 
   /* ── A narrow viewport ─────────────────────────────────────────────────────────────────── */
