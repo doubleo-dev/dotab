@@ -1949,13 +1949,34 @@ const suites = {
     }
 
     // Too small a window: a tab, linked to nothing.
-    const small = await alone({ width: 1180, height: 900 });
+    // The plane alone is measured: the page is wider than 1,200 here, and the desk with its border just that.
+    const small = await alone({ width: 1224, height: 900 });
+    const smallPlane = await plane(small);
+    const smallDesk = await small.evaluate(`dt.box(document.querySelector('.dotab-desk')).w`);
     await show(small, 'tab-1', 't1', 'Count aisle 4');
     const asTab = await windows(small);
     rec.check('beside.no-room', 'in a window under 1,200 pixels the item is a tab of the list\'s window, linked to nothing',
-      asTab.length === 1 && same(asTab[0].titles, ['Tasks', 'Count aisle 4']) && (await stored(small)).linkGroups.length === 0, asTab);
+      smallPlane.w === 1198 && smallDesk === 1200 && asTab.length === 1 && same(asTab[0].titles, ['Tasks', 'Count aisle 4']) && (await stored(small)).linkGroups.length === 0, { smallPlane, smallDesk, asTab });
     quiet(small, 'beside.no-room');
     await small.close();
+
+    // The list in one of two windows: the desk has room, the list's window has not until the desk is wide enough.
+    const halved = await alone({ width: 1440, height: 900 });
+    await halved.evaluate(`${control('window-1', 'Split right')}.click()`);
+    await halved.frames();
+    const [listWindow, otherWindow] = await windows(halved);
+    await show(halved, 'tab-1', 't1', 'Count aisle 4');
+    const inHalf = await windows(halved);
+    rec.check('beside.own-window', "with the list in one of two windows its own window decides: the desk has room, the window has not, and the item is a tab of it",
+      inHalf.length === 2 && same(inHalf[0].titles, ['Tasks', 'Count aisle 4']) && inHalf[1].empty && (await stored(halved)).linkGroups.length === 0, inHalf);
+    await halved.viewport(2560, 900);
+    await halved.evaluate(`dt.select('tab-1')`);
+    await show(halved, 'tab-1', 't3', 'Order pallet wrap');
+    const inWide = await windows(halved);
+    rec.check('beside.own-window-wide', 'on a wider desk that window alone is halved, and the other keeps its place',
+      inWide.length === 3 && inWide[0].id === listWindow.id && same(inWide[1].titles, ['Order pallet wrap']) && near(inWide[0].w, inWide[1].w, 4) && inWide[2].id === otherWindow.id && near(inWide[2].w, 2534 / 2, 4), inWide);
+    quiet(halved, 'beside.own-window');
+    await halved.close();
 
     const page = await alone({ width: 1440, height: 900 });
     await show(page, 'tab-1', 't1', 'Count aisle 4');
@@ -2035,6 +2056,40 @@ const suites = {
       && await plain.evaluate(`plainDemo.desk.getSession().linkGroups.map((g) => g.name).join()`) === 'Counters', mounted);
     quiet(plain, 'beside.plain');
     await plain.close();
+
+    // A surface drawn with the DOM calls its own tab's, under Korean words, for a link with no scope and no name.
+    const surface = await open('/vanilla.html?locale=ko', { width: 1440, height: 900 });
+    const press = async (tabId, count) => {
+      await surface.evaluate(`plainDemo.tabs[${JSON.stringify(tabId)}].openListItem({ typeId: 'counter', state: { kind: 'counter', count: ${count} }, shared: () => ({ count: ${count} }) })`);
+      await surface.frames();
+    };
+    const plainGroups = async () => (await surface.evaluate(`dt.stored('dotab.demo.plain.v1')`)).linkGroups;
+    await surface.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    await surface.frames();
+    const lister = (await windows(surface))[0].tabs[0];
+    await press(lister, 5);
+    const opened = await windows(surface);
+    await press(lister, 6);
+    const pressedAgain = await windows(surface);
+    rec.check('beside.surface', 'a surface drawn with the DOM opens an item beside its own tab, the desk measuring itself, and drives it at the next press',
+      opened.length === 2 && near(opened[0].w, opened[1].w, 4) && same(pressedAgain.map((w) => w.tabs), opened.map((w) => w.tabs)) && (await plainGroups())[0]?.shared.count === 6, { opened, pressedAgain });
+    rec.check('beside.words', "a link without a list's name takes its name from the desk's words", same((await plainGroups()).map((g) => g.name), ['호박']), await plainGroups());
+    await surface.reload();
+    const plainBack = await windows(surface);
+    rec.check('beside.no-scope', 'and one made without a scope comes back with the whole desk after a reload', same(plainBack.map((w) => w.tabs), opened.map((w) => w.tabs)) && (await plainGroups()).length === 1, plainBack);
+
+    // Actions that lack the operation, as an object a program built itself may.
+    await surface.evaluate(`delete plainDemo.desk.actions.openListItem`);
+    await surface.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    await surface.frames();
+    const without = (await windows(surface)).find((w) => w.focused);
+    await press(without.active, 7);
+    const fallen = (await windows(surface)).find((w) => w.id === without.id);
+    rec.check('beside.without-action', 'with actions that lack the operation the item opens as a tab of the window',
+      fallen.tabs.length === without.tabs.length + 1 && fallen.focused && fallen.active === fallen.tabs.at(-1)
+        && await surface.evaluate(`plainDemo.desk.getSession().tabs.at(-1).state.count`) === 7, { without, fallen });
+    quiet(surface, 'beside.surface');
+    await surface.close();
   },
 
   /* ── A narrow viewport ─────────────────────────────────────────────────────────────────── */
