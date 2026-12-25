@@ -283,6 +283,11 @@ const orderId = tab.linkGroup ? tab.linkGroup.shared.orderId : tab.tab.state.ord
 - A tab that shows the next item is not a new one: its `state` is still the first item's. It takes a
   `title` given with the press; a type that names its tabs by their state (`nameOf`) has its surface
   copy what the link holds into the state, which also keeps the item when the tab leaves the link.
+- A list with several kinds of item, each in a type of tab of its own, names the others with every
+  press: `alongside: ['order']` with an invoice, `alongside: ['invoice']` with an order. Where one
+  stands at the list's side already, the other opens in that same window, linked, whatever room is
+  left. Every tab of the link reads one `shared`, so it holds each kind under a key of its own:
+  `shared: (held) => ({ ...held, invoiceId: invoice.id })`.
 - A program with a logic of its own (one tab a thing, say) calls the pure `pressListItem(session,
   args, types)`, which answers what it did and leaves the plain tab to the program.
 

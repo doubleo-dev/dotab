@@ -26,7 +26,8 @@ behaviour map.
    use `useLinkedState` for what should follow at once without being stored.
 7. **Open a list's items beside it**, where the program has lists: call `tab.openListItem` where an
    item is pressed, and have the item's surface read `tab.linkGroup.shared` while linked. Give each
-   list a name of its own, and the item's type `multiInstance: true`. A program that opens a thing in
+   list a name of its own, and the item's type `multiInstance: true`; a list with items of several
+   types names the others with each press (`alongside`). A program that opens a thing in
    one tab only calls `pressListItem` in a `dispatch` of its own, and opens the tab as it does
    elsewhere when the answer is `'tab'`. It then says two things the desk otherwise finds out:
    `place`, which is `besidePlaceIn(session, tabId, plane)` with the size of the `.dotab-plane`
