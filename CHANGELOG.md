@@ -1,0 +1,246 @@
+# Changelog
+
+dotab's versions are semantic: a change that breaks a program built on it is a major version,
+a feature a minor one, a fix released on its own a patch. Each version is an annotated tag
+`v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
+stood; the package's own version field read 0.1.0 until 2.16.0.
+
+## 2.16.0 (2026-12-25)
+
+A tab in a link group wears its group's colour, and a collapsed desk leaves the strip its room.
+
+Added or changed:
+
+- a tab in a link group wears the group's colour, not a circle: a pastel ground, and a strong
+  line of the group's colour along its top (2 pixels behind, 3 in front), as the tab in front
+  has its own
+- the link groups' colours are pastels, one set for each theme
+- the link control of a collapsed desk is one small button that opens the same choices, and
+  its place in the heading is kept whatever tab is in front
+
+Put right:
+
+- a linked tab's group is its description, and no part of its name or of its body's
+- a press on a tab never drops the glyphs of a collapsed desk's strip, nor brings them back
+- a name with room for it is whole in a face whose plain weight is the wider one
+- the tab in front is brought into view again when its own name grows
+
+For a program built on dotab:
+
+- no `.dotab-link-badge` stands inside a tab any more. A linked tab carries the class
+  `dotab-tab-strip__tab--linked` and the attribute `data-link-slot`; its group's name is in
+  its tooltip and its description
+- `--dotab-link-0` to `--dotab-link-7` now differ by theme, and `--dotab-link-N-soft` are new:
+  a sheet that set the former on `:root` alone must set both, for each theme
+- a tab's name stands in `.dotab-tab-strip__room`, with an empty `.dotab-tab-strip__plain`
+  before `.dotab-tab-strip__title`; a greatest width for a name belongs on the room
+- in a collapsed desk `.dotab-window__link` holds a button (`.dotab-link-control__button`)
+  and dotab's own menu, or nothing while the tab in front has no link control
+
+## 2.15.0 (2026-12-25)
+
+A collapsed desk draws its tabs' names alone while they do not fit with their glyphs.
+
+Added or changed:
+
+- a collapsed desk draws its tabs' names alone while they do not fit with their glyphs; the
+  strip then carries `dotab-tab-strip--names-alone`. A desk that is not collapsed is unchanged
+
+## 2.14.0 (2026-12-25)
+
+A tab keeps enough of its name to be read in a full strip.
+
+Added or changed:
+
+- a tab keeps enough of its name to be read in a full strip: it gives up room only until its
+  name shows the lesser of the whole name and `--dotab-tab-name-floor` (8em), then the strip
+  scrolls; the fixed least width of 96 pixels is gone
+
+Put right:
+
+- the frame is as high as what is in view (`100dvh`), not as the page with the browser's bar
+  hidden: on a phone the page no longer scrolls besides the tab's body
+
+## 2.13.0 (2026-12-24)
+
+The mouse's middle button closes the tab it is pressed on.
+
+Added or changed:
+
+- the mouse's middle button closes the tab it is pressed on
+
+Put right:
+
+- a launcher's entries are read once a redraw, and their contract is said plainly
+- a launcher's entries() or onChoose that throws costs the launcher, not the desk
+- a choice in a "+" launcher gives the keyboard back to the "+"
+- a launcher's groups are named by their headings for assistive technology
+- F6 reaches an empty window whose launcher lists nothing
+- a row of entries() that cannot be drawn costs that row, not the desk
+
+## 2.12.0 (2026-12-22)
+
+The launcher can list a program's own entries in place of the tab types.
+
+Added or changed:
+
+- the launcher can list a program's own entries in place of the tab types
+
+Put right:
+
+- two Korean words read right whatever the window's name ends in
+- the tab in front stays wholly in view whenever the strip's width changes
+- a strip that scrolls is no Tab stop of its own
+- a tab's tooltip says its kind once when its name already begins with it
+- the danger button is the outline it was; a filled destructive button is its own class
+- Delete on a window's last tab leaves the keyboard on the desk, not on the page
+- a window whose menu offers nothing has none, and a menu with nothing to choose holds the keyboard
+- Tab in a menu gives the keyboard back to its opener and goes on from there
+- F6 is the desk's only when nothing has taken it and it was pressed in the desk
+- the strip leaves keys with Alt, Ctrl or the command key, and Shift+Delete, to the browser
+- the strip's one Tab stop follows the keyboard, however it came to a tab
+- no menu on paper, and a desk with no body marked prints as drawn
+- a menu of the strip closes when its anchor goes, and gives the keyboard to the strip
+- the ids a tab and its body share are one to one
+- a pressed bar button and a menu's focus ring take the accent's ink for text
+- closeOtherTabs is an optional action, for a program that builds its own
+- the layout for paper stands under @supports selector(:has(*))
+- with no launcher entry, Delete on the desk's last tab gives the keyboard to a window control
+- a window menu that stops being offered while open closes, and the keyboard goes to the move control
+- a menu that holds the keyboard itself shows the keyboard's ring
+- the close mark of the tab in front reads at 4.5:1 on its tinted ground
+- the desk checks that the keyboard landed, and takes it itself when it did not
+- in a full strip the tab in front keeps its own width
+- the bar's brand and identity, written as links, are 24-pixel targets
+
+## 2.11.0 (2026-12-22)
+
+A tab's menu moves it left or right along its strip, without a drag.
+
+Added or changed:
+
+- a tab's menu moves it left or right along its strip, without a drag
+
+Put right:
+
+- DEFAULT_LABELS keeps the keys it had; the new English words are DEFAULT_EXTRA_LABELS
+
+## 2.10.0 (2026-12-22)
+
+The link-group control can be drawn in the window's heading.
+
+Added or changed:
+
+- the link-group control can be drawn in the window's heading
+
+## 2.9.0 (2026-12-22)
+
+A divider moves by the arrow keys, and F6 goes from window to window.
+
+Added or changed:
+
+- a divider moves by the arrow keys, and F6 goes from window to window
+
+## 2.8.0 (2026-12-22)
+
+A window's move control opens a menu that swaps and sizes it without a drag.
+
+Added or changed:
+
+- a window's move control opens a menu that swaps and sizes it without a drag
+
+## 2.7.0 (2026-12-22)
+
+A menu on each tab moves it, splits it off or closes it, without a drag.
+
+Added or changed:
+
+- a menu on each tab moves it, splits it off or closes it, without a drag
+
+## 2.6.0 (2026-12-22)
+
+A tab strip is one keyboard stop, worked by the arrow keys.
+
+Added or changed:
+
+- a tab strip is one keyboard stop, worked by the arrow keys
+
+## 2.5.0 (2026-12-22)
+
+A strip whose tabs do not fit scrolls by buttons, lists its tabs, and keeps its "+" in view.
+
+Added or changed:
+
+- a strip whose tabs do not fit scrolls by buttons, lists its tabs, and keeps its "+" in view
+
+Put right:
+
+- the launcher's menu opens inside the viewport, and is worked from the keyboard
+
+## 2.4.0 (2026-12-22)
+
+A new link group is named in the interface's language.
+
+Added or changed:
+
+- a new link group is named in the interface's language
+
+## 2.3.0 (2026-12-22)
+
+A tab type may leave out its glyph.
+
+Added or changed:
+
+- a tab type may leave out its glyph
+
+## 2.2.0 (2026-12-22)
+
+The desk prints the tab in front of the focused window, whole and in the light theme.
+
+Added or changed:
+
+- the desk prints the tab in front of the focused window, whole and in the light theme
+
+## 2.1.0 (2026-12-22)
+
+A destructive button is filled in the danger colour.
+
+Added or changed:
+
+- a destructive button is filled in the danger colour
+
+Put right:
+
+- a close mark, the window controls, the "+" and the bar's items offer 24 by 24 pixels
+
+## 2.0.0 (2026-12-22)
+
+The tab in front takes a ground in the accent's colour, where it stood on the same white as the others, and the focused window's heading is tinted and lined: each is marked twice.
+
+Added or changed:
+
+- the tab in front and the focused window are each marked twice
+
+## 1.2.0 (2026-12-22)
+
+Nothing is drawn under 12 pixels, a table's cells are 13, and a tab's page title leads its page.
+
+Added or changed:
+
+- nothing is drawn under 12 pixels, a table's cells are 13, and a tab's page title leads its page
+
+## 1.1.0 (2026-12-22)
+
+Korean faces are named, and a badge is set in the interface face.
+
+Added or changed:
+
+- Korean faces are named, and a badge is set in the interface face
+
+Put right:
+
+- every text reads at 4.5:1 and every mark that must be seen at 3:1
+
+## 1.0.0 (2026-12-20)
+
+The library as it stood once it had been split off into a repository of its own and completed: the model of a desk of windows and tabs, the React layer, the entry for a page without React, the words of the desk in five languages, the sheets and their tokens, the demo, the guides, the reference and the tests.
