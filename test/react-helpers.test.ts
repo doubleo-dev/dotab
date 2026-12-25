@@ -20,6 +20,7 @@ import {
   type TabTypeDefinition,
 } from '../src/react/types.ts';
 import type { TabRecord } from '../src/core/session.ts';
+import type { TabHandle } from '../src/react/tab.tsx';
 import type { DotabActions } from '../src/react/useDotabSession.ts';
 
 const record = (state: unknown = null): TabRecord => ({ id: 'tab-1', typeId: 'viewer', title: null, state });
@@ -225,10 +226,19 @@ describe('tabElementIds', () => {
 });
 
 describe('DotabActions', () => {
-  test('an object of the type a program builds itself need not hold the actions added since (closeOtherTabs)', () => {
-    // Checked by the type check: without closeOtherTabs the object is still the type.
-    const own = (actions: Omit<DotabActions, 'closeOtherTabs'>): DotabActions => actions;
+  test('an object of the type a program builds itself need not hold the actions added since (closeOtherTabs, openListItem)', () => {
+    // Checked by the type check: without them the object is still the type.
+    const own = (actions: Omit<DotabActions, 'closeOtherTabs' | 'openListItem'>): DotabActions => actions;
     assert.equal(typeof own, 'function');
+  });
+});
+
+describe('TabHandle', () => {
+  test('a list with a state of its own opens items of another shape', () => {
+    // Checked by the type check: the item's state is not held to the list's.
+    const press = (tab: TabHandle<{ filter: string }, { orderId: string }>) =>
+      tab.openListItem({ typeId: 'order', state: { orderId: 'o1' }, shared: () => ({ orderId: 'o1' }), name: 'Orders' });
+    assert.equal(typeof press, 'function');
   });
 });
 

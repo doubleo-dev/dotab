@@ -61,9 +61,10 @@ export interface TabHandle<S = unknown, G = unknown> {
   /**
    * An item of the list this tab shows, pressed: it shows in the tab linked to this one, else opens
    * beside this tab and is linked to it, else (no room, a collapsed desk, `beside: false`) opens as
-   * a tab in this window. The desk measures itself; see `pressListItem` for the rule.
+   * a tab in this window. The desk measures itself; see `pressListItem` for the rule. `I` is the
+   * state of the item's tab, which need not be of this tab's shape.
    */
-  readonly openListItem: (args: Omit<OpenListItemArgs<S, G>, 'tabId' | 'plane' | 'collapsed'>) => void;
+  readonly openListItem: <I = S>(args: Omit<OpenListItemArgs<I, G>, 'tabId' | 'plane' | 'collapsed'>) => void;
 }
 
 const TabContext = createContext<TabHandle | null>(null);
