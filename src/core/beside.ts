@@ -31,6 +31,7 @@ import {
   findTab,
   focusTab,
   openTab,
+  renameTab,
   resizeWindow,
   splitWindowWithTab,
   type LinkGroup,
@@ -154,7 +155,10 @@ export interface ListItemArgs<S = unknown, G = unknown> {
   readonly typeId: string;
   /** What a new tab of the item starts with; its type's `initialState` when left out. */
   readonly state?: S;
-  /** A title for a new tab of the item. */
+  /**
+   * A title for the item's tab. A tab that shows the item because the link drives it takes it too;
+   * left out, such a tab keeps the title it has, and its type names it by what it shows.
+   */
   readonly title?: string | null;
   /**
    * What the link of the list and the item is over, or `null` (the default) for nothing in
@@ -176,6 +180,11 @@ export interface ListItemArgs<S = unknown, G = unknown> {
   readonly name?: string | null;
   /** The palette's names in the interface's language, for a link without a list's name; see `CreateLinkGroupArgs`. */
   readonly names?: readonly string[];
+}
+
+/** The tabs `items` with the title given for the item they show; as they are when none is given. */
+function titled<S, G>(session: Session<S, G>, items: readonly string[], title: string | null | undefined): Session<S, G> {
+  return title === undefined ? session : items.reduce((next, tabId) => renameTab(next, { tabId, title }), session);
 }
 
 /** What `openLinkedBeside` takes: the item, and where it opens. */
@@ -232,7 +241,7 @@ export function openLinkedBeside<S, G>(session: Session<S, G>, args: OpenLinkedB
   const items = link === null ? [] : itemsOf(session, link, typeId, tabId);
   if (link !== null && items.length > 0) {
     const driven = driveLinkGroup(session, { tabId, shared: args.shared(link.shared, true) });
-    return focusTab(driven, { tabId: items[0]! });
+    return focusTab(titled(driven, items, args.title), { tabId: items[0]! });
   }
 
   const name = args.name?.trim() ?? '';
@@ -252,7 +261,7 @@ export function openLinkedBeside<S, G>(session: Session<S, G>, args: OpenLinkedB
   if (args.place && split !== null && listWindows(next.tree).length > listWindows(session.tree).length) {
     next = resizeWindow(next, { splitId: split.split.id, ratio: 1 - args.place.share });
   }
-  return setTabLinkGroup(next, { tabId: item, groupId: linkGroupOf(next, tabId)!.id });
+  return setTabLinkGroup(titled(next, [item], args.title), { tabId: item, groupId: linkGroupOf(next, tabId)!.id });
 }
 
 /** What `pressListItem` takes: the item, and what the desk and the person say of the press. */
@@ -309,7 +318,7 @@ export function pressListItem<S, G>(session: Session<S, G>, args: PressListItemA
   if (link !== null && items.length > 0) {
     const joined = standing === null ? session : setTabLinkGroup(session, { tabId, groupId: standing.id });
     const shared = args.shared(link.shared, true);
-    const driven = driveLinkGroup(joined, { tabId, shared });
+    const driven = titled(driveLinkGroup(joined, { tabId, shared }), items, args.title);
     const front = items.find((id) => isInFront(session, id));
     if (front === undefined || collapsed) return { how: 'forward', session: focusTab(driven, { tabId: front ?? items[0]! }), shared };
     if (standing !== null) return { how: 'join', session: focusTab(driven, { tabId }), shared };

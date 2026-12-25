@@ -219,10 +219,25 @@ describe('openLinkedBeside', () => {
     const beside = splitWindowWithTab(alone, { windowId: listWindows(alone.tree)[0]!.id, direction: 'row', typeId: 'notes' }, TYPES);
     const notes = beside.focusedTabId!;
     const desk = createLinkGroupWithTab(beside, { tabId: notes, scope: null, shared: { item: 0, page: null } });
-    const next = openLinkedBeside(desk, args(3, { typeId: 'notes', place: { direction: 'row', share: 1 / 4 } }), TYPES);
+    const next = openLinkedBeside(desk, args(3, { typeId: 'notes', place: { direction: 'row', share: 1 / 4 }, title: 'Three' }), TYPES);
     assert.equal(next.tree, desk.tree, 'no window is split or resized');
     assert.equal(next.focusedTabId, notes);
+    assert.equal(findTab(next, notes)!.title, 'Three');
     assert.deepEqual(next.linkGroups.map((group) => [group.id, group.members]), [['beside-1', [LIST, notes]]]);
+  });
+
+  test('a title is the item\'s: the driven tabs take the one given, and keep theirs when none is', () => {
+    const { desk, item } = pair();
+    let two = openTab(desk, { typeId: 'viewer' }, TYPES);
+    const second = two.focusedTabId!;
+    two = setTabLinkGroup(two, { tabId: second, groupId: 'beside-1' });
+    const titles = (session: Desk) => [LIST, item, second].map((id) => findTab(session, id)!.title);
+    const given = openLinkedBeside(two, args(2, { title: 'Two' }), TYPES);
+    assert.deepEqual(titles(given), [null, 'Two', 'Two'], 'every tab that shows the item, and not the list');
+    assert.deepEqual(titles(openLinkedBeside(given, args(3), TYPES)), [null, 'Two', 'Two']);
+    assert.deepEqual(titles(openLinkedBeside(given, args(3, { title: null }), TYPES)), [null, null, null]);
+    assert.deepEqual(titles(press(given, 3, { title: 'Three' }).session), [null, 'Three', 'Three']);
+    assert.equal(findTab(press(withList(), 1, { title: 'One' }).session, 'tab-2')!.title, 'One', 'a new tab too');
   });
 
   test('a list that is not open, a type nobody registered and a list that is its own item change nothing', () => {
