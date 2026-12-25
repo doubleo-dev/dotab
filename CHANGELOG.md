@@ -5,6 +5,49 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.2.0 (2026-12-26)
+
+A desk may divide on the narrowest screen, and a window's heading works at any width.
+
+Added or changed:
+
+- `stackQuery`, on `Desk` and `mountDesk` (with `collapseQuery: null`), and `STACK_MEDIA_QUERY` (at most
+  767 pixels and taller than wide, or under 600 whatever the height, so that a phone's keyboard moves
+  nothing): while the query matches, every division is drawn down, windows side by side standing one
+  below the other; the session is not touched, and a wider screen shows them side by side again by
+  their ratios. `stackTree`, and `stacked` on `projectSession`, `offeredDropZone`, `splitForZone`,
+  `besidePlaceIn` and `openListItem`, are the pure parts; the desk then carries `dotab-desk--stacked`
+- a division made there follows the screen: it is kept as one across, below while the desk is stacked
+  and side by side once it is wide. One split is offered in place of two: "Split in two" for a window,
+  "Split into a new window" for a tab (the new labels `splitWindow` and `splitTab`, menu entry `split`)
+- there an item opens below its list, by the steps the height of the list's window reaches
+- `narrowHeadings`, on `Desk` and `mountDesk`: a window's heading goes by its own room. In a window
+  under 600 pixels (`NARROW_HEADING`), and in every window on a screen of at most 767, the strip draws
+  names alone while its tabs do not fit with their glyphs, the link control is one button, and the
+  window's actions stand in the menu of its one control; the keyboard follows as a heading changes.
+  Under a finger the heading is 40 pixels high, every entry of the desk's menus as high, and a divider
+  is taken from a little beside its bar. The desk carries `dotab-desk--narrow-headings`
+
+Put right:
+
+- a menu of the desk that closes because the browser's window changes its size gives the keyboard back
+- "Close window", pressed from the keyboard or with a pointer, leaves the focus on the tab in front of the desk
+- the keyboard on the list button of a full strip goes to the strip's tab when the strip has room again
+
+For a program built on dotab:
+
+- nothing to follow for a program that sets none of `stackQuery`, `narrowHeadings` and `collapseQuery`,
+  unless its own tests expect the focus on the page's body after a window is closed or a menu is
+  closed by a resize: it is on the desk now (see "Put right")
+- with `narrowHeadings` a narrow window has no "Split right", "Split down" and "Close window" buttons:
+  they are the entries `split-right`, `split-down` and `close` of `.dotab-menu[data-menu="window"]`,
+  opened by `.dotab-window__drag-handle`, which is then named "Menu of Window 1". The window carries
+  `dotab-window--narrow`. A program whose own `collapseQuery` ends below 767 pixels has narrow headings
+  from there to 767, however wide its windows
+- a program that finds an item's place itself hands `besidePlaceIn` its steps and `stacked`
+- a program with words of its own gives `splitWindow` and `splitTab`; left out, they are English
+- `TabStrip` takes `narrow`; `collapsed` still does the same
+
 ## 4.1.0 (2026-12-25)
 
 A list with more than one kind of item opens each of them at its side.

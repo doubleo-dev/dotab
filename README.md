@@ -77,7 +77,7 @@ npm install git+ssh://git@github.com/doubleo-dev/dotab.git#<tag or commit>
 The package builds itself on installation (`prepare`), so the program imports compiled modules
 with their type declarations.
 
-dotab's versions are semantic, and each is an annotated tag on `main` (`v4.1.0`): a change that
+dotab's versions are semantic, and each is an annotated tag on `main` (`v4.2.0`): a change that
 breaks a program built on dotab is a major version, a feature a minor one, a fix released on its
 own a patch. `CHANGELOG.md` says what each version brought and what a program must follow. Pin
 a tag, or the commit a tag names.

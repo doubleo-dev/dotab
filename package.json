@@ -1,6 +1,6 @@
 {
   "name": "dotab",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "private": true,
   "description": "A desk of tiled windows and tabs for web applications: split, drag, link and sync tabs, with one top bar and one look in every program that uses it",
   "license": "UNLICENSED",
