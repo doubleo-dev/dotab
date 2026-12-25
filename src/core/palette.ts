@@ -36,3 +36,9 @@ export function allocatePaletteName(
     if (!taken.has(name)) return { name, paletteIndex };
   }
 }
+
+/** The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds. */
+export function paletteSlot(paletteIndex: number): number {
+  const index = Number.isFinite(paletteIndex) ? Math.trunc(paletteIndex) : 0;
+  return ((index % 8) + 8) % 8;
+}

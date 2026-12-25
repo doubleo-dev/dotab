@@ -25,11 +25,11 @@ function exportedFunctions(file: string): string[] {
 const READS = new Set([
   'findTab', 'lookupTabTypes', 'linkGroupOf', 'canJoinLinkGroup', 'listWindows', 'findWindow', 'windowHoldingTab', 'siblingOf',
   'layoutWindowTree', 'retainLaidOutWindows', 'resetTabIdCounterForTests', 'resetWindowIdCounterForTests',
-  'parentSplit', 'enclosingSplit',
+  'parentSplit', 'enclosingSplit', 'besidePlace', 'besidePlaceIn', 'isBesideLinkGroup', 'standingBesideLink',
 ]);
 
 const OPERATIONS = new Set(
-  ['src/core/session.ts', 'src/core/linkGroups.ts', 'src/core/windowTree.ts']
+  ['src/core/session.ts', 'src/core/linkGroups.ts', 'src/core/windowTree.ts', 'src/core/beside.ts']
     .flatMap(exportedFunctions)
     .filter((name) => !READS.has(name)),
 );
@@ -41,8 +41,8 @@ const INDEX_ALIASES: Readonly<Record<string, string>> = {
   swapTreeWindows: 'swapWindows',
 };
 
-/** The modules an operation can be imported from: the three that hold them, and the index that hands them all out. */
-const FROM_THE_MODEL = String.raw`'[^']*core\/(?:session|linkGroups|windowTree|index)\.ts'`;
+/** The modules an operation can be imported from: the four that hold them, and the index that hands them all out. */
+const FROM_THE_MODEL = String.raw`'[^']*core\/(?:session|linkGroups|windowTree|beside|index)\.ts'`;
 
 /** The names a module imports as values from the model, by the name the model gives each. */
 function valueImports(file: string): string[] {
@@ -78,7 +78,7 @@ describe('the renderer is thin', () => {
     for (const name of ['openTab', 'closeTab', 'moveTab', 'resizeWindow', 'driveLinkGroup', 'splitWindow', 'resizeSplit']) {
       assert.ok(OPERATIONS.has(name), name);
     }
-    const every = new Set(['src/core/session.ts', 'src/core/linkGroups.ts', 'src/core/windowTree.ts'].flatMap(exportedFunctions));
+    const every = new Set(['src/core/session.ts', 'src/core/linkGroups.ts', 'src/core/windowTree.ts', 'src/core/beside.ts'].flatMap(exportedFunctions));
     for (const name of READS) assert.ok(every.has(name), `${name} is exported by the model`);
   });
 

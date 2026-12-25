@@ -25,7 +25,7 @@ const documentState = (docId: string): DocumentState => ({ kind: 'document', doc
  * Opens a viewer and an outline over one document, side by side and already linked: the pair a
  * person would otherwise build by hand in four steps.
  */
-export function openLinkedPair<S>(session: Session<S, SharedCursor>, docId: string, types: TabTypeLookup): Session<S, SharedCursor> {
+export function openLinkedPair<S, G>(session: Session<S, G | SharedCursor>, docId: string, types: TabTypeLookup): Session<S, G | SharedCursor> {
   let next = openTab(session, { typeId: 'viewer', state: documentState(docId) as S }, types);
   const viewer = next.focusedTabId;
   const holder = viewer === null ? null : windowHoldingTab(next.tree, viewer);
@@ -40,8 +40,8 @@ export function openLinkedPair<S>(session: Session<S, SharedCursor>, docId: stri
 }
 
 /** The desk of a first visit: a linked pair on the handbook, the notes behind the viewer, the tasks below the outline. */
-export function firstVisit<S>(types: TabTypeLookup): Session<S, SharedCursor> {
-  let session = openLinkedPair(createDefaultSession<S, SharedCursor>(), 'handbook', types);
+export function firstVisit<S, G>(types: TabTypeLookup): Session<S, G | SharedCursor> {
+  let session = openLinkedPair(createDefaultSession<S, G | SharedCursor>(), 'handbook', types);
   const windows = listWindows(session.tree);
   const left = windows[0];
   const right = windows[1];

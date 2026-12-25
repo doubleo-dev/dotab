@@ -87,7 +87,28 @@ export {
 } from './linkGroups.ts';
 export type { CreateLinkGroupArgs, RescopeLinkGroupArgs } from './linkGroups.ts';
 
-export { LINK_GROUP_PALETTE, allocatePaletteName } from './palette.ts';
+export {
+  BESIDE_STEPS,
+  besidePlace,
+  besidePlaceIn,
+  isBesideLinkGroup,
+  openLinkedBeside,
+  openListItem,
+  pressListItem,
+  standingBesideLink,
+} from './beside.ts';
+export type {
+  BesidePlace,
+  BesideStep,
+  ListItemArgs,
+  ListPress,
+  ListPressOutcome,
+  OpenLinkedBesideArgs,
+  OpenListItemArgs,
+  PressListItemArgs,
+} from './beside.ts';
+
+export { LINK_GROUP_PALETTE, allocatePaletteName, paletteSlot } from './palette.ts';
 export type { PaletteName } from './palette.ts';
 
 export {

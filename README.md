@@ -42,6 +42,10 @@ other programs can share it. It is a library with no run-time dependency but Rea
   long as the page (a scroll position, a zoom), so scrolling one scrolls the others immediately.
   Tabs that are not linked at all, but show the same data, read it again when another tab
   announces that it changed.
+- **An item beside its list.** An item pressed in a list opens in a tab at the list's side (or below
+  it, in a tall window), in a part split off the list's own window, and the two are linked: the next
+  item pressed shows in the same tab. The wider the window, the smaller the item's share; in one too
+  small the item is an ordinary tab.
 - **A top bar.** A frame that fills the viewport (on a phone, what the browser's bar leaves of
   it), a 48-pixel bar with the brand, the program's own items, a theme toggle, a language switch
   and a refresh that makes every tab read again.
@@ -165,7 +169,7 @@ npm run demo          # the demo at http://127.0.0.1:5290, reading the library's
 ```
 
 The demo (`demo/`) shows every part: a viewer and an outline that move together, a task list
-that follows the task tabs, tabs that rest while hidden, fail alone and load on demand, a
+that follows the task tabs and shows one beside itself, tabs that rest while hidden, fail alone and load on demand, a
 launcher that offers by role, a URL that opens a tab, and every control of the look. A second
 page, `/vanilla.html`, is the same desk in a page with no React of its own.
 
@@ -240,6 +244,42 @@ function Viewer() {
 - Groups are named from a palette (Amber, Cyan, Violet, Lime, Rose, Slate, Teal, Coral, or the
   same eight in the interface's language) whose tint marks the members' tabs, renamed by a
   person, and gone when their last member closes.
+
+### A list and its items
+
+```tsx
+function Orders() {
+  const tab = useTab<OrdersState, { orderId: string }>(); // the list's own state, and what the link holds
+  const press = (order: Order) => tab.openListItem({
+    typeId: 'order',
+    state: { orderId: order.id },           // what a new tab of the item starts with
+    scope: 'orders',                        // what the link of the two is over
+    shared: () => ({ orderId: order.id }),  // what the link holds: the item pressed
+    name: 'Orders',                         // the link's name, by which the list finds it again
+  });
+  // …
+}
+// The item's tab shows what the link holds while linked, its own otherwise:
+const orderId = tab.linkGroup ? tab.linkGroup.shared.orderId : tab.tab.state.orderId;
+```
+
+- The list's own window decides the place: from 1,200 pixels on its longer side the item takes a
+  half of it, from 1,800 a third, from 2,400 a quarter (`steps` gives others), at the right of a
+  window wider than tall and below one taller than wide. In a smaller window, on a collapsed desk,
+  or with `beside: false` (a person's own choice, say) the item opens as a tab of the list's window.
+- A linked list always shows the item in the tab it is linked to, whoever made the link. A tab
+  hidden behind another comes forward.
+- A list closed and opened again joins the link made for it. One a person made or renamed is theirs.
+  The name is all it is found by, so give each *list* a name of its own ("Orders: open", "Orders:
+  late"), not each type of list: two lists of one name share one link and one item, and "Orders"
+  may take the link of "Orders 2".
+- Declare the item's type `multiInstance: true`. The one tab of a single-instance type comes forward
+  where it is, which may be over the list itself, and may go on showing what another list's link holds.
+- A tab that shows the next item is not a new one: its `state` is still the first item's. It takes a
+  `title` given with the press; a type that names its tabs by their state (`nameOf`) has its surface
+  copy what the link holds into the state, which also keeps the item when the tab leaves the link.
+- A program with a logic of its own (one tab a thing, say) calls the pure `pressListItem(session,
+  args, types)`, which answers what it did and leaves the plain tab to the program.
 
 ### Tabs that read again
 
