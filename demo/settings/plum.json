@@ -1,0 +1,12 @@
+{
+  "$schema": "../../dotab.config.schema.json",
+  "theme": { "accent": "#7c3aed" },
+  "linkGroups": {
+    "sign": "dot",
+    "palette": [
+      { "name": { "en": "Red", "ko": "빨강" }, "colour": "#e11d48" },
+      { "name": { "en": "Blue", "ko": "파랑" }, "colour": { "dark": "#60a5fa", "light": "#2563eb" } },
+      { "name": "Team", "colour": "#ffd400" }
+    ]
+  }
+}

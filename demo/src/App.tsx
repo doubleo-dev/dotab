@@ -27,6 +27,7 @@ import { DOTAB_LOCALES, LOCALE_NAMES, labelsFor, type DotabLocale } from 'dotab/
 
 import { DOCUMENTS, findDocument } from './data.ts';
 import { firstVisit, openLinkedPair } from './gestures.ts';
+import { askedSettings, DemoSettings, SETTINGS_FILES } from './settings.ts';
 import AboutTab from './tabs/AboutTab.tsx';
 import ControlsTab from './tabs/ControlsTab.tsx';
 import { EMPTY_DOCUMENT_STATE, isDocumentState, type DocumentState, type SharedCursor } from './tabs/documentTab.ts';
@@ -159,6 +160,7 @@ function readLocale(): DotabLocale {
 export default function App() {
   const [locale, setLocale] = useState<DotabLocale>(readLocale);
   const [role, setRole] = useState<'engineer' | 'visitor'>('engineer');
+  const [settingsName, setSettingsName] = useState(askedSettings);
   const words = wordsFor(locale);
   const types = useMemo(() => makeTypes(words), [words]);
   const lookup = useMemo(() => lookupTabTypes(types), [types]);
@@ -178,7 +180,14 @@ export default function App() {
     }
   }, [locale]);
 
+  // The file chosen in the About tab, and by the demo's checks.
+  const demoSettings = useMemo(() => ({ name: settingsName, choose: setSettingsName }), [settingsName]);
+  useEffect(() => {
+    Object.assign(window, { demoSettings: setSettingsName });
+  }, []);
+
   return (
+    <DemoSettings.Provider value={demoSettings}>
     <DotabProvider<DemoState, SharedCursor>
       types={types}
       storageKey={DESK_KEY}
@@ -186,6 +195,7 @@ export default function App() {
       initialSession={() => firstVisit<DemoState>(lookup)}
       reconcile={followAbout}
       labels={labelsFor(locale)}
+      settings={SETTINGS_FILES[settingsName]}
     >
       <OpenIntents />
       <AppFrame
@@ -194,6 +204,7 @@ export default function App() {
         <DemoDesk categories={categories} offers={offers} />
       </AppFrame>
     </DotabProvider>
+    </DemoSettings.Provider>
   );
 }
 

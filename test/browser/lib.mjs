@@ -28,6 +28,8 @@ const CONTENT_TYPES = {
 /**
  * Serves the built demo on a free port of the loopback address. A path that names no file
  * answers the page itself, as a single-page program's server does, so an open-intent URL loads.
+ * Its content policy takes the page's own stylesheets alone, as a strict program's does: a style
+ * element or a style attribute in markup would be refused, and told in the page's log.
  */
 export async function serveDemo() {
   if (!existsSync(join(DIST, 'index.html'))) {
@@ -41,7 +43,7 @@ export async function serveDemo() {
     } catch {
       /* a path that cannot be decoded, or names nothing: the page itself */
     }
-    response.writeHead(200, { 'content-type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+    response.writeHead(200, { 'content-type': CONTENT_TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store', 'content-security-policy': "style-src 'self'" });
     response.end(readFileSync(file));
   });
   await new Promise((listening) => server.listen(0, '127.0.0.1', listening));
@@ -265,6 +267,16 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       writeFileSync(file, Buffer.from(data, 'base64'));
       return file;
     },
+    /** The colours painted at points of the viewport, as [red, green, blue], read from a picture of the page. */
+    async pixels(points) {
+      const { data } = await send('Page.captureScreenshot', { format: 'png' });
+      return page.evaluate(`(async () => {
+        const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${data}'), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+        const canvas = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+        canvas.drawImage(picture, 0, 0);
+        return ${JSON.stringify(points)}.map(({ x, y }) => [...canvas.getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3));
+      })()`);
+    },
     async close() {
       sessions.delete(sessionId);
       await browserSend('Target.disposeBrowserContext', { browserContextId }).catch(() => {});
@@ -305,7 +317,7 @@ export const TOOLKIT = `(() => {
     select: (tabId) => { dt.tab(tabId).querySelector('.dotab-tab-strip__select').click(); return true; },
     close: (tabId) => { dt.tab(tabId).querySelector('.dotab-tab-strip__close').click(); return true; },
     /** The link group a tab shows: its palette slot and the group's name, as its tooltip ends with it, or null. */
-    link: (tabId) => { const t = dt.tab(tabId); return t?.classList.contains('dotab-tab-strip__tab--linked') ? { slot: Number(t.dataset.linkSlot), name: / \\([^:]+: (.*)\\)$/.exec(t.querySelector('.dotab-tab-strip__select').title)?.[1] ?? null } : null; },
+    link: (tabId) => { const t = dt.tab(tabId); return t?.dataset.linkSlot !== undefined ? { slot: Number(t.dataset.linkSlot), name: / \\([^:]+: (.*)\\)$/.exec(t.querySelector('.dotab-tab-strip__select').title)?.[1] ?? null } : null; },
     /** Opens the launcher of a window and answers its menu's groups. */
     openLauncher: (windowId) => { document.querySelector('.dotab-window[data-window-id="' + windowId + '"] .dotab-launcher__toggle').click(); return true; },
     menu: () => { const m = document.querySelector('body > .dotab-launcher__menu'); return m ? { ...box(m), groups: all('.dotab-launcher__category', m).map((c) => ({ title: c.querySelector('.dotab-launcher__category-title')?.textContent ?? null, entries: all('.dotab-launcher__entry', c).map((e) => e.dataset.tabType) })) } : null; },

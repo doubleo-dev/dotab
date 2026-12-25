@@ -1,0 +1,23 @@
+import { createContext } from 'react';
+
+import type { DotabSettingsFile } from 'dotab';
+
+import broken from '../settings/broken.json';
+import harbour from '../settings/harbour.json';
+import plum from '../settings/plum.json';
+
+/**
+ * The settings files the demo can be drawn with, by name; a program has one, `dotab.config.json`.
+ * The broken one holds entries that cannot be used, for the checks.
+ */
+export const SETTINGS_FILES: Readonly<Record<string, DotabSettingsFile>> = {
+  plum: plum as DotabSettingsFile,
+  harbour: harbour as DotabSettingsFile,
+  broken: broken as unknown as DotabSettingsFile,
+};
+
+/** The file `?settings=` names, or none: dotab's own look. */
+export const askedSettings = (): string => new URLSearchParams(window.location.search).get('settings') ?? '';
+
+/** The name of the file in force (the empty string for none), and the way to take another. */
+export const DemoSettings = createContext<{ readonly name: string; readonly choose: (name: string) => void }>({ name: '', choose: () => {} });

@@ -918,7 +918,7 @@ const suites = {
 
     // The window's controls hidden by a program's sheet refuse the focus: the keyboard goes to the desk itself.
     const hidden = await open('/?offers=none');
-    await hidden.evaluate(`(() => { const style = document.createElement('style'); style.textContent = '.dotab-window__controls { display: none; }'; document.head.append(style); return true; })()`);
+    await hidden.evaluate(`(() => { const sheet = [...document.styleSheets].at(-1); sheet.insertRule('.dotab-window__controls { display: none; }', sheet.cssRules.length); return true; })()`);
     for (let rounds = 0; rounds < 4 && (await windows(hidden)).length > 1; rounds += 1) {
       await hidden.evaluate(`${control((await windows(hidden))[1].id, 'Close window')}.click()`);
       await hidden.frames();
@@ -2233,6 +2233,160 @@ const suites = {
 
     quiet(page, 'stale');
     await page.close();
+  },
+
+  /* ── A program's settings ──────────────────────────────────────────────────────────────── */
+  async settings() {
+    const page = await open();
+    const take = async (name) => { await page.evaluate(`(demoSettings(${JSON.stringify(name)}), true)`); await page.frames(); await page.frames(); };
+    const theme = async () => { await page.evaluate(`document.querySelector('[data-testid="dotab-theme-toggle"]').click()`); await page.frames(); };
+    const seen = await windows(page);
+    const viewerId = seen[0].tabs[0];
+    const behindId = seen[0].tabs[1];
+    const outlineId = seen[1].tabs[0];
+    // A linked tab behind another beside one in front: the viewer (linked) and the notes trade places at times.
+    const front = async (id) => { await page.evaluate(`dt.select(${JSON.stringify(id)})`); await page.frames(); };
+    const TOKENS = ['accent', 'accent-strong', 'accent-soft', 'accent-wash', 'on-accent', 'link-0', 'link-0-soft', 'link-7', 'link-7-soft'];
+    const look = () => page.evaluate(`(() => { const r = document.documentElement; const s = getComputedStyle(r); const tab = (id) => { const t = dt.tab(id); const c = getComputedStyle(t); const dot = t.querySelector('.dotab-link-badge'); return { classes: t.className, slot: t.dataset.linkSlot ?? null, ground: c.backgroundColor, shadow: c.boxShadow, dot: dot === null ? null : getComputedStyle(dot).backgroundColor, width: t.getBoundingClientRect().width, title: t.querySelector('.dotab-tab-strip__select').title }; }; return { style: r.getAttribute('style'), tokens: Object.fromEntries(${JSON.stringify(TOKENS)}.map((n) => [n, s.getPropertyValue('--dotab-' + n)])), linked: tab(${JSON.stringify(viewerId)}), plain: tab(${JSON.stringify(behindId)}), swatch: getComputedStyle(${inTab(viewerId, '.dotab-link-control__current .dotab-link-badge')}).backgroundColor }; })()`);
+    /** The least contrast of a tab's name and of its close mark against the ground as painted, read from the picture of the page. */
+    const painted = async (ids) => {
+      const spots = await page.evaluate(`${JSON.stringify(ids)}.map((id) => { const t = dt.tab(id); const select = t.querySelector('.dotab-tab-strip__select').getBoundingClientRect(); const r = t.getBoundingClientRect(); const ink = (part) => getComputedStyle(t.querySelector(part)).color.match(/\\d+/g).slice(0, 3).map(Number); return { x: select.left + 3, y: r.top + r.height / 2, inks: [ink('.dotab-tab-strip__select'), ink('.dotab-tab-strip__close')] }; })`);
+      const grounds = await page.pixels(spots);
+      const light = (rgb) => { const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const ratio = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+      return { grounds, least: Math.min(...spots.flatMap(({ inks }, at) => inks.map((ink) => ratio(ink, grounds[at])))) };
+    };
+
+    const none = await look();
+    rec.check('settings.none', "without settings nothing stands on the document element, and the colours are dotab's own",
+      none.style === null && none.tokens.accent === '#4fd1c5' && none.linked.slot === '0' && none.linked.classes.includes('--linked') && none.linked.dot === null, none);
+
+    await take('harbour');
+    const harbour = await look();
+    rec.check('settings.colours', "settings draw the theme's colour and the group's, on the tab and in its control, with nothing loaded again",
+      harbour.tokens.accent === '#7aa2f7' && harbour.tokens['accent-strong'] !== none.tokens['accent-strong'] && harbour.swatch === 'rgb(255, 0, 0)' && harbour.linked.shadow.includes('rgb(255, 0, 0)')
+        && harbour.linked.ground !== none.linked.ground && harbour.linked.classes === none.linked.classes && harbour.tokens['link-7'] === none.tokens['link-7'], harbour);
+
+    // Every group of the palette on a tab, in both themes: behind and in front.
+    const contrasts = {};
+    for (const name of ['harbour', 'plum']) {
+      await take(name);
+      for (const shade of ['dark', 'light']) {
+        await front(viewerId);
+        const inFront = await painted([viewerId, behindId, outlineId]);
+        await front(behindId);
+        const behind = await painted([viewerId, behindId, outlineId]);
+        contrasts[`${name} ${shade}`] = { inFront, behind };
+        await page.shot(`settings-${name}-${shade}`);
+        await theme();
+      }
+    }
+    await front(viewerId);
+    rec.check('settings.painted', "in both themes the names and the close marks read at 4.5:1 on the grounds as painted, a linked tab's and another's, in front and behind",
+      Object.values(contrasts).every(({ inFront, behind }) => inFront.least >= 4.45 && behind.least >= 4.45), contrasts);
+    const linkedGround = (at) => JSON.stringify(contrasts[at].behind.grounds[0]);
+    rec.check('settings.painted-sign', "the group's ground is painted under the sign of the tab, and a tab behind has the heading's own under the dot",
+      linkedGround('harbour dark') !== linkedGround('plum dark') && contrasts['plum light'].behind.grounds[0].every((channel) => channel > 235), contrasts);
+
+    await take('plum');
+    const plum = await look();
+    rec.check('settings.dot', "with the dot for a sign a linked tab has the ground and the line of any tab, and a circle in its group's colour, that of its control",
+      plum.linked.classes === 'dotab-tab-strip__tab dotab-tab-strip__tab--active dotab-tab-strip__tab--dotted' && plum.linked.slot === '0' && plum.linked.dot === 'rgb(225, 29, 72)' && plum.swatch === plum.linked.dot
+        && near(plum.linked.width, none.linked.width + 16, 1) && plum.plain.dot === null && plum.linked.title === none.linked.title, { plum, none });
+    await page.forcedColours(true);
+    const forced = await look();
+    await page.forcedColours(false);
+    rec.check('settings.dot-forced-colours', 'in forced colours, which drop a ground, the dot keeps its colour', forced.linked.dot === plum.linked.dot, forced.linked);
+
+    // Three entries, one held by the group of the first visit: two more names, then the first again with a number.
+    const made = await page.evaluate(`(async () => {
+      const next = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const names = [];
+      for (let at = 0; at < 3; at += 1) {
+        dt.openLauncher(${JSON.stringify(seen[2].id)}); await next(); dt.choose('viewer'); await next();
+        const id = dt.windows().find((w) => w.id === ${JSON.stringify(seen[2].id)}).active;
+        dt.setValue(dt.body(id).querySelector('[data-testid="viewer-document"]'), 'handbook'); await next();
+        dt.setValue(dt.body(id).querySelector('.dotab-link-control select'), '+new'); await next();
+        if (at === 0) { dt.setValue([...document.querySelectorAll('.dotab-topbar select')].find((s) => [...s.options].some((o) => o.value === 'ko')), 'ko'); await next(); }
+        names.push(dt.link(id));
+      }
+      return names;
+    })()`);
+    rec.check('settings.names', "a new group takes the settings' next name, in the interface's language, and its colour; past the last entry the first comes again, with a number",
+      same(made, [{ slot: 1, name: 'Blue' }, { slot: 2, name: 'Team' }, { slot: 0, name: '빨강 2' }]), made);
+
+    await theme();
+    const lightPlum = await look();
+    await theme();
+    const darkPlum = await look();
+    await page.media('print');
+    const paper = await look();
+    await page.media('');
+    rec.check('settings.themes', "a change of theme takes the other theme's colours, and paper the light ones, with the settings as they stand",
+      lightPlum.tokens.accent !== '' && lightPlum.swatch === 'rgb(225, 29, 72)' && lightPlum.style === darkPlum.style && lightPlum.tokens['accent-strong'] !== darkPlum.tokens['accent-strong']
+        && same(paper.tokens, lightPlum.tokens), { light: lightPlum.tokens, dark: darkPlum.tokens, paper: paper.tokens });
+
+    await page.evaluate(`(() => { window.ownRule = document.styleSheets[0].insertRule(':root { --dotab-accent: #123456; }', document.styleSheets[0].cssRules.length); return true; })()`);
+    const overruled = await look();
+    await page.evaluate(`(document.styleSheets[0].deleteRule(window.ownRule), true)`);
+    rec.check('settings.own-sheet', "a token the program's own sheet sets wins over the settings, that token alone",
+      overruled.tokens.accent === '#123456' && overruled.tokens['accent-strong'] === darkPlum.tokens['accent-strong'], overruled.tokens);
+
+    await page.evaluate(`dt.setValue([...document.querySelectorAll('.dotab-topbar select')].find((s) => [...s.options].some((o) => o.value === 'ko')), 'en')`);
+    await take('');
+    const again = await look();
+    rec.check('settings.taken-away', "settings taken away leave dotab's own look, to the last token, and nothing on the document element",
+      again.style === null && same(again.tokens, none.tokens) && same(again.linked, none.linked) && again.swatch === none.swatch, { again, none });
+    quiet(page, 'settings');
+    await page.close();
+
+    // On a narrow screen the dots take part in what the one strip has room for.
+    const narrow = await chrome.newPage({ width: 420, height: 800 });
+    await narrow.navigate(`${demo.base}/?settings=plum`);
+    const strip = () => narrow.evaluate(`(() => { const s = document.querySelector('.dotab-tab-strip'); return { alone: s.classList.contains('dotab-tab-strip--names-alone'), dots: dt.all('.dotab-link-badge', s).map((d) => dt.box(d).w), over: s.scrollWidth - s.clientWidth, cut: dt.all('.dotab-tab-strip__tab', s).some((t) => { const d = t.querySelector('.dotab-link-badge'); return d !== null && d.getBoundingClientRect().right > t.querySelector('.dotab-tab-strip__close').getBoundingClientRect().left; }) }; })()`);
+    const first = await strip();
+    await narrow.evaluate(`(demoSettings(''), true)`);
+    await narrow.frames();
+    await narrow.frames();
+    const without = await strip();
+    await narrow.evaluate(`(demoSettings('plum'), true)`);
+    await narrow.frames();
+    await narrow.frames();
+    rec.check('settings.narrow', 'in the one strip of a narrow screen each dot is whole and beside its name, and the strip is the same however it came by the dots',
+      same(first.dots, [10, 10]) && !first.cut && same(await strip(), first) && without.dots.length === 0, { first, without });
+    await narrow.shot('settings-narrow');
+    await narrow.evaluate(`(() => { const kept = dt.stored(${JSON.stringify(DESK_KEY)}); kept.linkGroups[0].paletteIndex = 5; localStorage.setItem(${JSON.stringify(DESK_KEY)}, JSON.stringify(kept)); return true; })()`);
+    await narrow.reload();
+    const longer = await narrow.evaluate(`({ slots: dt.all('.dotab-tab-strip__tab[data-link-slot]').map((t) => t.dataset.linkSlot), badges: [...new Set(dt.all('.dotab-link-badge').map((b) => b.className))] })`);
+    rec.check('settings.longer-palette', 'a group stored with a place past the end of the palette is drawn with the entry it falls on, on its tabs and in its control',
+      same(longer, { slots: ['2', '2'], badges: ['dotab-link-badge dotab-link-badge--2'] }), longer);
+    quiet(narrow, 'settings.narrow');
+    await narrow.close();
+
+    const broken = await open('/?settings=broken');
+    const fallen = await broken.evaluate(`({ accent: getComputedStyle(document.documentElement).getPropertyValue('--dotab-accent'), linked: dt.all('.dotab-tab-strip__tab--linked').length })`);
+    await broken.evaluate(`dt.select(${JSON.stringify(behindId)})`);
+    await broken.frames();
+    rec.check('settings.problems', "entries that cannot be used are told once on the console, each by its place, and dotab's own stand in for them",
+      broken.problems.length === 1 && broken.problems[0].startsWith('console.error: dotab: settings that cannot be used') && fallen.accent === '#4fd1c5' && fallen.linked === 2, { told: broken.problems, fallen });
+    await broken.close();
+
+    // The page with no React of its own hands over the parsed object.
+    const plain = await open('/vanilla.html?settings=plum&locale=ko');
+    await plain.evaluate(`(plainDemo.desk.actions.openTab({ typeId: 'counter' }), true)`);
+    await plain.frames();
+    await plain.evaluate(`dt.setValue(document.querySelector('.dotab-window__link select'), '+new')`);
+    await plain.frames();
+    const plainLook = () => plain.evaluate(`({ style: document.documentElement.getAttribute('style'), accent: getComputedStyle(document.querySelector('.dotab-brand__mark')).backgroundColor })`);
+    const worn = await plain.evaluate(`(() => { const id = dt.windows()[0].tabs[0]; return { link: dt.link(id), dots: dt.all('.dotab-tab-strip .dotab-link-badge').length }; })()`);
+    const drawn = await plainLook();
+    await plain.evaluate(`(plainDemo.desk.unmount(), true)`);
+    await plain.frames();
+    const gone = await plainLook();
+    rec.check('settings.plain', "mounted without React the desk takes the same object and names a group in the language it is told, the page's own top bar is drawn with it, and the desk taken out takes it away",
+      same(worn, { link: { slot: 0, name: '빨강' }, dots: 1 }) && drawn.accent !== gone.accent && gone.style === null && gone.accent === 'rgb(79, 209, 197)', { worn, drawn, gone });
+    quiet(plain, 'settings.plain');
+    await plain.close();
   },
 
   /* ── The same desk in a page with no React of its own ──────────────────────────────────── */
