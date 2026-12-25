@@ -51,7 +51,7 @@ programs on one origin that keep the default share the choice.
 | `--dotab-accent-strong` | `#6ee7db` | `#0f766e` | links, the front tab's line, the label of a toggle that is on |
 | `--dotab-accent-soft` | 18 % of the accent | 14 % | a drop zone, a selection, the front tab's ground |
 | `--dotab-accent-wash` | 8 % of the accent | 7 % | the focused window's heading |
-| `--dotab-on-accent` | `#011412` | the same | text set on the accent |
+| `--dotab-on-accent` | `#011412` | the same | text set on the accent; a program that sets it sets it in both themes |
 | `--dotab-overlay` | 55 % black | 35 % ink | behind a dialog |
 | `--dotab-ok`, `--dotab-warn`, `--dotab-danger`, `--dotab-info` | `#3ecf8e`, `#e8b93f`, `#e85f5f`, `#5b9cf6` | `#137a39`, `#a84d08`, `#b91c1c`, `#2563c9` | states, and the ink of their badges and banners |
 | `--dotab-on-danger` | `#0a0d11` | `#ffffff` | text set on the danger colour: a destructive button |
@@ -86,7 +86,9 @@ tab's top, which stands at 3:1 or more on the ground. The grounds are held apart
 from a tab in no group, the strong tones further apart, since they are what tells two groups in one
 strip from each other. A program that sets one of a pair sets the other with it, in both themes.
 
-To change the look, set tokens after the sheet:
+The accent's tokens and the link groups' can come from a program's settings file instead, which
+takes the care over the contrast itself: see "Settings" below. To change any other part of the look,
+or one of these tokens alone, set tokens after the sheet:
 
 ```css
 :root {
@@ -103,6 +105,98 @@ To change the look, set tokens after the sheet:
   --dotab-accent-wash: rgba(47, 95, 208, 0.07);
 }
 ```
+
+## Settings
+
+A program keeps its theme's colour, the names and colours of its link groups and the sign a linked
+tab carries in one file, by custom `dotab.config.json`, and hands dotab the object parsed from it
+(`docs/adopting.md` says how, with and without a build). `dotab.config.example.json` writes dotab's
+own look out in full, and `dotab.config.schema.json` describes the shape for an editor. Everything
+may be left out, and what is left out is dotab's own.
+
+```json
+{
+  "$schema": "./node_modules/dotab/dotab.config.schema.json",
+  "theme": { "accent": { "dark": "#7aa2f7", "light": "#1d4ed8" } },
+  "linkGroups": {
+    "sign": "dot",
+    "palette": [
+      { "name": { "en": "Red", "ko": "빨강" }, "colour": "#e11d48" },
+      { "name": "Team", "colour": { "dark": "#60a5fa", "light": { "colour": "#2563eb", "ground": "#dbeafe" } } }
+    ]
+  }
+}
+```
+
+| Setting | What it takes |
+|---|---|
+| `theme.accent` | The theme's colour, green in dotab's own look: one colour, or `dark` and `light`. A theme's value is a colour, or an object of `colour` and any of `strong`, `soft`, `wash` and `on`, the colours otherwise derived from it (the tokens `--dotab-accent-strong`, `-soft`, `-wash` and `--dotab-on-accent`). |
+| `linkGroups.sign` | `"tab"`: a linked tab wears its group's colour, as in dotab's own look. `"dot"`: it looks like any tab and carries a dot of the colour after its name. |
+| `linkGroups.palette` | One to eight entries, in the order new groups take them. A palette is as long as it is: with three, the fourth group has the first one's colour and its name with a number ("Red 2"), and a group stored from a longer palette is drawn with the entry its place falls on, counted round. A ninth entry is left out: more pastels than eight are not told apart. |
+| `palette[].name` | The name a new group is given: one, or one per language tag. The interface's language is `locale`, else the document's `lang`; a language not given falls to English, then to the first name. Without a name the entry has the label set's own of its place. A group that exists keeps its name. |
+| `palette[].colour` | One colour, or `dark` and `light`; a theme's value is a colour, or an object of `colour` and either of `line`, the line along the group's tabs or their dot, and `ground`, the ground of its tabs. |
+
+A colour is `#rgb`, `#rrggbb` or `rgb(r, g, b)`; `soft`, `wash` and `ground` may let what is under
+them through (`#rrggbbaa`, `rgba(r, g, b, a)`). Where one theme alone is given, the other takes the
+same colour, moved for its own grounds.
+
+**From one colour, every colour that is drawn**, in each theme, with its hue kept:
+
+- The accent is the colour given, its lightness moved only where it would not stand at 3:1 on every
+  surface. The strong accent is a step further from the surface and reads as text; the wash and the
+  soft tint are the accent at dotab's own strengths, thinner where an ink would not read on them;
+  the ink on the accent is dotab's own, white or black, the first that reads.
+- A group's line, or its dot, is the colour given, moved only where it would not stand at 3:1 on
+  what it is drawn on: the group's own ground for the line, any tab's for the dot. The ground of its
+  tabs has the hue alone, at the lightness and the quiet strength of dotab's own eight, moved where
+  an ink would not read on it.
+- One of dotab's own colours, in any place, keeps the ground picked for it, which is a shade from
+  what the rule gives.
+
+**A colour given may be drawn lighter or darker**, and sometimes much: it is taken as far as 3:1
+asks and no further, its hue kept. A bright yellow is the plainest case: `#ffd400` stays as it is on
+the dark theme and becomes `#a58800` on white, where the yellow itself stands at 1.4:1. White ends
+as a mid grey on the light theme, black as one on the dark. Pale and bright colours move on the
+light theme, deep ones on the dark; to choose both, give one for each. `readSettings` lists every
+colour of the file so moved, with where it came from and went to (`moved`), and the desk writes the
+list on the console as information, apart from the problems; dotab's own colours, which may move a
+little beside a program's accent, are not in it, since the file did not give them.
+
+So text reads at 4.5:1 and marks stand at 3:1 whatever colour is given; `test/settings.test.ts`
+holds it over some seven hundred colours, and dotab's own eight with them, as lines and as dots. A
+derived colour given outright is used if the same holds with it. The strong accent also reads as
+text on the soft tint, laid over any surface, so a program may draw a chip of the two. dotab's own
+light pair, which it draws no text with, stands at 4.1:1 on the muted surface and 4.3:1 on the
+page's ground (4.6:1 on a panel); it is left as it was, and a program that draws such a chip there
+gives an accent of its own or another ink. The rule counts on dotab's own surfaces and inks: a
+program that sets those tokens again takes the care over.
+
+**What cannot be used costs itself alone.** A wrong type, a colour that is none, a sign that is
+neither word, an unknown key: dotab's own stands in that one place. Two entries of one name, dotab's
+own names counted, both stay, and a group of the later is given a number ("Red 2"). For each of
+these `readSettings` lists a problem with its path (`linkGroups.palette[2].colour.dark`). The desk
+tells each once on the console, with the names of its own label set counted.
+
+**Where the colours stand.** `applySettings`, which the desk calls itself, sets
+`--dotab-dark-accent`, `--dotab-light-link-3-soft` and so on (the token's name, after its theme) on
+the document element, from script: no style attribute in markup and no style element, so a content
+policy of `style-src 'self'` takes them. Each token of the sheet reads the property of its theme and
+holds dotab's own value where there is none, so a change of theme and a print need nothing more.
+They stand at the root and nowhere else, since the tokens are computed there and the desk's menus
+are drawn in the body. A token the program's own sheet sets after dotab's (`--dotab-accent`) wins
+over the settings: it replaces the very declaration that reads them. When the desk goes, they go.
+
+**Two desks in one document** share these colours, as they share the theme: the ones applied last
+are drawn, for both, whichever desk they came from, and a desk without settings beside one with them
+is drawn in the other's. The sign, the names and the length of the palette stay each desk's own.
+Hand both the same settings.
+
+**A test that reads the sheet.** The accent's five tokens and the sixteen of the link groups are
+written `var(--dotab-dark-accent, #4fd1c5)`: a property nothing defines without settings, then
+dotab's own colour. A program's test that looks a token's colour up in `tokens.css` takes the
+fallback, the part after the first comma; one that replaces `var(…)` by the token of that name finds
+none, and a loop that does so until no `var(` is left does not end. The browser's computed style
+gives the colour itself.
 
 ## Sizes
 
@@ -224,12 +318,12 @@ A program rarely writes these, but its own styles and its tests may name them.
 | `dotab-window`, `--focused`, `__header`, `__link`, `__link--compact`, `__link--empty`, `__controls`, `__control`, `__drag-handle`, `__body`, `__empty`, `__empty-hint` | A window and its parts; the hint is what an empty window says when it has no launcher to show. The focused window's heading is tinted and carries a 2-pixel line. The drag handle, pressed rather than dragged, opens the window's menu. `__link` holds the link-group control a program asks the heading to draw for the tab in front (`linkControl`), `__link--compact` in a collapsed desk, where its place of 33 pixels is kept, `__link--empty`, while the tab in front has none. Its element carries `data-window-id`. |
 | `dotab-window__drop-zone`, `--left`, `--right`, `--top`, `--bottom`, `--centre`, `__drop-zone-label` | The zone a dragged tab is over. |
 | `dotab-tab-bar`, `--measured`, `__scroll`, `__scroll--start`, `__scroll--end`, `__list`, `__count` | The row of a window's heading that holds its strip: when the tabs do not fit, a button at each end that scrolls the strip, and a button that lists every tab of the window with their count; then the "+", outside the scrolling part. The tab in front is kept wholly in view whenever the strip's width changes, and when its own does (it is given a longer name) unless the strip has been scrolled away from it since, and a strip that scrolls is no Tab stop of its own (`tabindex="-1"`), its roving tab being the one. `--measured` stands on the row for a moment, never painted, while the strip of a collapsed desk measures its room. |
-| `dotab-tab-strip`, `--names-alone`, `__tab`, `__tab--active`, `__tab--linked`, `__tab--drop-target`, `__select`, `__glyph`, `__room`, `__plain`, `__title`, `__title--name`, `__close` | A tab strip and a tab on it. A tab gives up room only until its name shows the lesser of the whole name and `--dotab-tab-name-floor`, a short name never being padded, and then the strip scrolls; the tab in front keeps its own width (its name up to 28 characters' width, never wider than the strip). In a collapsed desk (a narrow viewport) the strip carries `--names-alone` while its tabs would not fit with their glyphs, whichever of them is in front, and draws none (so a press on a tab never drops or brings back a glyph, at the price of the glyphs going a little before the tabs that are drawn would need it): the names alone, scrolling if even those do not fit; the list of its tabs keeps the glyphs and the tooltip the kind. On a desk that is not collapsed a strip always draws them. `__title` is the name as it is seen, cut with an ellipsis; `__room` around it holds the name's most and least width by unseen copies of the text (`data-text`), in the weight of the tab in front and, in the empty `__plain` before the title, in that of a tab behind, the wider of which counts; markup written by hand needs all three, and a program that sets another greatest width for a name sets `max-width` on `__room` (on `__title` it does nothing: the name always fills its room); `__title--name` marks a tab named after what it shows. Past 28 characters' width a name is cut in any strip, and every tab has its whole name as its tooltip (`tabFullName`: a tab named after what it shows says its kind first, once, so a name that already begins with it, "사업: 초격차26-1", is not given it again). The tab in front has a tinted ground, a weightier label and a line along its top, its label and its close mark in the main ink (the faint ink of a close mark behind falls under 4.5:1 on that ground); its title keeps the width of the weightier label, so in a strip with room no tab moves as another comes to the front (in a full strip the tab coming to the front takes its own width and the one leaving gives it up, so the tabs after them move). A tab in a link group carries `__tab--linked` and `data-link-slot` (0 to 7, its palette entry): its ground is the group's (`--dotab-link-N-soft`) and a line in the group's colour (`--dotab-link-N`) runs along its top, where the tab in front of no group has the accent's; in front the ground is deeper and the line 3 pixels instead of 2, with the weight and the ink of every tab in front. Its tooltip ends with the group's name ("Notes (Link group: Amber)"); for a screen reader the group is the tab's description (`aria-describedby`), so that the tab's name, which names its body too, stays its own. In forced colours, which drop the grounds, a linked tab's line is dashed, in the system's ink, and the one of the tab in front solid, in its highlight; a linked tab in front has both. A tab's element carries `data-tab-id`. |
+| `dotab-tab-strip`, `--names-alone`, `__tab`, `__tab--active`, `__tab--linked`, `__tab--dotted`, `__tab--drop-target`, `__select`, `__glyph`, `__room`, `__plain`, `__title`, `__title--name`, `__close` | A tab strip and a tab on it. A tab gives up room only until its name shows the lesser of the whole name and `--dotab-tab-name-floor`, a short name never being padded, and then the strip scrolls; the tab in front keeps its own width (its name up to 28 characters' width, never wider than the strip). In a collapsed desk (a narrow viewport) the strip carries `--names-alone` while its tabs would not fit with their glyphs, whichever of them is in front, and draws none (so a press on a tab never drops or brings back a glyph, at the price of the glyphs going a little before the tabs that are drawn would need it): the names alone, scrolling if even those do not fit; the list of its tabs keeps the glyphs and the tooltip the kind. On a desk that is not collapsed a strip always draws them. `__title` is the name as it is seen, cut with an ellipsis; `__room` around it holds the name's most and least width by unseen copies of the text (`data-text`), in the weight of the tab in front and, in the empty `__plain` before the title, in that of a tab behind, the wider of which counts; markup written by hand needs all three, and a program that sets another greatest width for a name sets `max-width` on `__room` (on `__title` it does nothing: the name always fills its room); `__title--name` marks a tab named after what it shows. Past 28 characters' width a name is cut in any strip, and every tab has its whole name as its tooltip (`tabFullName`: a tab named after what it shows says its kind first, once, so a name that already begins with it, "사업: 초격차26-1", is not given it again). The tab in front has a tinted ground, a weightier label and a line along its top, its label and its close mark in the main ink (the faint ink of a close mark behind falls under 4.5:1 on that ground); its title keeps the width of the weightier label, so in a strip with room no tab moves as another comes to the front (in a full strip the tab coming to the front takes its own width and the one leaving gives it up, so the tabs after them move). A tab in a link group carries `__tab--linked` and `data-link-slot` (0 to 7, its palette entry): its ground is the group's (`--dotab-link-N-soft`) and a line in the group's colour (`--dotab-link-N`) runs along its top, where the tab in front of no group has the accent's; in front the ground is deeper and the line 3 pixels instead of 2, with the weight and the ink of every tab in front. Its tooltip ends with the group's name ("Notes (Link group: Amber)"); for a screen reader the group is the tab's description (`aria-describedby`), so that the tab's name, which names its body too, stays its own. In forced colours, which drop the grounds, a linked tab's line is dashed, in the system's ink, and the one of the tab in front solid, in its highlight; a linked tab in front has both. Where the settings ask for the dot (`linkGroups.sign`) a linked tab carries `__tab--dotted` in place of `__tab--linked`: the ground and the line of any tab, and a `dotab-link-badge` after its name, which takes its room as the glyph does; its tooltip, its description and `data-link-slot` are the same, so `data-link-slot` alone marks a linked tab under either sign. A tab's element carries `data-tab-id`. |
 | `dotab-tab-body`, `--focused`, `__pane` | A tab's body, mounted whether shown or not (`hidden` when not). It carries `data-tab-id`. The body in front of the focused window carries `--focused`: the one printed. |
 | `dotab-tab-loading`, `dotab-tab-unknown`, `dotab-tab-failed`, `__title`, `__detail`, `__retry` | What a tab shows while its surface arrives, for a type nobody registered, and after a failure. |
 | `dotab-launcher`, `--inline`, `__toggle`, `__menu`, `__menu--entries`, `__category`, `__category-title`, `__list`, `__entry`, `__glyph`, `__label`, `__text`, `__detail`, `__empty` | The "+" and its menu, which opens inside the viewport, towards the side that has room, and scrolls when it is taller than the room. Each heading's entries are a `group` named by the heading, and the lists between the menu and its entries carry `role="none"`. An entry carries `data-tab-type`. A launcher of a program's own entries (`launcher` of the desk) is `__menu--entries`: each entry carries `data-entry-id`, its label and its muted second line (`__detail`) in `__text`, cut with an ellipsis, and an empty list shows `__empty`, a disabled entry. |
 | `dotab-menu`, `__item`, `__item--separated`, `__glyph`, `__label` | A menu of the desk (the list of a window's tabs, a tab's, a window's): drawn over the page inside the viewport, its element carrying `data-menu` (`tabs`, `tab`, `window`, `link`) and each entry `data-menu-item`. In a menu of choices the one in force is ticked and set at the house weight. |
-| `dotab-link-badge`, `--0`, `--1`, `--2`, `--3`, `--4`, `--5`, `--6`, `--7`, `--none` | A link group's colour as a round mark, by its palette entry: beside the group's name in the link control and its menu, where `--none`, an empty ring, is no group. Forced colours leave it its colour, inside a ring. A tab holds none: it wears the colour itself (`dotab-tab-strip__tab--linked`). |
+| `dotab-link-badge`, `--0`, `--1`, `--2`, `--3`, `--4`, `--5`, `--6`, `--7`, `--none` | A link group's colour as a round mark, by its palette entry: beside the group's name in the link control and its menu, where `--none`, an empty ring, is no group. Forced colours leave it its colour, inside a ring. A tab holds none, since it wears the colour itself (`dotab-tab-strip__tab--linked`), unless the settings ask for the dot. |
 | `dotab-link-control`, `--heading`, `--compact`, `__current`, `__rename`, `__button`, `__mark` | The control a surface joins, leaves, makes and renames groups with; `--heading`, compact, its label for a screen reader alone, when the window's heading draws it. In the heading of a collapsed desk it is `--compact`: one button, 32 pixels wide whether the tab is linked or not, that shows the group's mark, or a link (`__mark`) where there is none, is named by the group ("Link group: Amber") and opens a menu of the same choices. There is no field for the group's name there: a group is renamed where the control is whole. |
 | `dotab-surface` | The element a surface drawn without React is given. |
 

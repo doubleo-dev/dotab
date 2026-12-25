@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import { tabFullName, tabTitle } from '../core/tabTitle.ts';
 import { DEFAULT_EXTRA_LABELS, DEFAULT_LABELS, formatLabel, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
-import { DEFAULT_DRAG_SCOPE, dragTypes } from './context.tsx';
+import { DEFAULT_DRAG_SCOPE, dragTypes, useDotabSettings } from './context.tsx';
 import { DeskMenu, type DeskMenuItem } from './DeskMenu.tsx';
 import { paletteSlot, tabElementIds, tabGlyph, tabNameOf, type TabTypeDefinition } from './types.ts';
 
@@ -105,9 +105,10 @@ const SCROLL_STEP = 0.8;
 
 /**
  * One window's tab strip: a tab per id carrying the type glyph, the title and a close control, on
- * its link group's colour when it is in one (the group's name is in its tooltip and in its
- * description for a screen reader); HTML5 drag-and-drop to reorder within the strip and to move
- * between windows; and the trailing launcher slot.
+ * its link group's colour when it is in one, or with a dot of it after the title where the settings
+ * ask for that sign (the group's name is in its tooltip and in its description for a screen
+ * reader); HTML5 drag-and-drop to reorder within the strip and to move between windows; and the
+ * trailing launcher slot.
  *
  * A name past 28 characters' width is cut with an ellipsis; in a full strip a longer one than
  * `--dotab-tab-name-floor` is cut down to that and no further, and every tab carries its whole
@@ -133,6 +134,7 @@ const SCROLL_STEP = 0.8;
 export function TabStrip(props: TabStripProps) {
   const labels = { ...DEFAULT_LABELS, ...DEFAULT_EXTRA_LABELS, ...props.labels };
   const dragType = dragTypes(props.dragScope ?? DEFAULT_DRAG_SCOPE).tab;
+  const { sign, palette } = useDotabSettings().linkGroups;
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [scroll, setScroll] = useState<StripScroll>(FITS);
   const [listOpen, setListOpen] = useState<DOMRect | null>(null);
@@ -261,7 +263,7 @@ export function TabStrip(props: TabStripProps) {
   // changes its size (the window resized, a typeface come late); not at every scroll. A new width of
   // the row is drawn at once, in the frame that shows it. A tab's own is drawn in the next: drawn at
   // once it would resize the very tabs the observer is telling of, which a browser reports as an error.
-  const drawnKey = collapsed ? JSON.stringify([props.activeTabId, entries.map((entry) => [entry.tabId, entry.title.text, entry.glyph])]) : '';
+  const drawnKey = collapsed ? JSON.stringify([props.activeTabId, entries.map((entry) => [entry.tabId, entry.title.text, entry.glyph, sign === 'dot' && entry.group !== null])]) : '';
   useLayoutEffect(decideRoom, [decideRoom, drawnKey]);
   useEffect(() => {
     const strip = stripRef.current;
@@ -465,6 +467,7 @@ export function TabStrip(props: TabStripProps) {
         onDrop={(event) => handleDrop(event, props.tabIds.length)}
       >
         {entries.map(({ tabId, title, tooltip, glyph, group }, index) => {
+          const slot = group === null ? undefined : paletteSlot(group.paletteIndex, palette.length);
           const active = tabId === props.activeTabId;
           const ids = props.idPrefix === undefined ? null : tabElementIds(props.idPrefix, tabId);
           return (
@@ -477,7 +480,7 @@ export function TabStrip(props: TabStripProps) {
               aria-controls={ids?.body}
               tabIndex={tabId === tabbable ? 0 : -1}
               data-tab-id={tabId}
-              data-link-slot={group === null ? undefined : paletteSlot(group.paletteIndex)}
+              data-link-slot={slot}
               onKeyDown={(event) => handleTabKeyDown(event, tabId)}
               // The tab the keyboard is on is the strip's stop, however it came there (a menu, a move).
               onFocus={() => {
@@ -500,7 +503,7 @@ export function TabStrip(props: TabStripProps) {
               className={[
                 'dotab-tab-strip__tab',
                 active ? 'dotab-tab-strip__tab--active' : '',
-                group === null ? '' : 'dotab-tab-strip__tab--linked',
+                group === null ? '' : sign === 'dot' ? 'dotab-tab-strip__tab--dotted' : 'dotab-tab-strip__tab--linked',
                 dropIndex === index ? 'dotab-tab-strip__tab--drop-target' : '',
               ].filter(Boolean).join(' ')}
               draggable
@@ -526,6 +529,7 @@ export function TabStrip(props: TabStripProps) {
                   <span className="dotab-tab-strip__plain" data-text={title.text} aria-hidden="true" />
                   <span className={`dotab-tab-strip__title${title.named ? ' dotab-tab-strip__title--name' : ''}`}>{title.text}</span>
                 </span>
+                {slot !== undefined && sign === 'dot' && <span className={`dotab-link-badge dotab-link-badge--${slot}`} aria-hidden="true" />}
               </button>
               <button
                 type="button"

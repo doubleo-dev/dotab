@@ -1,0 +1,13 @@
+{
+  "$schema": "../../dotab.config.schema.json",
+  "theme": { "accent": { "dark": "#7aa2f7", "light": "#1d4ed8" } },
+  "linkGroups": {
+    "sign": "tab",
+    "palette": [
+      { "name": { "en": "Buoy", "ko": "부표" }, "colour": { "dark": "#ff6b5e", "light": "#c81e1e" } },
+      { "name": { "en": "Kelp", "ko": "해초" }, "colour": { "dark": { "colour": "#5fbf77", "ground": "#1d3324" }, "light": { "colour": "#2f9e4f", "ground": "#dcf5e3" } } },
+      { "name": { "en": "Sand", "ko": "모래" }, "colour": "#ffff00" },
+      { "name": { "en": "Night", "ko": "밤" }, "colour": "#000000" }
+    ]
+  }
+}

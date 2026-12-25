@@ -1,10 +1,13 @@
 // The same desk in a page that is not a React program: the top bar is markup, the tabs' surfaces
 // are drawn with the DOM, and the theme is two plain functions.
-import { applyTheme, mountDesk, readStoredTheme, toggleTheme, type PlainTabType, type SurfaceContext, type TabHandle } from 'dotab/vanilla';
+import { applyTheme, mountDesk, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext, type TabHandle } from 'dotab/vanilla';
 import { ko } from 'dotab/locales';
 import 'dotab/styles.css';
 import 'dotab/styles/base.css';
 
+import dots from '../settings/dots.json';
+import harbour from '../settings/harbour.json';
+import plum from '../settings/plum.json';
 import './demo.css';
 
 const THEME = { storageKey: 'dotab.demo.theme' };
@@ -76,12 +79,19 @@ const about: PlainTabType<PlainState> = {
   },
 };
 
+// `?settings=plum`, `harbour` or `dots`: the object parsed from a settings file, handed over as it is;
+// `?locale=ko` gives the desk its Korean words, and its groups their Korean names, though the page
+// says it is English.
+const search = new URLSearchParams(window.location.search);
+const asked = search.get('settings');
+
 const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   types: [counter, about],
   categories: [{ id: 'plain', title: 'Plain' }],
   storageKey: 'dotab.demo.plain.v1',
-  // `?locale=ko` gives the desk its Korean words.
-  labels: new URLSearchParams(window.location.search).get('locale') === 'ko' ? ko : undefined,
+  settings: (asked === 'plum' ? plum : asked === 'dots' ? dots : asked === 'harbour' ? harbour : undefined) as DotabSettingsFile | undefined,
+  locale: search.get('locale') ?? undefined,
+  labels: search.get('locale') === 'ko' ? ko : undefined,
   // A counter links with others from its window's heading; a new group starts from its count.
   linkControl: (tab) => (tab.typeId === 'counter' ? { scope: null, shared: () => ({ count: tab.state?.count ?? 0 }) } : null),
 });

@@ -214,6 +214,26 @@ describe('openLinkedBeside', () => {
     assert.deepEqual(tints, [7, 6, 5, 4, 3, 2, 1, 7, 6]);
   });
 
+  test("a palette of the program's own gives a named link one of its tints, the last the fewest hold, and an unnamed one its name and first free tint", () => {
+    const palette = ['Red', 'Blue', 'Team'];
+    let desk = createLinkGroupWithTab(withList(), { tabId: LIST, scope: null, shared: { item: 0, page: null }, palette });
+    const made: [string, number][] = [];
+    for (const name of ['A', null, 'B', null, 'C']) {
+      desk = openTab(desk, { typeId: 'editor' }, TYPES);
+      const list = desk.focusedTabId!;
+      desk = openLinkedBeside(desk, args(1, { tabId: list, name, palette }), TYPES);
+      const group = linkGroupOf(desk, list)!;
+      made.push([group.name, group.paletteIndex]);
+    }
+    assert.deepEqual(made, [['A', 2], ['Blue', 1], ['B', 2], ['Red 2', 0], ['C', 1]]);
+    const older = { ...desk, linkGroups: desk.linkGroups.slice(0, 1).map((held) => ({ ...held, paletteIndex: 5 })) };
+    const last = openTab(older, { typeId: 'editor' }, TYPES);
+    const beside = openLinkedBeside(last, args(1, { tabId: last.focusedTabId!, name: 'D', palette }), TYPES);
+    assert.equal(linkGroupOf(beside, last.focusedTabId!)!.paletteIndex, 1, 'a place past the end of the palette holds the tint it is drawn with');
+    const [group] = openLinkedBeside(withList(), args(1, { name: null, palette, names: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] }), TYPES).linkGroups;
+    assert.equal(group!.name, 'A', 'names given with the call win');
+  });
+
   test('a single-instance type open elsewhere is not opened twice: it comes forward there and joins the list', () => {
     const alone = withList();
     const beside = splitWindowWithTab(alone, { windowId: listWindows(alone.tree)[0]!.id, direction: 'row', typeId: 'notes' }, TYPES);

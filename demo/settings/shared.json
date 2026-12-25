@@ -1,0 +1,6 @@
+{
+  "linkGroups": {
+    "sign": "circle",
+    "palette": [{ "name": { "en": "Orders", "ko": "보라" } }, {}, {}]
+  }
+}

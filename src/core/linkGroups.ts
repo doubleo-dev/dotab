@@ -21,7 +21,7 @@
  */
 
 import { sameValue } from './equality.ts';
-import { LINK_GROUP_PALETTE, allocatePaletteName, type PaletteName } from './palette.ts';
+import { LINK_GROUP_PALETTE, allocatePaletteName, paletteSlot, type PaletteName } from './palette.ts';
 import { findTab, type LinkGroup, type Session, type TabRecord } from './session.ts';
 
 /** The group holding `tabId`, or `null` when the tab is linked to none. */
@@ -95,6 +95,13 @@ export interface CreateLinkGroupArgs<G = unknown> {
    * given, or when the list is not eight names long.
    */
   readonly names?: readonly string[];
+  /**
+   * A palette of the program's own in place of the eight, when no `names` are given: the name of each
+   * tint, as many as there are. The new group takes the tint the fewest groups hold, the first of
+   * them, whatever those groups are called; a name another group has already is given a number.
+   * `linkGroupNamesFor` makes it from the settings.
+   */
+  readonly palette?: readonly string[];
 }
 
 /**
@@ -114,6 +121,18 @@ function allocateName(existing: readonly LinkGroup[], names: readonly string[] |
   }
 }
 
+/** The name and tint of a new group from a palette of the program's own: the tint first, then a free name for it. */
+function allocateTint(existing: readonly LinkGroup[], palette: readonly string[]): PaletteName {
+  const held = palette.map((_name, index) => existing.filter((group) => paletteSlot(group.paletteIndex, palette.length) === index).length);
+  const fewest = Math.min(...held);
+  const paletteIndex = held.indexOf(fewest);
+  const taken = new Set(existing.map((group) => group.name));
+  for (let number = fewest + 1; ; number += 1) {
+    const name = number === 1 ? palette[paletteIndex]! : `${palette[paletteIndex]} ${number}`;
+    if (!taken.has(name)) return { name, paletteIndex };
+  }
+}
+
 /**
  * Creates a fresh group with an allocated palette name (in the language of `names` when given),
  * moves the tab into it, and prunes whatever group it emptied by leaving. A tab that is not open
@@ -128,7 +147,9 @@ export function createLinkGroupWithTab<S, G>(session: Session<S, G>, args: Creat
   const left = setTabLinkGroup(session, { tabId: args.tabId, groupId: null });
   const group: LinkGroup<G> = {
     id,
-    ...allocateName(left.linkGroups, args.names),
+    ...(args.names === undefined && args.palette !== undefined && args.palette.length > 0
+      ? allocateTint(left.linkGroups, args.palette)
+      : allocateName(left.linkGroups, args.names)),
     scope: args.scope ?? null,
     members: [args.tabId],
     shared: args.shared,

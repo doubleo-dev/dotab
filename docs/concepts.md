@@ -165,7 +165,8 @@ without reading; the group's name is in each tab's tooltip and in its descriptio
 screen reader. A new group is named in the interface's language: each label set holds the eight
 names (`linkGroupNames`; 호박, 하늘, 보라 … in Korean), and the desk's link control hands them to
 `createLinkGroupWithTab` as `names`. A group keeps the name it was given when the language changes,
-and a tint already held under its English name is passed over. A group may be scoped to one thing (a document, a dataset); a tab's link control offers
+and a tint already held under its English name is passed over. A program's settings (`docs/look.md`,
+"Settings") may give a palette of its own, of one to eight names and colours, in place of the eight. A group may be scoped to one thing (a document, a dataset); a tab's link control offers
 only groups over the same thing, and two groups over the same thing are permitted, because a
 person comparing two regions of one document wants two independent cursors. `rescopeLinkGroup`
 turns a whole group to another thing at once.
@@ -200,7 +201,7 @@ of the dividers: half of a plane of 2,400 pixels counts as 1,200.
 
 **The link is marked by its id alone**: `beside-N`, where a group a person makes is `lg-N`. It takes
 the list's name, numbered where another group has the name ("Orders 2"), and the last tint no other
-group holds, since groups made by hand take the first. The session gains no field, so a build that
+group holds, since groups made by hand take the first; with a settings file, of the program's own palette. The session gains no field, so a build that
 knows nothing of this reads it. A list closed and opened again finds its link by that mark, that name
 and the scope (`standingBesideLink`); a group a person made, or renamed, is not found and is left as
 it is. A list that is itself in a group over another scope leaves that group when an item opens beside

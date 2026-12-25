@@ -130,6 +130,8 @@ export interface UseDotabSessionOptions<S = unknown, G = unknown> {
    * reference when the rule already holds.
    */
   readonly reconcile?: (session: Session<S, G>) => Session<S, G>;
+  /** The palette a new link group is named from when the call names none (`CreateLinkGroupArgs.palette`), asked as the group is made, by the link control or beside a list. */
+  readonly linkGroupPalette?: () => CreateLinkGroupArgs['palette'];
   /** Called after every change, with the session as it now stands. */
   readonly onChange?: (session: Session<S, G>) => void;
 }
@@ -195,7 +197,10 @@ export function useDotabSession<S = unknown, G = unknown>(options: UseDotabSessi
     moveTab: (args) => dispatch((prev) => moveTab(prev, args)),
     moveTabIntoSplit: (args) => dispatch((prev) => moveTabIntoSplit(prev, args)),
     splitWindowWithTab: (args) => dispatch((prev) => splitWindowWithTab(prev, args, lookup)),
-    openListItem: (args) => dispatch((prev) => openListItem(prev, args, lookup)),
+    openListItem: (args) => {
+      const palette = latest.current.linkGroupPalette?.();
+      dispatch((prev) => openListItem(prev, { palette, ...args }, lookup));
+    },
     splitWindow: (windowId, direction) => dispatch((prev) => splitWindowEmpty(prev, { windowId, direction })),
     swapWindows: (sourceWindowId, targetWindowId) =>
       dispatch((prev) => swapWindows(prev, { sourceWindowId, targetWindowId })),
@@ -209,7 +214,10 @@ export function useDotabSession<S = unknown, G = unknown>(options: UseDotabSessi
           : setTabState(prev, { tabId, state }),
       ),
     setTabLinkGroup: (tabId, groupId) => dispatch((prev) => setTabLinkGroup(prev, { tabId, groupId })),
-    createLinkGroupWithTab: (args) => dispatch((prev) => createLinkGroupWithTab(prev, args)),
+    createLinkGroupWithTab: (args) => {
+      const palette = latest.current.linkGroupPalette?.();
+      dispatch((prev) => createLinkGroupWithTab(prev, { palette, ...args }));
+    },
     renameLinkGroup: (groupId, name) => dispatch((prev) => renameLinkGroup(prev, { groupId, name })),
     driveLinkGroup: (tabId, shared) =>
       dispatch((prev) =>

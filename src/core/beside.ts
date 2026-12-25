@@ -180,6 +180,12 @@ export interface ListItemArgs<S = unknown, G = unknown> {
   readonly name?: string | null;
   /** The palette's names in the interface's language, for a link without a list's name; see `CreateLinkGroupArgs`. */
   readonly names?: readonly string[];
+  /**
+   * The program's own palette, a name for each tint (`linkGroupNamesFor` makes it from the settings):
+   * a link with a list's name takes one of its tints, one without takes its name from it too; see
+   * `CreateLinkGroupArgs`. The desk's own actions give that of its settings.
+   */
+  readonly palette?: readonly string[];
 }
 
 /** The tabs `items` with the title given for the item they show; as they are when none is given. */
@@ -203,8 +209,9 @@ function createBesideLink<S, G>(session: Session<S, G>, args: ListItemArgs<S, G>
   // cannot hand its id, and the transient state kept under it, to the link that replaces it.
   const number = 1 + session.linkGroups.reduce((most, group) => Math.max(most, Number(BESIDE_ID.exec(group.id)?.[1] ?? 0)), 0);
   const left = setTabLinkGroup(session, { tabId: args.tabId, groupId: null });
-  const holders = LINK_GROUP_PALETTE.map(() => 0);
-  for (const group of left.linkGroups) holders[paletteSlot(group.paletteIndex)]! += 1;
+  const palette = args.palette !== undefined && args.palette.length > 0 ? args.palette : LINK_GROUP_PALETTE;
+  const holders = palette.map(() => 0);
+  for (const group of left.linkGroups) holders[paletteSlot(group.paletteIndex, palette.length)]! += 1;
   const taken = new Set(left.linkGroups.map((group) => group.name));
   let free = name;
   for (let round = 2; taken.has(free); round += 1) free = `${name} ${round}`;
@@ -248,7 +255,7 @@ export function openLinkedBeside<S, G>(session: Session<S, G>, args: OpenLinkedB
   let linked: Session<S, G>;
   if (link !== null) linked = driveLinkGroup(session, { tabId, shared: args.shared(link.shared, false) });
   else if (name !== '') linked = createBesideLink(session, args, scope, name);
-  else linked = createLinkGroupWithTab(session, { tabId, scope, shared: args.shared(null, false), names: args.names });
+  else linked = createLinkGroupWithTab(session, { tabId, scope, shared: args.shared(null, false), names: args.names, palette: args.palette });
 
   let next = splitWindowWithTab(
     linked,

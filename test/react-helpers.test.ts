@@ -66,6 +66,11 @@ describe('tabGlyph', () => {
 });
 
 describe('paletteSlot', () => {
+  test('a palette of fewer entries is counted in its own length, the last entry included', () => {
+    assert.deepEqual([0, 1, 2, 3, 7, -1].map((index) => paletteSlot(index, 3)), [0, 1, 2, 0, 1, 2]);
+    assert.equal(paletteSlot(5, 1), 0);
+  });
+
   test('an index within the eight tints is its own slot', () => {
     for (let index = 0; index < 8; index += 1) assert.equal(paletteSlot(index), index);
   });

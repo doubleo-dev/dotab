@@ -1,0 +1,7 @@
+{
+  "theme": { "accent": "greenish" },
+  "linkGroups": {
+    "sign": "circle",
+    "palette": [{ "name": "Kept", "colour": "#12345" }, { "colour": "#0ea5e9" }]
+  }
+}

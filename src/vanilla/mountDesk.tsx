@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 
 import type { DecodeOptions, SessionStore } from '../core/persistence.ts';
 import type { Session, TabRecord } from '../core/session.ts';
+import type { DotabSettingsFile } from '../core/settings.ts';
 import { pageTopics, type TopicBus } from '../core/topics.ts';
 import type { DotabAllLabels } from '../locales/labels.ts';
 import { useDotab } from '../react/context.tsx';
@@ -55,6 +56,13 @@ export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskPro
   readonly initialSession?: () => Session<S, G> | null | undefined;
   /** The words of the desk in the page's language (`ko` of `dotab/locales`, say); any left out are English. */
   readonly labels?: Partial<DotabAllLabels>;
+  /**
+   * The program's settings, as the object parsed from its file (`dotab.config.json`): the theme's
+   * colour, the link groups' names and colours, a tab's sign. See `DotabProviderProps.settings`.
+   */
+  readonly settings?: DotabSettingsFile;
+  /** The interface's language, for the names of the settings; the document's `lang` unless given. */
+  readonly locale?: string;
   /** Which types the launcher offers; see `DeskProps.offers`. */
   readonly offers?: (type: PlainTabType<S, G>) => boolean;
   /**
@@ -157,6 +165,8 @@ export function mountDesk<S = unknown, G = unknown>(container: HTMLElement, opti
         store={options.store}
         initialSession={options.initialSession}
         labels={options.labels}
+        settings={options.settings}
+        locale={options.locale}
         topics={topics}
       >
         <Bridge<S, G> report={report} />

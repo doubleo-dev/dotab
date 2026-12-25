@@ -37,8 +37,11 @@ export function allocatePaletteName(
   }
 }
 
-/** The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds. */
-export function paletteSlot(paletteIndex: number): number {
+/**
+ * The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it
+ * holds; as one of the first `size`, for a palette of the settings that has fewer.
+ */
+export function paletteSlot(paletteIndex: number, size = 8): number {
   const index = Number.isFinite(paletteIndex) ? Math.trunc(paletteIndex) : 0;
-  return ((index % 8) + 8) % 8;
+  return ((index % size) + size) % size;
 }

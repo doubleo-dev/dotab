@@ -41,6 +41,17 @@ The model: plain data and pure functions, with no React and no DOM.
 - **`RenderPlan`** (interface): What the desk draws: the session's own tree, or the one strip that stands for it under the breakpoint.
 - **`sessionWindowId(session, windowId)`** (function): A window id of a render plan as the session knows it: the collapsed strip's becomes its home window's.
 
+### `src/core/colour.ts`
+
+- **`Colour`** (interface): A colour as red, green and blue from 0 to 255, and its opacity from 0 to 1.
+- **`contrast(a, b)`** (function): The contrast between two opaque colours, from 1 to 21.
+- **`formatColour(props)`** (function): A colour as a stylesheet writes it: `#rrggbb`, or `rgba(…)` when it is not opaque.
+- **`fromLch(lch)`** (function): The colour of a lightness, chroma and hue, in whole channels: as strong as asked, or as strong as a screen shows at that lightness.
+- **`layOver(colour, ground)`** (function): A colour laid over an opaque ground, as a browser composites it: in whole channels.
+- **`Lch`** (interface): A colour as a person sees it: its lightness from 0 to 1, how strong it is, and its hue in degrees.
+- **`parseColour(value)`** (function): A colour as a file writes it, or `null` for anything else: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, and `rgb(…)` or `rgba(…)` of whole numbers from 0 to 255, their opacity from 0 to 1.
+- **`toLch(props)`** (function): An opaque colour's lightness, chroma and hue.
+
 ### `src/core/dropZone.ts`
 
 - **`DROP_EDGE_FRACTION`** (constant): The fraction of the body's width or height, from each edge, that reads as that edge.
@@ -78,7 +89,7 @@ The model: plain data and pure functions, with no React and no DOM.
 - **`allocatePaletteName(existing, palette)`** (function): The next auto-assigned name and tint: palette entries in order, recycling with a numeric suffix past the end ("Amber 2"), skipping any name an existing holder already has (renames and pruning can leave gaps, and the first free name wins).
 - **`LINK_GROUP_PALETTE`** (constant): The fixed ordered palette names and tints are drawn from. Colour words rather than letters, so a person can see which tabs move together without reading. The stylesheet's `--dotab-link-0` … `--dotab-link-7` are these eight, in this order.
 - **`PaletteName`** (interface): A name and the palette entry its tint is drawn from.
-- **`paletteSlot(paletteIndex)`** (function): The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds.
+- **`paletteSlot(paletteIndex, size)`** (function): The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds; as one of the first `size`, for a palette of the settings that has fewer.
 
 ### `src/core/persistence.ts`
 
@@ -128,6 +139,25 @@ The model: plain data and pure functions, with no React and no DOM.
 - **`TabTypeLookup`** (type): The registry as the model sees it: a type's rule, or nothing for an id nobody registered.
 - **`TabTypeRule`** (interface): What the session operations need to know of a tab type.
 - **`updateTabState(session, args)`** (function): `setTabState` from the state the tab holds now.
+
+### `src/core/settings.ts`
+
+- **`AccentColours`** (interface): The accent's family in one theme, as a stylesheet writes each colour.
+- **`AccentInFile`** (interface): The theme's colour in one theme, with any of its derived colours given outright.
+- **`DEFAULT_SETTINGS`** (constant): dotab's own look, which `tokens.css` holds too (`test/settings.test.ts` holds the two together).
+- **`DotabSettings`** (interface): The settings, read: complete, and every colour checked.
+- **`DotabSettingsFile`** (interface): The settings as the file writes them; everything may be left out.
+- **`LinkColourInFile`** (interface): A link group's colour in one theme, with what is drawn from it given outright.
+- **`LinkGroupColours`** (interface): What a link group is drawn with in one theme: its line (and its dot), and its tabs' ground.
+- **`LinkGroupInFile`** (interface): An entry of the palette as the file writes it.
+- **`linkGroupNamesFor(settings, language, own)`** (function): The names new link groups are given (`palette` of `createLinkGroupWithTab`), one for each entry, in `language` (a tag as a page gives it, `ko` or `ko-KR`). An entry named in other languages alone gives its English name, else its first; one with no name of its own takes the label set's, `own`.
+- **`LinkGroupSetting`** (interface): An entry of the palette, read.
+- **`LinkSign`** (type): How a tab shows its link group: by its own ground and line (`tab`), or by a dot after its name (`dot`).
+- **`MovedColour`** (interface): A colour of the file that is drawn lighter or darker than it was given, so that it stands out in one theme.
+- **`PerTheme`** (type): One value for both themes, or one for each; a theme left out takes the other's.
+- **`readSettings(input, own)`** (function): The settings of a file as dotab uses them, and every entry of it that could not be used. Takes anything: `undefined` is dotab's own look with no problem to tell, and nothing makes it throw. What is left out is dotab's own, and so is what cannot be used, that entry alone; an entry of the palette falls back to dotab's own of the same place. A palette holds one to eight entries, and is as long as it is: with three, the fourth group takes the first entry's colour and is named after it with a number. `moved` lists the colours of the file that are drawn lighter or darker than they were given: no problem, but not what the file says. `own` is the label set's names (`linkGroupNames`), which the entries without a name take: one of them that another entry has too is told as any shared name is. The English ones are always looked at.
+- **`SettingsProblem`** (interface): An entry of the file that could not be used, and what was done instead.
+- **`settingsProperties(settings)`** (function): The custom properties the settings are drawn through, by name: `--dotab-dark-accent`, `--dotab-light-link-3-soft` and so on, one of each kind per theme, which the tokens of `tokens.css` read. `applySettings` sets them; a program that builds its own stylesheet may write them into a `:root` block instead.
 
 ### `src/core/tabTitle.ts`
 
@@ -180,7 +210,7 @@ The provider, the desk, the top bar and the hooks.
 
 ### `src/core/palette.ts`
 
-- **`paletteSlot(paletteIndex)`** (function): The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds.
+- **`paletteSlot(paletteIndex, size)`** (function): The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds; as one of the first `size`, for a palette of the settings that has fewer.
 
 ### `src/react/Desk.tsx`
 
@@ -230,7 +260,7 @@ The provider, the desk, the top bar and the hooks.
 
 - **`readTabDrag(dataTransfer, type)`** (function): A dragged tab as its payload carries it: the window it left and its id. `null` for a payload of another kind, or of another desk (whose type differs, so nothing is read).
 - **`tabDragPayload(fromWindowId, tabId)`** (function): A dragged tab's payload: the window it leaves and its id, as JSON, so an id may hold any character.
-- **`TabStrip(props)`** (function): One window's tab strip: a tab per id carrying the type glyph, the title and a close control, on its link group's colour when it is in one (the group's name is in its tooltip and in its description for a screen reader); HTML5 drag-and-drop to reorder within the strip and to move between windows; and the trailing launcher slot. A name past 28 characters' width is cut with an ellipsis; in a full strip a longer one than `--dotab-tab-name-floor` is cut down to that and no further, and every tab carries its whole name as its tooltip. When the tabs do not fit even so the strip scrolls: a button at each end scrolls it back and on (the wheel does too), and a button lists every tab of the window, with their count, to bring one to the front. In a collapsed desk a strip whose tabs would not fit with their glyphs, whichever of them is in front, draws the names alone, and scrolls if even those do not fit. The "+" stands outside the scrolling part, always in view, and the tab that comes to the front is scrolled into view. From the keyboard the strip is one stop of the Tab order, as the WAI-ARIA tabs pattern has it: the tab in front takes the focus, Left and Right move it along the strip (Home and End to its ends), Enter or Space brings the tab holding it to the front, and Delete closes it. A tab names its body (`aria-controls`), and the strip is named after its window. A tab's menu (`tabMenu`) opens at the pointer by its other button, and at the tab by Shift+F10 or the Menu key. The mouse's middle button pressed and released on one tab closes that tab, as its close control does, without bringing it to the front first. Presentation only: every mutation is a callback the session hook hands down; the local state is the drop-target highlight, the strip's scroll, the tab the keyboard is on and which menu is open.
+- **`TabStrip(props)`** (function): One window's tab strip: a tab per id carrying the type glyph, the title and a close control, on its link group's colour when it is in one, or with a dot of it after the title where the settings ask for that sign (the group's name is in its tooltip and in its description for a screen reader); HTML5 drag-and-drop to reorder within the strip and to move between windows; and the trailing launcher slot. A name past 28 characters' width is cut with an ellipsis; in a full strip a longer one than `--dotab-tab-name-floor` is cut down to that and no further, and every tab carries its whole name as its tooltip. When the tabs do not fit even so the strip scrolls: a button at each end scrolls it back and on (the wheel does too), and a button lists every tab of the window, with their count, to bring one to the front. In a collapsed desk a strip whose tabs would not fit with their glyphs, whichever of them is in front, draws the names alone, and scrolls if even those do not fit. The "+" stands outside the scrolling part, always in view, and the tab that comes to the front is scrolled into view. From the keyboard the strip is one stop of the Tab order, as the WAI-ARIA tabs pattern has it: the tab in front takes the focus, Left and Right move it along the strip (Home and End to its ends), Enter or Space brings the tab holding it to the front, and Delete closes it. A tab names its body (`aria-controls`), and the strip is named after its window. A tab's menu (`tabMenu`) opens at the pointer by its other button, and at the tab by Shift+F10 or the Menu key. The mouse's middle button pressed and released on one tab closes that tab, as its close control does, without bringing it to the front first. Presentation only: every mutation is a callback the session hook hands down; the local state is the drop-target highlight, the strip's scroll, the tab the keyboard is on and which menu is open.
 - **`TabStripProps`** (interface): What a tab strip takes: its window's tab ids, the records and groups to draw them from, and a callback for each thing a person does to a tab.
 
 ### `src/react/TopBar.tsx`
@@ -264,6 +294,7 @@ The provider, the desk, the top bar and the hooks.
 - **`useDotab()`** (function): The desk's handle: the session and every operation over it. For the program's own chrome (a top bar button that opens a tab, a menu that lists the open ones). A tab's surface asks for its own tab with `useTab` instead. Throws outside a `DotabProvider`.
 - **`useDotabEnvironment()`** (function): The provider's environment. Throws outside a `DotabProvider`.
 - **`useDotabLabels()`** (function): The words in use: the provider's, or English outside one, so the plain building blocks (a top bar, a theme toggle) work in a page that has no desk at all.
+- **`useDotabSettings()`** (function): The settings in force: the provider's, or dotab's own look without any and outside one.
 - **`useTopics()`** (function): The topic bus in use: the provider's, which is the page's own unless the provider was handed another, and the page's own outside a provider. A refresh button therefore reaches the desk's tabs wherever on the page it is drawn, and works in a page that has no desk.
 
 ### `src/react/linkedStore.ts`
@@ -318,6 +349,10 @@ The provider, the desk, the top bar and the hooks.
 - **`COLLAPSE_MEDIA_QUERY`** (constant): The desk's collapse breakpoint: the SAME 767px threshold as the `@media (max-width: 767px)` block of the stylesheet, restated here as a `matchMedia` query so the desk's collapse and the top bar's own narrow layout cannot drift apart.
 - **`useViewportCollapsed(query)`** (function): Whether the viewport is below the collapse breakpoint. The flag is the ONLY thing the desk reads: the collapsed rendering itself is `projectSession`'s pure projection. `null` never collapses, for a desk that sits in a place of fixed size.
 
+### `src/settings.ts`
+
+- **`applySettings(settings, root)`** (function): Draws the page with `settings` (of `readSettings`) and returns the way to take them away again. The desk does this itself with the settings it is handed; call it for a page that has no desk, or before the first paint, as with `applyTheme`. Applied more than once, the latest is drawn, and the one before it again when that is taken away. The properties stand on the document element, where the tokens are computed: on an element inside the page they would change nothing. `root` names that of another document (a frame's). Both themes are set at once, so a change of theme, and paper, need nothing more. A token a program's own sheet sets (`--dotab-accent`) wins over the settings, as it does over the sheet's default.
+
 ### `src/theme.ts`
 
 - **`applyTheme(theme)`** (function): Puts the theme on the document element, where the stylesheet reads it.
@@ -346,6 +381,15 @@ The desk for a page that is not a React program, and the theme as plain function
 
 - **`createLocalStorageStore(key, options)`** (function): A store over `localStorage` under one key (or over the `storage` handed in). The storage is looked up at each call, never at creation, so a module that makes its store at import time loads where there is no `localStorage` at all.
 - **`createMemoryStore(initial)`** (function): A store that keeps the session in memory: for tests, and for a desk that should not outlive its page.
+
+### `src/core/settings.ts`
+
+- **`DotabSettings`** (interface): The settings, read: complete, and every colour checked.
+- **`DotabSettingsFile`** (interface): The settings as the file writes them; everything may be left out.
+- **`linkGroupNamesFor(settings, language, own)`** (function): The names new link groups are given (`palette` of `createLinkGroupWithTab`), one for each entry, in `language` (a tag as a page gives it, `ko` or `ko-KR`). An entry named in other languages alone gives its English name, else its first; one with no name of its own takes the label set's, `own`.
+- **`MovedColour`** (interface): A colour of the file that is drawn lighter or darker than it was given, so that it stands out in one theme.
+- **`readSettings(input, own)`** (function): The settings of a file as dotab uses them, and every entry of it that could not be used. Takes anything: `undefined` is dotab's own look with no problem to tell, and nothing makes it throw. What is left out is dotab's own, and so is what cannot be used, that entry alone; an entry of the palette falls back to dotab's own of the same place. A palette holds one to eight entries, and is as long as it is: with three, the fourth group takes the first entry's colour and is named after it with a number. `moved` lists the colours of the file that are drawn lighter or darker than they were given: no problem, but not what the file says. `own` is the label set's names (`linkGroupNames`), which the entries without a name take: one of them that another entry has too is told as any shared name is. The English ones are always looked at.
+- **`SettingsProblem`** (interface): An entry of the file that could not be used, and what was done instead.
 
 ### `src/core/topics.ts`
 
@@ -378,6 +422,10 @@ The desk for a page that is not a React program, and the theme as plain function
 ### `src/react/useDotabSession.ts`
 
 - **`DotabActions`** (interface): Everything a program does to its desk. The functions keep their identity for the life of the provider, so they can be handed down, kept in effects and compared without a second thought; `DotabHandle` adds the session they act on.
+
+### `src/settings.ts`
+
+- **`applySettings(settings, root)`** (function): Draws the page with `settings` (of `readSettings`) and returns the way to take them away again. The desk does this itself with the settings it is handed; call it for a page that has no desk, or before the first paint, as with `applyTheme`. Applied more than once, the latest is drawn, and the one before it again when that is taken away. The properties stand on the document element, where the tokens are computed: on an element inside the page they would change nothing. `root` names that of another document (a frame's). Both themes are set at once, so a change of theme, and paper, need nothing more. A token a program's own sheet sets (`--dotab-accent`) wins over the settings, as it does over the sheet's default.
 
 ### `src/theme.ts`
 

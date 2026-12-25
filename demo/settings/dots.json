@@ -1,0 +1,4 @@
+{
+  "$schema": "../../dotab.config.schema.json",
+  "linkGroups": { "sign": "dot" }
+}

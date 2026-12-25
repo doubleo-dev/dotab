@@ -111,6 +111,25 @@ export type {
 export { LINK_GROUP_PALETTE, allocatePaletteName, paletteSlot } from './palette.ts';
 export type { PaletteName } from './palette.ts';
 
+export { DEFAULT_SETTINGS, linkGroupNamesFor, readSettings, settingsProperties } from './settings.ts';
+export type {
+  AccentColours,
+  AccentInFile,
+  DotabSettings,
+  DotabSettingsFile,
+  LinkColourInFile,
+  LinkGroupColours,
+  LinkGroupInFile,
+  LinkGroupSetting,
+  LinkSign,
+  MovedColour,
+  PerTheme,
+  SettingsProblem,
+} from './settings.ts';
+
+export { contrast, formatColour, fromLch, layOver, parseColour, toLch } from './colour.ts';
+export type { Colour, Lch } from './colour.ts';
+
 export {
   COLLAPSED_WINDOW_ID,
   collapsedDropTarget,

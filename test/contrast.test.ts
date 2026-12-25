@@ -35,7 +35,9 @@ interface Colour {
   readonly alpha: number;
 }
 
-function parse(value: string): Colour {
+/** A token's value, or, for one the settings may give (`var(--dotab-dark-accent, #4fd1c5)`), the one it has without them. */
+function parse(given: string): Colour {
+  const value = /^var\(--dotab-[a-z0-9-]+, (.+)\)$/.exec(given)?.[1] ?? given;
   const hex = /^#([0-9a-f]{6})$/i.exec(value);
   if (hex) {
     const digits = hex[1]!;
@@ -230,6 +232,13 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
 
     test("the glyph's letters read at 4.5:1 on the box they stand in, which is opaque on any tab", () => {
       for (const ink of [STRIP.behind.label, STRIP.front.label]) holds(ink, "the glyph's box", colour('--dotab-bg-panel-muted'), 4.5);
+    });
+
+    test("the outline of a tab a drag would drop on stands at 3:1: on a tab behind, and on the tab in front", () => {
+      const inkOf = (selector: string, property: string) => /var\((--dotab-[a-z-]+)\)/.exec(ruleOf(selector).get(property) ?? '')?.[1] ?? 'none';
+      const target = '.dotab-tab-strip__tab--drop-target';
+      const front = inkOf(`.dotab-tab-strip__tab--active${target}`, 'outline-color');
+      for (const [name, ground] of Object.entries(headings)) holds(fronts.includes(name) ? front : inkOf(target, 'outline'), name, ground, 3);
     });
 
     test("a linked tab's line, in its group's strong tone, stands at 3:1 on its ground, behind and in front", () => {
