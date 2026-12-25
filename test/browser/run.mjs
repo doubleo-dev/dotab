@@ -1916,6 +1916,16 @@ const suites = {
     await page.frames();
     rec.check('compact.escape', 'Escape closes the menu and gives the keyboard back to the button, with nothing changed',
       await menu() === null && await page.evaluate(`document.activeElement === ${button}`) && same(await inGroup(), [['Amber', ['tab-1', 'tab-2']], ['Cyan', ['tab-3']]]), await inGroup());
+    // The button pressed twice with the pointer: the second press closes what the first opened.
+    const at = await page.evaluate(`(() => { const r = ${button}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    const presses = [];
+    for (let press = 0; press < 2; press += 1) {
+      await page.mouse('mousePressed', ...at);
+      await page.mouse('mouseReleased', ...at);
+      await page.frames();
+      presses.push([await menu() !== null, await page.evaluate(`document.activeElement === ${button}`)]);
+    }
+    rec.check('compact.second-press', 'a press opens the menu, and a second one closes it and leaves the keyboard on the button', same(presses, [[true, false], [false, true]]), presses);
     const choose = async (id) => {
       await page.evaluate(`${button}.click()`);
       await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="link"]')`);
