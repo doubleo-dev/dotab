@@ -83,16 +83,16 @@
   --dotab-tab-name-floor: 8em;
 
   /* The link groups' colours, pastels a person tells apart without reading: eight, in the order of
-     the palette's names (Amber, Cyan, Violet, Lime, Rose, Slate, Teal, Coral). A mid tone of each is
-     the line along the foot of a linked tab and the mark beside the group's name. */
-  --dotab-link-0: var(--dotab-dark-link-0, #be9d59);
-  --dotab-link-1: var(--dotab-dark-link-1, #4d9dc1);
-  --dotab-link-2: var(--dotab-dark-link-2, #9d84c3);
-  --dotab-link-3: var(--dotab-dark-link-3, #809e5e);
-  --dotab-link-4: var(--dotab-dark-link-4, #c3798e);
-  --dotab-link-5: var(--dotab-dark-link-5, #8c91a5);
-  --dotab-link-6: var(--dotab-dark-link-6, #4ca58a);
-  --dotab-link-7: var(--dotab-dark-link-7, #c07c5f);
+     the palette's names (Amber, Cyan, Violet, Lime, Rose, Slate, Teal, Coral). A strong tone of each is
+     the line along the top of a linked tab and the mark beside the group's name. */
+  --dotab-link-0: var(--dotab-dark-link-0, #d1ab5f);
+  --dotab-link-1: var(--dotab-dark-link-1, #56b1da);
+  --dotab-link-2: var(--dotab-dark-link-2, #b195dc);
+  --dotab-link-3: var(--dotab-dark-link-3, #90b269);
+  --dotab-link-4: var(--dotab-dark-link-4, #db889f);
+  --dotab-link-5: var(--dotab-dark-link-5, #9fa4b8);
+  --dotab-link-6: var(--dotab-dark-link-6, #55ba9c);
+  --dotab-link-7: var(--dotab-dark-link-7, #dc8e6f);
   /* The ground of a tab in each group, a muted tint of its window's heading: laid over it once
      behind and twice in front. */
   --dotab-link-0-soft: var(--dotab-dark-link-0-soft, rgba(93, 74, 34, 0.45));
@@ -128,14 +128,14 @@
   --dotab-danger: #b91c1c;
   --dotab-info: #2563c9;
   --dotab-on-danger: #ffffff;
-  --dotab-link-0: var(--dotab-light-link-0, #caa14a);
-  --dotab-link-1: var(--dotab-light-link-1, #3ba5d1);
-  --dotab-link-2: var(--dotab-light-link-2, #a687d3);
-  --dotab-link-3: var(--dotab-light-link-3, #82a656);
-  --dotab-link-4: var(--dotab-light-link-4, #d27993);
-  --dotab-link-5: var(--dotab-light-link-5, #8c91a8);
-  --dotab-link-6: var(--dotab-light-link-6, #39af8f);
-  --dotab-link-7: var(--dotab-light-link-7, #d07c5a);
+  --dotab-link-0: var(--dotab-light-link-0, #977007);
+  --dotab-link-1: var(--dotab-light-link-1, #037fa9);
+  --dotab-link-2: var(--dotab-light-link-2, #8261b1);
+  --dotab-link-3: var(--dotab-light-link-3, #5d8228);
+  --dotab-link-4: var(--dotab-light-link-4, #ae516f);
+  --dotab-link-5: var(--dotab-light-link-5, #6b7086);
+  --dotab-link-6: var(--dotab-light-link-6, #03896c);
+  --dotab-link-7: var(--dotab-light-link-7, #af5832);
   --dotab-link-0-soft: var(--dotab-light-link-0-soft, rgba(240, 210, 149, 0.42));
   --dotab-link-1-soft: var(--dotab-light-link-1-soft, rgba(162, 224, 254, 0.42));
   --dotab-link-2-soft: var(--dotab-light-link-2-soft, rgba(222, 203, 255, 0.42));
@@ -174,14 +174,14 @@
     --dotab-danger: #b91c1c;
     --dotab-info: #2563c9;
     --dotab-on-danger: #ffffff;
-    --dotab-link-0: var(--dotab-light-link-0, #caa14a);
-    --dotab-link-1: var(--dotab-light-link-1, #3ba5d1);
-    --dotab-link-2: var(--dotab-light-link-2, #a687d3);
-    --dotab-link-3: var(--dotab-light-link-3, #82a656);
-    --dotab-link-4: var(--dotab-light-link-4, #d27993);
-    --dotab-link-5: var(--dotab-light-link-5, #8c91a8);
-    --dotab-link-6: var(--dotab-light-link-6, #39af8f);
-    --dotab-link-7: var(--dotab-light-link-7, #d07c5a);
+    --dotab-link-0: var(--dotab-light-link-0, #977007);
+    --dotab-link-1: var(--dotab-light-link-1, #037fa9);
+    --dotab-link-2: var(--dotab-light-link-2, #8261b1);
+    --dotab-link-3: var(--dotab-light-link-3, #5d8228);
+    --dotab-link-4: var(--dotab-light-link-4, #ae516f);
+    --dotab-link-5: var(--dotab-light-link-5, #6b7086);
+    --dotab-link-6: var(--dotab-light-link-6, #03896c);
+    --dotab-link-7: var(--dotab-light-link-7, #af5832);
     --dotab-link-0-soft: var(--dotab-light-link-0-soft, rgba(240, 210, 149, 0.42));
     --dotab-link-1-soft: var(--dotab-light-link-1-soft, rgba(162, 224, 254, 0.42));
     --dotab-link-2-soft: var(--dotab-light-link-2-soft, rgba(222, 203, 255, 0.42));

@@ -113,14 +113,14 @@ export const DEFAULT_SETTINGS: DotabSettings = {
   linkGroups: {
     sign: 'tab',
     palette: ([
-      ['#be9d59', 'rgba(93, 74, 34, 0.45)', '#caa14a', 'rgba(240, 210, 149, 0.42)'],
-      ['#4d9dc1', 'rgba(36, 83, 104, 0.45)', '#3ba5d1', 'rgba(162, 224, 254, 0.42)'],
-      ['#9d84c3', 'rgba(83, 69, 105, 0.45)', '#a687d3', 'rgba(222, 203, 255, 0.42)'],
-      ['#809e5e', 'rgba(66, 84, 46, 0.45)', '#82a656', 'rgba(197, 225, 166, 0.42)'],
-      ['#c3798e', 'rgba(105, 62, 74, 0.45)', '#d27993', 'rgba(255, 195, 210, 0.42)'],
-      ['#8c91a5', 'rgba(76, 79, 92, 0.45)', '#8c91a8', 'rgba(204, 208, 227, 0.42)'],
-      ['#4ca58a', 'rgba(36, 88, 72, 0.45)', '#39af8f', 'rgba(155, 233, 206, 0.42)'],
-      ['#c07c5f', 'rgba(106, 66, 49, 0.45)', '#d07c5a', 'rgba(254, 200, 178, 0.42)'],
+      ['#d1ab5f', 'rgba(93, 74, 34, 0.45)', '#977007', 'rgba(240, 210, 149, 0.42)'],
+      ['#56b1da', 'rgba(36, 83, 104, 0.45)', '#037fa9', 'rgba(162, 224, 254, 0.42)'],
+      ['#b195dc', 'rgba(83, 69, 105, 0.45)', '#8261b1', 'rgba(222, 203, 255, 0.42)'],
+      ['#90b269', 'rgba(66, 84, 46, 0.45)', '#5d8228', 'rgba(197, 225, 166, 0.42)'],
+      ['#db889f', 'rgba(105, 62, 74, 0.45)', '#ae516f', 'rgba(255, 195, 210, 0.42)'],
+      ['#9fa4b8', 'rgba(76, 79, 92, 0.45)', '#6b7086', 'rgba(204, 208, 227, 0.42)'],
+      ['#55ba9c', 'rgba(36, 88, 72, 0.45)', '#03896c', 'rgba(155, 233, 206, 0.42)'],
+      ['#dc8e6f', 'rgba(106, 66, 49, 0.45)', '#af5832', 'rgba(254, 200, 178, 0.42)'],
     ] as const).map(([line, ground, lightLine, lightGround]) => ({ name: null, dark: { line, ground }, light: { line: lightLine, ground: lightGround } })),
   },
 };
@@ -330,7 +330,7 @@ function groupColours(theme: ThemeName, given: Given | null, own: LinkGroupColou
     return [heading, behind, layOver(ground, behind)];
   });
   const lineHolds = (line: Colour) => reads(line, under, MARK);
-  const line = picked !== undefined || lineHolds(colour) ? colour : settle(toLch(colour), rule.away, lineHolds);
+  const line = lineHolds(colour) ? colour : settle(toLch(colour), rule.away, lineHolds);
   return { line: formatColour(line), ground: formatColour(ground) };
 }
 

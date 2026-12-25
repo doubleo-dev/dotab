@@ -161,7 +161,7 @@ the group's while it is linked, its own state otherwise.
 Groups are made on demand, named from an ordered palette (Amber, Cyan, Violet, Lime, Rose, Slate,
 Teal, Coral, then "Amber 2" …), renamed by a person and pruned when their last member leaves. The
 palette entry colours the members' tabs on the strip, so a person sees which tabs move together
-without reading; the group's name is in each tab's tooltip and in its name for a screen reader. A new group is named in the interface's language: each label set holds the eight names
+without reading; the group's name is in each tab's tooltip and in its description for a screen reader. A new group is named in the interface's language: each label set holds the eight names
 (`linkGroupNames`; 호박, 하늘, 보라 … in Korean), and the desk's link control hands them to
 `createLinkGroupWithTab` as `names`. A group keeps the name it was given when the language changes,
 and a tint already held under its English name is passed over. A program's settings (`docs/look.md`,
@@ -241,6 +241,10 @@ While the tabs do not all fit with their glyphs, the strip draws their names alo
 more of them in view, and scrolls if even those do not fit. The glyphs are back as soon as there
 is room for them. A tab's tooltip still says its kind, and the list of a full strip still shows
 the glyphs. A desk that is not collapsed keeps the glyphs on every strip, full or not.
+
+A link-group control in the heading (`linkControl`) is one small button there, so that the strip has
+the row: it shows the group's mark and opens the choices as a menu. Renaming a group waits for a
+wider viewport, or for the control a surface draws itself.
 
 ## 8. URLs
 

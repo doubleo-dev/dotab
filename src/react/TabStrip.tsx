@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 
 import type { LinkGroup, TabRecord } from '../core/session.ts';
 import { tabFullName, tabTitle } from '../core/tabTitle.ts';
@@ -104,8 +104,8 @@ const SCROLL_STEP = 0.8;
 /**
  * One window's tab strip: a tab per id carrying the type glyph, the title and a close control, on
  * its link group's colour when it is in one, or with a dot of it after the title where the settings
- * ask for that sign (the group's name is in its tooltip and its name for a
- * screen reader); HTML5 drag-and-drop to reorder within the strip and to move between
+ * ask for that sign (the group's name is in its tooltip and in its description for
+ * a screen reader); HTML5 drag-and-drop to reorder within the strip and to move between
  * windows; and the trailing launcher slot.
  *
  * A name past 28 characters' width is cut with an ellipsis; in a full strip a longer one than
@@ -382,6 +382,10 @@ export function TabStrip(props: TabStripProps) {
     props.onDropTab(payload.tabId, payload.fromWindowId, index);
   }
 
+  // The words of a linked tab's group, for its tooltip and its description: the colour is never alone.
+  const groupSaid = (group: LinkGroup) => `${labels.linkGroup}: ${group.name}`;
+  const stripId = useId();
+  const groupSaidId = (tabId: string) => tabElementIds(`${stripId}group-`, tabId).tab;
   const listLabel = formatLabel(labels.tabList, { count: entries.length });
   // The one tab of the strip in the Tab order: the one the keyboard is on, else the one in front.
   const tabbable = entries.some((entry) => entry.tabId === roving)
@@ -422,8 +426,6 @@ export function TabStrip(props: TabStripProps) {
         onDrop={(event) => handleDrop(event, props.tabIds.length)}
       >
         {entries.map(({ tabId, title, tooltip, glyph, group }, index) => {
-          // Said after the tab's name, in the words of the link control: the colour is never alone.
-          const groupSaid = group === null ? '' : ` (${labels.linkGroup}: ${group.name})`;
           const slot = group === null ? undefined : paletteSlot(group.paletteIndex, palette.length);
           const active = tabId === props.activeTabId;
           const ids = props.idPrefix === undefined ? null : tabElementIds(props.idPrefix, tabId);
@@ -432,7 +434,7 @@ export function TabStrip(props: TabStripProps) {
               key={tabId}
               role="tab"
               aria-selected={active}
-              aria-label={group === null ? undefined : `${title.text}${groupSaid}`}
+              aria-describedby={group === null ? undefined : groupSaidId(tabId)}
               id={ids?.tab}
               aria-controls={ids?.body}
               tabIndex={tabId === tabbable ? 0 : -1}
@@ -474,7 +476,7 @@ export function TabStrip(props: TabStripProps) {
                 type="button"
                 className="dotab-tab-strip__select"
                 tabIndex={-1}
-                title={`${tooltip}${groupSaid}`}
+                title={group === null ? tooltip : `${tooltip} (${groupSaid(group)})`}
                 onClick={(event) => {
                   props.onFocusTab(tabId);
                   (event.currentTarget.parentElement as HTMLElement).focus();
@@ -505,6 +507,9 @@ export function TabStrip(props: TabStripProps) {
           );
         })}
       </div>
+      {/* What describes the linked tabs, unseen and beside the strip: said after a tab's name, and part
+          neither of that name, which names the tab's body too, nor of the tab's text. */}
+      {entries.map(({ tabId, group }) => group && <span key={tabId} id={groupSaidId(tabId)} hidden>{groupSaid(group)}</span>)}
       {scroll.overflows && (
         <>
           <button

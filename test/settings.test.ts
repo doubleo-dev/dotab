@@ -240,7 +240,6 @@ describe('whatever colour is given', () => {
           reads(danger, ground, 3, `a close mark under the pointer, group ${index}, on ${name}`);
           reads(strong, ground, 3, `the line in front, group ${index}, on ${name}`);
         }
-        if (what === 'own') continue;
         const { sign } = settings.linkGroups;
         for (const ground of sign === 'dot' ? [heading, front] : [behind, before]) reads(colour(group[theme].line), ground, 3, `the ${sign === 'dot' ? 'dot' : 'line'} of group ${index} on ${name}`);
       }
@@ -258,7 +257,7 @@ describe('whatever colour is given', () => {
       assert.deepEqual(problems, []);
       for (const theme of THEMES) pairs += hold(settings, theme, `accent ${accent}, groups ${palette.map((group) => group.colour).join(' ')}`);
       const beside = readSettings({ theme: { accent } }).settings;
-      for (const theme of THEMES) for (const [index, group] of beside.linkGroups.palette.entries()) assert.equal(group[theme].line, entry(DEFAULT_SETTINGS, index)[theme].line);
+      for (const theme of THEMES) pairs += hold(beside, theme, `accent ${accent}, dotab's own groups`);
     }
     assert.ok(pairs > 100_000, `${pairs} pairs held`);
     for (const theme of THEMES) hold(DEFAULT_SETTINGS, theme, 'own');

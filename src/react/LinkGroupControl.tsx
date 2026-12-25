@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { canJoinLinkGroup } from '../core/linkGroups.ts';
 import type { LinkGroup } from '../core/session.ts';
 import { useDotabLabels, useDotabSettings } from './context.tsx';
+import { DeskMenu, type DeskMenuItem } from './DeskMenu.tsx';
 import { useTab } from './tab.tsx';
 import { paletteSlot } from './types.ts';
 
@@ -25,6 +26,12 @@ export interface LinkGroupControlProps {
    * reader alone (`dotab-link-control--heading`).
    */
   readonly inHeading?: boolean;
+  /**
+   * One small button in place of the select and the name's field, as the heading of a collapsed desk
+   * draws it (`dotab-link-control--compact`): the current group's mark, or a link where there is
+   * none, opening a menu of the same choices. A group is renamed where the control is whole.
+   */
+  readonly compact?: boolean;
 }
 
 /**
@@ -45,6 +52,8 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
     }
     setRenameDraft(null);
   }
+
+  if (props.compact) return <CompactLinkGroupControl {...props} />;
 
   return (
     <div className={`dotab-link-control${props.inHeading ? ' dotab-link-control--heading' : ''}`}>
@@ -86,6 +95,64 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
             title={labels.renameLinkGroup}
           />
         </span>
+      )}
+    </div>
+  );
+}
+
+/** The control as one button and a menu: `LinkGroupControl` with `compact`. */
+function CompactLinkGroupControl(props: LinkGroupControlProps) {
+  const labels = useDotabLabels();
+  const { palette } = useDotabSettings().linkGroups;
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const [menuAt, setMenuAt] = useState<DOMRect | null>(null);
+  const current = props.linkGroups.find((group) => group.id === props.currentGroupId) ?? null;
+  // The button has no words of its own: its name and its tooltip say the group the tab is in.
+  const name = current === null ? labels.noLinkGroup : `${labels.linkGroup}: ${current.name}`;
+  const choices: readonly DeskMenuItem[] = [
+    { id: 'none', label: labels.noLinkGroup, swatch: null, checked: current === null, onSelect: () => { if (current !== null) props.onSetGroup(null); } },
+    ...props.linkGroups.map((group) => ({
+      // Behind a prefix, so no id a stored session holds can be taken for "none" or for "new".
+      id: `g:${group.id}`,
+      label: group.name,
+      swatch: paletteSlot(group.paletteIndex, palette.length),
+      checked: group.id === current?.id,
+      onSelect: () => { if (group.id !== current?.id) props.onSetGroup(group.id); },
+    })),
+    { id: '+new', label: labels.newLinkGroup, separated: true, onSelect: props.onCreateGroup },
+  ];
+  return (
+    <div className="dotab-link-control dotab-link-control--compact">
+      <button
+        ref={buttonRef}
+        type="button"
+        className="dotab-link-control__button"
+        aria-haspopup="menu"
+        aria-expanded={menuAt !== null}
+        aria-label={name}
+        title={name}
+        onClick={(event) => setMenuAt(menuAt === null ? event.currentTarget.getBoundingClientRect() : null)}
+      >
+        {current === null ? (
+          <svg className="dotab-link-control__mark" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M6.5 9.5l3-3M7 4.5l1.4-1.4a3.2 3.2 0 0 1 4.5 4.5L11.5 9M9 11.5l-1.4 1.4a3.2 3.2 0 0 1-4.5-4.5L4.5 7" />
+          </svg>
+        ) : (
+          <span className={`dotab-link-badge dotab-link-badge--${paletteSlot(current.paletteIndex, palette.length)}`} aria-hidden="true" />
+        )}
+      </button>
+      {menuAt !== null && (
+        <DeskMenu
+          kind="link"
+          label={labels.linkGroup}
+          anchor={menuAt}
+          opener={buttonRef.current}
+          items={choices}
+          onClose={(restoreFocus) => {
+            setMenuAt(null);
+            if (restoreFocus) buttonRef.current?.focus();
+          }}
+        />
       )}
     </div>
   );
