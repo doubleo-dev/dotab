@@ -305,7 +305,7 @@ desk.actions.openTab({ typeId: 'notes' });
 A tab that links with others can have its link-group control drawn in its window's heading
 rather than in a row of its own: `linkControl` (of `mountDesk`, and of `Desk`) says for a tab what
 it is over and what a new group starts from, and the heading of each window draws the control for
-the tab in front.
+the tab in front. A collapsed desk draws it as one small button that opens a menu of the groups.
 
 ```ts
 mountDesk(element, {

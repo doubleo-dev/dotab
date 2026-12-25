@@ -241,6 +241,10 @@ more of them in view, and scrolls if even those do not fit. The glyphs are back 
 is room for them. A tab's tooltip still says its kind, and the list of a full strip still shows
 the glyphs. A desk that is not collapsed keeps the glyphs on every strip, full or not.
 
+A link-group control in the heading (`linkControl`) is one small button there, so that the strip has
+the row: it shows the group's mark and opens the choices as a menu. Renaming a group waits for a
+wider viewport, or for the control a surface draws itself.
+
 ## 8. URLs
 
 The session is never in the URL. A URL may carry an **intent** to open and focus one tab:

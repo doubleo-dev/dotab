@@ -223,7 +223,7 @@ export function DeskWindow(props: DeskWindowProps) {
           onKeyboardLeft={props.onKeyboardLeft}
         />
         {props.linkControl !== undefined && props.linkControl !== null && props.linkControl !== false && (
-          <div className="dotab-window__link">{props.linkControl}</div>
+          <div className={`dotab-window__link${props.collapsed ? ' dotab-window__link--compact' : ''}`}>{props.linkControl}</div>
         )}
         <div className="dotab-window__controls">
           <button

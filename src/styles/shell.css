@@ -755,6 +755,19 @@ a.dotab-topbar__identity {
 .dotab-link-badge--6 { background: var(--dotab-link-6); } /* Teal */
 .dotab-link-badge--7 { background: var(--dotab-link-7); } /* Coral */
 
+/* No group, among the choices of a menu: a ring in the ink of a field's edge. */
+.dotab-link-badge--none {
+  border: 1px solid var(--dotab-border-field);
+}
+/* Forced colours drop a ground, and the mark is nothing else: there it keeps its colour, inside a
+   ring of the system's ink that shows it on any ground. */
+@media (forced-colors: active) {
+  .dotab-link-badge {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}
+
 .dotab-link-control {
   display: flex;
   align-items: center;
@@ -788,6 +801,47 @@ a.dotab-topbar__identity {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+/* In a collapsed desk, whose one heading the strip needs whole: a button as wide as a window
+   control and as high as the heading. Its width is one, linked or not. */
+.dotab-window__link--compact {
+  align-items: stretch;
+  padding: 0;
+}
+.dotab-link-control--compact {
+  align-items: stretch;
+}
+.dotab-link-control__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-height: 24px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--dotab-text-muted);
+  cursor: pointer;
+}
+.dotab-link-control__button:hover {
+  color: var(--dotab-text);
+  background: var(--dotab-accent-soft);
+}
+.dotab-link-control__button:focus-visible {
+  outline: 2px solid var(--dotab-accent-strong);
+  outline-offset: -2px;
+}
+.dotab-link-control__button .dotab-link-badge {
+  width: 12px;
+  height: 12px;
+}
+.dotab-link-control__mark {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
 }
 /* Named with the field, so that it outweighs the field's own padding in the controls' sheet. */
 .dotab-link-control--heading .dotab-field select {
@@ -872,6 +926,10 @@ a.dotab-topbar__identity {
 }
 .dotab-menu__item[aria-checked='true']::before {
   content: '✓';
+}
+/* The one entry of the link groups' menu that is no choice in force (a new group) stands under the names. */
+.dotab-menu[data-menu='link'] .dotab-menu__item:not([aria-checked]) {
+  padding-left: calc(8px + 1em + 8px + 10px + 8px);
 }
 .dotab-menu__item--separated {
   margin-top: 4px;

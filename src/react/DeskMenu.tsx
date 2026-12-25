@@ -13,6 +13,8 @@ export interface DeskMenuItem {
   readonly checked?: boolean;
   /** A short mark before the label: a tab's glyph. */
   readonly glyph?: string;
+  /** A link group's mark before the label, by its palette slot; `null` for the empty ring of no group. */
+  readonly swatch?: number | null;
   /** Set apart from the entries before it by a rule. */
   readonly separated?: boolean;
   readonly onSelect: () => void;
@@ -37,7 +39,8 @@ export interface DeskMenuProps {
 }
 
 /**
- * A menu of the desk: a tab's, a window's, the list of a window's tabs. Drawn over the page at the
+ * A menu of the desk: a tab's, a window's, the list of a window's tabs, the link groups of a
+ * collapsed desk. Drawn over the page at the
  * place `placeMenu` gives it, inside the viewport, and worked as a menu is: the focus on its first
  * entry (or on the one in force, or on the menu when no entry may be chosen), Up and Down to move,
  * Home and End to the ends, Enter or Space to choose, Escape to close and give the keyboard back,
@@ -146,6 +149,9 @@ export function DeskMenu({ label, anchor, items, onClose, kind, opener = null }:
           }}
         >
           {item.glyph !== undefined && item.glyph !== '' && <span className="dotab-menu__glyph" aria-hidden="true">{item.glyph}</span>}
+          {item.swatch !== undefined && (
+            <span className={`dotab-link-badge dotab-link-badge--${item.swatch ?? 'none'}`} aria-hidden="true" />
+          )}
           <span className="dotab-menu__label">{item.label}</span>
         </button>
       ))}
