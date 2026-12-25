@@ -48,7 +48,8 @@ other programs can share it. It is a library with no run-time dependency but Rea
 - **The whole arrangement is kept.** The window tree with its ratios, every tab with its state,
   the link groups and the focus come back after a reload.
 - **A narrow viewport collapses, never removes.** At 767 pixels and narrower every tab gathers into one
-  strip; widened again, every window is back where it was.
+  strip, which draws the tabs' names without their glyphs while they do not fit with them; widened
+  again, every window is back where it was.
 - **One look.** Dark and light themes from one set of tokens, the desk's chrome, and the controls
   a surface is built from (panels, forms, buttons, tables, badges, banners, a dialog), held to
   their contrast and to a least size, and a print sheet that puts the tab in front on paper.

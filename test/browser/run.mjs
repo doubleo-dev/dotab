@@ -634,6 +634,105 @@ const suites = {
     }
   },
 
+  /* ── The names alone, in a collapsed desk ─────────────────────────────────────────────── */
+  async names() {
+    const all = ['Notes', 'Count aisle 5, then every shelf', '일', '초격차 스타트업 육성 사업', 'Inbox', 'Warehouse handbook', '인박스', 'Receiving and inspection'];
+    const strip = `document.querySelector('.dotab-tab-strip')`;
+    // The strip as it stands, and whether its tabs would fit with their glyphs, laid out beside it
+    // in a copy of the row that has no button of a full strip.
+    const read = (page) => page.evaluate(`(() => {
+      const s = ${strip}, bar = s.parentElement, copy = bar.cloneNode(true), twin = copy.querySelector('.dotab-tab-strip');
+      copy.querySelectorAll('.dotab-tab-bar__scroll, .dotab-tab-bar__list').forEach((button) => button.remove());
+      twin.classList.remove('dotab-tab-strip--names-alone');
+      copy.style.cssText = 'position: fixed; top: 0; left: 0; visibility: hidden; width: ' + bar.getBoundingClientRect().width + 'px';
+      document.querySelector('.dotab-frame').append(copy);
+      const fits = twin.scrollWidth <= twin.clientWidth + 1;
+      copy.remove();
+      const glyphs = dt.all('.dotab-tab-strip__glyph', s).filter((glyph) => glyph.getClientRects().length > 0).length;
+      return { alone: s.classList.contains('dotab-tab-strip--names-alone'), glyphs, tabs: s.children.length, fits, scrolls: s.scrollWidth > s.clientWidth + 1, buttons: !!bar.querySelector('.dotab-tab-bar__list'), windows: dt.windows().length };
+    })()`);
+    const holds = (seen) => (seen.fits ? !seen.alone && seen.glyphs === seen.tabs && !seen.buttons : seen.alone && seen.glyphs === 0) && seen.scrolls === seen.buttons;
+    const desk = async (count, size, path = '/') => {
+      const page = await open(path, size);
+      const tabs = all.slice(0, count).map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'pulse', title, state: null }));
+      const session = { version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: tabs.map((tab) => tab.id), activeTabId: 'tab-1' }, tabs, focusedTabId: 'tab-1', linkGroups: [] };
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
+      await page.reload();
+      return page;
+    };
+
+    const seenStates = new Set();
+    // Each number of tabs on a page of its own, all at once: one after the other takes minutes.
+    await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(async (count) => {
+      const page = await desk(count, { width: 320, height: 800 });
+      const wrong = [];
+      const narrowing = new Map();
+      const at = async (width, way) => {
+        await page.viewport(width, 800);
+        const first = await read(page);
+        await page.frames();
+        await page.frames();
+        const second = await read(page);
+        const right = width <= 767 ? holds(first) : !first.alone && first.glyphs === count;
+        if (!same(first, second) || !right) wrong.push({ way, width, first, second });
+        seenStates.add(`${first.alone}-${first.buttons}`);
+        return first;
+      };
+      const widths = [];
+      for (let width = 320; width <= 800; width += 12) widths.push(width);
+      widths.push(766, 767, 768, 769);
+      widths.sort((a, b) => a - b);
+      for (const width of widths) narrowing.set(width, await at(width, 'widening'));
+      for (const width of widths.toReversed()) {
+        const seen = await at(width, 'narrowing');
+        if (width <= 767 && !same(seen, narrowing.get(width))) wrong.push({ way: 'the two ways differ', width, seen, before: narrowing.get(width) });
+      }
+      rec.check(`names.sweep-${count}`, `${count} tab${count === 1 ? '' : 's'}, 320 to 800 pixels and back: names alone exactly while the tabs do not fit with their glyphs and the desk is collapsed, settled at once and the same both ways`,
+        wrong.length === 0, wrong.slice(0, 4));
+      quiet(page, `names.sweep-${count}`);
+      await page.close();
+    }));
+    rec.check('names.states', 'the sweep met all three: glyphs, names alone that fit, names alone that scroll', ['false-false', 'true-false', 'true-true'].every((state) => seenStates.has(state)), [...seenStates]);
+
+    const page = await desk(8, { width: 480, height: 800 });
+    await page.shot('names-alone-480');
+    const tips = await page.evaluate(`dt.all('.dotab-tab-strip__select', ${strip}).map((b) => b.getAttribute('title'))`);
+    await page.evaluate(`document.querySelector('.dotab-tab-bar__list').click()`);
+    await page.waitFor('the list', `!!document.querySelector('.dotab-menu[data-menu="tabs"]')`);
+    const listed = await page.evaluate(`dt.all('.dotab-menu[data-menu="tabs"] .dotab-menu__glyph').filter((glyph) => glyph.getClientRects().length > 0).length`);
+    rec.check('names.list-keeps', 'the list of a strip of names alone shows every glyph, and every tab has its tooltip', listed === 8 && same(tips, all), { listed, tips });
+    await page.press('Escape');
+    // Scrolled on by its button, the strip is not pulled back by a measurement on the way.
+    await page.evaluate(`${strip}.scrollLeft = 0`);
+    await page.frames();
+    await page.evaluate(`document.querySelector('.dotab-tab-bar__scroll--end').click()`);
+    const travelled = await page.settles(`${strip}.scrollLeft >= ${strip}.clientWidth * 0.8 - 2`);
+    rec.check('names.scrolls', 'a press of the scroll button moves such a strip by its whole step', travelled, await page.evaluate(`[${strip}.scrollLeft, ${strip}.clientWidth]`));
+    // Tabs closed until the rest fit: the glyphs are back, and gone again with tabs opened.
+    const closing = [];
+    for (let left = 7; left >= 1; left -= 1) {
+      await page.evaluate(`dt.close('tab-${left + 1}')`);
+      await page.frames();
+      closing.push(await read(page));
+    }
+    for (let opened = 0; opened < 5; opened += 1) {
+      await page.evaluate(`document.querySelector('.dotab-launcher__toggle').click()`);
+      await page.waitFor('the menu', 'dt.menu() !== null');
+      await page.evaluate(`dt.choose('pulse')`);
+      await page.frames();
+      closing.push(await read(page));
+    }
+    rec.check('names.tabs-come-and-go', 'as tabs close the glyphs come back once the rest fit with them, and go again as tabs open',
+      closing.every(holds) && closing[0].alone && !closing[6].alone && closing.at(-1).alone, closing);
+    quiet(page, 'names');
+    await page.close();
+
+    const fixed = await desk(8, { width: 480, height: 800 }, '/?collapse=never');
+    const never = await read(fixed);
+    rec.check('names.never', 'a desk that never collapses keeps its glyphs in a full strip at 480 pixels', never.scrolls && !never.alone && never.glyphs === 8, never);
+    await fixed.close();
+  },
+
   /* ── The keyboard ──────────────────────────────────────────────────────────────────────── */
   async keyboard() {
     const page = await open();

@@ -647,6 +647,16 @@ a.dotab-topbar__identity {
   background: var(--dotab-bg-panel-muted);
   border: 1px solid var(--dotab-border);
 }
+/* In a collapsed desk (a narrow viewport) a strip whose tabs do not fit with their glyphs draws the
+   names alone. */
+.dotab-tab-strip--names-alone .dotab-tab-strip__glyph {
+  display: none;
+}
+/* The row while the strip measures what it has room for, never painted: the buttons of a full strip
+   take no room in it. */
+.dotab-tab-bar--measured > :is(.dotab-tab-bar__scroll, .dotab-tab-bar__list) {
+  position: absolute;
+}
 /* At least 24 by 24 pixels for the pointer, beside the tab's own button and never inside it. */
 .dotab-tab-strip__close {
   display: inline-flex;

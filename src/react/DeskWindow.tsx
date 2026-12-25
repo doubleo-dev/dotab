@@ -204,6 +204,7 @@ export function DeskWindow(props: DeskWindowProps) {
     >
       <header className="dotab-window__header" ref={headerRef}>
         <TabStrip
+          collapsed={props.collapsed}
           windowId={props.window.id}
           tabIds={props.window.tabIds}
           activeTabId={props.window.activeTabId}

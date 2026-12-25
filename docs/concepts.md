@@ -236,6 +236,11 @@ acts on a window: no split, no close-window, and no edge of its body splits. A t
 its launcher joins the window of the tab in front, and a tab dropped on another tab of the strip
 takes that tab's place in that tab's window.
 
+While the tabs do not all fit with their glyphs, the strip draws their names alone, which leaves
+more of them in view, and scrolls if even those do not fit. The glyphs are back as soon as there
+is room for them. A tab's tooltip still says its kind, and the list of a full strip still shows
+the glyphs. A desk that is not collapsed keeps the glyphs on every strip, full or not.
+
 ## 8. URLs
 
 The session is never in the URL. A URL may carry an **intent** to open and focus one tab:

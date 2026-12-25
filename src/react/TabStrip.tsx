@@ -68,6 +68,11 @@ export interface TabStripProps {
    * window's last tab): the desk then puts the keyboard where its focus now is.
    */
   readonly onKeyboardLeft?: () => void;
+  /**
+   * This is the one strip of a collapsed desk (a narrow viewport): while its tabs do not fit with
+   * their glyphs it draws their names alone.
+   */
+  readonly collapsed?: boolean;
 }
 
 /** What the strip knows of its own scroll: whether its tabs do not fit, and whether it stands at an end. */
@@ -75,9 +80,12 @@ interface StripScroll {
   readonly overflows: boolean;
   readonly atStart: boolean;
   readonly atEnd: boolean;
+  /** The strip of a collapsed desk whose tabs do not fit with their glyphs: it draws none. */
+  readonly namesAlone: boolean;
 }
 
-const FITS: StripScroll = { overflows: false, atStart: true, atEnd: true };
+const FITS: StripScroll = { overflows: false, atStart: true, atEnd: true, namesAlone: false };
+const NAMES_ALONE = 'dotab-tab-strip--names-alone';
 
 /** The mouse's middle button, as `MouseEvent.button` numbers it. */
 const MIDDLE_BUTTON = 1;
@@ -102,7 +110,8 @@ const SCROLL_STEP = 0.8;
  * `--dotab-tab-name-floor` is cut down to that and no further, and every tab carries its whole
  * name as its tooltip. When the tabs do not fit even so the strip scrolls: a button at each end scrolls
  * it back and on (the wheel does too), and a button lists every tab of the window, with their
- * count, to bring one to the front. The "+" stands outside the scrolling part, always in view,
+ * count, to bring one to the front. In a collapsed desk a strip whose tabs do not fit with their
+ * glyphs draws the names alone, and scrolls if even those do not fit. The "+" stands outside the scrolling part, always in view,
  * and the tab that comes to the front is scrolled into view.
  *
  * From the keyboard the strip is one stop of the Tab order, as the WAI-ARIA tabs pattern has it:
@@ -132,15 +141,64 @@ export function TabStrip(props: TabStripProps) {
   // The tab whose menu is open, and where it opened.
   const [tabMenuAt, setTabMenuAt] = useState<{ readonly tabId: string; readonly anchor: { left: number; top: number; right: number; bottom: number } } | null>(null);
 
+  /** What each tab of the strip is drawn from. */
+  const entries = props.tabIds.flatMap((tabId) => {
+    const tab = props.tabs.find((record) => record.id === tabId);
+    // A strip id without a record means the tree and the tab list disagree; draw nothing for it
+    // rather than crash the window.
+    if (!tab) return [];
+    const definition = props.typeOf(tab.typeId);
+    const typeTitle = definition ? definition.title : tab.typeId;
+    const title = tabTitle(tab, typeTitle, tabNameOf(definition, tab));
+    return [{
+      tabId,
+      title,
+      // Every tab its whole name: one named after what it shows says its kind first, once.
+      tooltip: tabFullName(title, typeTitle),
+      glyph: tabGlyph(definition),
+      group: props.linkGroups.find((candidate) => candidate.members.includes(tabId)) ?? null,
+    }];
+  });
+
+  // What the strip of a collapsed desk has room for, `null` in any other: the glyphs, and all its
+  // tabs at once.
+  const roomRef = useRef<{ readonly namesAlone: boolean; readonly overflows: boolean } | null>(null);
   const measure = useCallback(() => {
     const strip = stripRef.current;
     if (strip === null) return;
-    const overflows = strip.scrollWidth > strip.clientWidth + 1;
+    const { overflows, namesAlone } = roomRef.current ?? { overflows: strip.scrollWidth > strip.clientWidth + 1, namesAlone: false };
     const next = overflows
-      ? { overflows, atStart: strip.scrollLeft <= 1, atEnd: strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1 }
-      : FITS;
-    setScroll((previous) => (previous.overflows === next.overflows && previous.atStart === next.atStart && previous.atEnd === next.atEnd ? previous : next));
+      ? { overflows, atStart: strip.scrollLeft <= 1, atEnd: strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1, namesAlone }
+      : { ...FITS, namesAlone };
+    setScroll((previous) => (previous.overflows === next.overflows && previous.atStart === next.atStart && previous.atEnd === next.atEnd && previous.namesAlone === next.namesAlone ? previous : next));
   }, []);
+
+  // Decided on the strip laid out as if nothing had been decided: every glyph drawn, and the
+  // buttons of a full strip out of the row. So the answer hangs on the tabs and the row's width
+  // alone, never on what the strip shows now, and cannot swing between two states. The strip is
+  // put back before the browser paints.
+  const { collapsed = false } = props;
+  const decideRoom = useCallback(() => {
+    const strip = stripRef.current;
+    if (strip === null) return;
+    if (!collapsed) {
+      roomRef.current = null;
+      return;
+    }
+    const bar = strip.parentElement as HTMLElement;
+    const { scrollLeft } = strip;
+    const drawnAlone = strip.classList.contains(NAMES_ALONE);
+    const tooLong = () => strip.scrollWidth > strip.clientWidth + 1;
+    bar.classList.add('dotab-tab-bar--measured');
+    strip.classList.remove(NAMES_ALONE);
+    const namesAlone = tooLong();
+    strip.classList.toggle(NAMES_ALONE, namesAlone);
+    const overflows = namesAlone && tooLong();
+    strip.classList.toggle(NAMES_ALONE, drawnAlone);
+    bar.classList.remove('dotab-tab-bar--measured');
+    if (strip.scrollLeft !== scrollLeft) strip.scrollLeft = scrollLeft;
+    roomRef.current = { namesAlone, overflows };
+  }, [collapsed]);
 
   // The tab in front, brought wholly into view within the strip alone: nothing around it (the
   // plane, the page) is scrolled for it. Read through a ref, so the observer below always finds
@@ -160,6 +218,21 @@ export function TabStrip(props: TabStripProps) {
     if (rect.left < box.left) strip.scrollLeft -= box.left - rect.left;
     else if (rect.right > box.right) strip.scrollLeft += rect.right - box.right;
   }, []);
+
+  // The room is decided again when what the tabs are drawn from changes, and when the row or a tab
+  // changes its size (the window resized, a typeface come late); not at every scroll.
+  const drawnKey = collapsed ? JSON.stringify([props.activeTabId, entries.map((entry) => [entry.tabId, entry.title.text, entry.glyph, entry.group !== null])]) : '';
+  useLayoutEffect(decideRoom, [decideRoom, drawnKey]);
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!collapsed || strip === null || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      decideRoom();
+      measure();
+    });
+    for (const element of [strip.parentElement as HTMLElement, ...strip.children]) observer.observe(element);
+    return () => observer.disconnect();
+  }, [collapsed, decideRoom, measure, props.tabIds.join(' ')]);
 
   // Measured after every render (a tab came, went or was renamed) and whenever the strip resizes;
   // a strip whose width changed (the window resized, its buttons come or gone) shows its tab in
@@ -191,9 +264,10 @@ export function TabStrip(props: TabStripProps) {
 
   // The tab that comes to the front is brought into view; so is the tab in front when a tab comes
   // or goes, and when the strip begins or stops overflowing, which its buttons narrow or widen it
-  // for. Run once the buttons are drawn, so the room they take is already gone.
+  // for, or its tabs lose or regain their glyphs. Run once the buttons are drawn, so the room they
+  // take is already gone.
   const { activeTabId } = props;
-  useLayoutEffect(revealActive, [activeTabId, props.tabIds.length, scroll.overflows, revealActive]);
+  useLayoutEffect(revealActive, [activeTabId, props.tabIds.length, scroll.overflows, scroll.namesAlone, revealActive]);
 
   // The keyboard follows the tab in front whenever that changes.
   useEffect(() => {
@@ -305,24 +379,6 @@ export function TabStrip(props: TabStripProps) {
     props.onDropTab(payload.tabId, payload.fromWindowId, index);
   }
 
-  /** What each tab of the strip is drawn from. */
-  const entries = props.tabIds.flatMap((tabId) => {
-    const tab = props.tabs.find((record) => record.id === tabId);
-    // A strip id without a record means the tree and the tab list disagree; draw nothing for it
-    // rather than crash the window.
-    if (!tab) return [];
-    const definition = props.typeOf(tab.typeId);
-    const typeTitle = definition ? definition.title : tab.typeId;
-    const title = tabTitle(tab, typeTitle, tabNameOf(definition, tab));
-    return [{
-      tabId,
-      title,
-      // Every tab its whole name: one named after what it shows says its kind first, once.
-      tooltip: tabFullName(title, typeTitle),
-      glyph: tabGlyph(definition),
-      group: props.linkGroups.find((candidate) => candidate.members.includes(tabId)) ?? null,
-    }];
-  });
   const listLabel = formatLabel(labels.tabList, { count: entries.length });
   // The one tab of the strip in the Tab order: the one the keyboard is on, else the one in front.
   const tabbable = entries.some((entry) => entry.tabId === roving)
@@ -352,7 +408,7 @@ export function TabStrip(props: TabStripProps) {
       )}
       <div
         ref={stripRef}
-        className="dotab-tab-strip"
+        className={`dotab-tab-strip${scroll.namesAlone ? ` ${NAMES_ALONE}` : ''}`}
         role="tablist"
         // A scroller is a Tab stop of its own in some browsers (Firefox): one that scrolls is taken
         // out of the order, which its roving tab and the buttons beside it keep. One that fits is left be.
