@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import type { OpenListItemArgs } from '../core/beside.ts';
 import type { CreateLinkGroupArgs, RescopeLinkGroupArgs } from '../core/linkGroups.ts';
 import type { LinkGroup, OpenTabArgs, SplitWindowWithTabArgs, TabRecord } from '../core/session.ts';
 import { useDotabEnvironment, useTopics } from './context.tsx';
@@ -57,6 +58,12 @@ export interface TabHandle<S = unknown, G = unknown> {
   readonly openBeside: (args: Omit<SplitWindowWithTabArgs<S>, 'windowId' | 'direction'> & {
     readonly direction?: SplitWindowWithTabArgs['direction'];
   }) => void;
+  /**
+   * An item of the list this tab shows, pressed: it shows in the tab linked to this one, else opens
+   * beside this tab and is linked to it, else (no room, a collapsed desk, `beside: false`) opens as
+   * a tab in this window. The desk measures itself; see `pressListItem` for the rule.
+   */
+  readonly openListItem: (args: Omit<OpenListItemArgs<S, G>, 'tabId' | 'plane' | 'collapsed'>) => void;
 }
 
 const TabContext = createContext<TabHandle | null>(null);

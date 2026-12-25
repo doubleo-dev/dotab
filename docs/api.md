@@ -13,6 +13,25 @@ label set.
 
 The model: plain data and pure functions, with no React and no DOM.
 
+### `src/core/beside.ts`
+
+- **`BESIDE_STEPS`** (constant): The steps unless a program gives its own: a half from 1,200 pixels, a third from 1,800, a quarter from 2,400, and nothing beside a list under 1,200.
+- **`besidePlace(width, height, steps)`** (function): Where an item opens beside a list whose window is `width` by `height` pixels: at the right of a window wider than tall (or square), below one taller than wide, with the share of the highest step that side reaches; `null` when it reaches none. The size is the model's (`besidePlaceIn` takes it from the session), rounded to a whole pixel, since a third of 3,600 computes as a little less than 1,200.
+- **`BesidePlace`** (interface): Where an item opens beside its list: at its right (`'row'`) or below it (`'column'`), and the share of the list's window it takes.
+- **`besidePlaceIn(session, tabId, plane, steps)`** (function): `besidePlace` for the window holding `tabId`, on a desk whose plane is `plane` pixels: the size is the plane's times the window's fractions. `null` for a tab no window holds.
+- **`BesideStep`** (interface): One step of the room a list's window has: from `from` pixels on its longer side, an item beside the list takes `share` of it.
+- **`isBesideLinkGroup(group)`** (function): Whether a link group was made for an item opened beside its list (its id is `beside-N`), not by a person.
+- **`ListItemArgs`** (interface): An item of a list, as the operations of this module take it: the list, the item's tab, and the link of the two.
+- **`ListPress`** (interface): The answer of `pressListItem`.
+- **`ListPressOutcome`** (type): What a press on an item did, or left to do: - `'drive'`: the list's link has a tab of the item's type in front in its window; it shows the item, and the focus stays where it was. - `'forward'`: that tab was behind another, or the desk is collapsed: it shows the item, and is brought forward and focused. - `'join'`: the list, in no link, joined the one made beside it before; its tab, in front, shows the item, and the list has the focus. - `'beside'`: the item opened beside the list, linked to it (`openLinkedBeside`). - `'tab'`: none of these. The session is as it was, for the program to open the item as a tab.
+- **`openLinkedBeside(session, args, types)`** (function): Opens an item beside its list, the two linked, in one step. The list's window splits at `place` with the item's tab alone in the new part, focused, and the link of the two holds what `shared` answers. A list whose link has a tab of that type already splits nothing: that tab (the first of several) comes forward, driven. A list whose link has none (it was closed) keeps its link, name and tint; a list in no link over `scope` is given a new one. A single-instance type that is open elsewhere is not opened twice: its tab comes forward where it is and joins the list's link, leaving any other. A list that is not open and an unregistered type are no-ops (same reference).
+- **`OpenLinkedBesideArgs`** (interface): What `openLinkedBeside` takes: the item, and where it opens.
+- **`openListItem(session, args, types)`** (function): Opens an item of a list: at the list's side, linked to it, where `pressListItem` has it so, and otherwise as a tab in the list's own window, as `openTab` opens one. A list that is not open is a no-op (same reference).
+- **`OpenListItemArgs`** (interface): What `openListItem` takes: a press as `pressListItem` takes it, with the desk's size in place of the item's place.
+- **`pressListItem(session, args, types)`** (function): A press on an item of a list: the one rule for it. A list linked to a tab of the item's type drives that tab, whoever made the link; a list in no link joins the one made beside it before (`standingBesideLink`); else the item opens beside the list where there is room. It answers what it did beside the session, and leaves `'tab'` to the program, which knows whether the item is open in a tab already; `openListItem` is this rule for a program that does not mind.
+- **`PressListItemArgs`** (interface): What `pressListItem` takes: the item, and what the desk and the person say of the press.
+- **`standingBesideLink(session, args)`** (function): The link made beside the list called `name` that still holds a tab of the items' type: what the list, closed and opened again, joins instead of making a second. It is marked as such (`isBesideLinkGroup`), over the same `scope`, and has the list's name, numbered or not. Of several, one whose item is in front in its window, else the one made last; `null` for none. A link renamed to the list's name and a number cannot be told from a numbered one, so a list's name should not be another's with a number after it.
+
 ### `src/core/collapse.ts`
 
 - **`COLLAPSED_WINDOW_ID`** (constant): The synthetic window the collapsed projection renders. Its id is a constant, never minted from the window id counter: the projection is derived on every render and must be stable, and the constant can never collide with the counter's `window-N` ids.
@@ -59,6 +78,7 @@ The model: plain data and pure functions, with no React and no DOM.
 - **`allocatePaletteName(existing, palette)`** (function): The next auto-assigned name and tint: palette entries in order, recycling with a numeric suffix past the end ("Amber 2"), skipping any name an existing holder already has (renames and pruning can leave gaps, and the first free name wins).
 - **`LINK_GROUP_PALETTE`** (constant): The fixed ordered palette names and tints are drawn from. Colour words rather than letters, so a person can see which tabs move together without reading. The stylesheet's `--dotab-link-0` … `--dotab-link-7` are these eight, in this order.
 - **`PaletteName`** (interface): A name and the palette entry its tint is drawn from.
+- **`paletteSlot(paletteIndex)`** (function): The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds.
 
 ### `src/core/persistence.ts`
 
@@ -157,6 +177,10 @@ The model: plain data and pure functions, with no React and no DOM.
 ## `dotab/react`
 
 The provider, the desk, the top bar and the hooks.
+
+### `src/core/palette.ts`
+
+- **`paletteSlot(paletteIndex)`** (function): The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds.
 
 ### `src/react/Desk.tsx`
 
@@ -276,7 +300,6 @@ The provider, the desk, the top bar and the hooks.
 - **`LauncherGroup`** (interface): One group of the launcher's menu: a heading (or none) and the types under it.
 - **`launcherGroups(types, categories)`** (function): The menu's groups: the uncategorised first, then the given categories in order, then any other.
 - **`LauncherOptions`** (interface): A launcher that lists a program's own entries in place of the tab types: on every window's "+" and in the inline launcher of an empty window. dotab opens nothing itself; the program does, told which window's launcher was used.
-- **`paletteSlot(paletteIndex)`** (function): The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds.
 - **`tabElementIds(prefix, tabId)`** (function): The ids of a tab's two elements, its tab on the strip and its body, under a desk's own prefix: a tab names its body (`aria-controls`) and a body is named by its tab (`aria-labelledby`). A tab's id may hold any character; what an element id should not is written as its code.
 - **`tabGlyph(type)`** (function): The glyph of a type: its own, else the initials of its title, else two question marks; the empty string for a type that asks for none (`icon: null`), which is drawn without one.
 - **`tabNameOf(type, tab)`** (function): The name of the one thing a tab shows, as its type says it, or `null`. A type's `nameOf` reads a state that came from storage and is the program's own code: one that throws must cost the tab its name, not the window its strip.
@@ -309,6 +332,15 @@ The provider, the desk, the top bar and the hooks.
 ## `dotab/vanilla`
 
 The desk for a page that is not a React program, and the theme as plain functions.
+
+### `src/core/beside.ts`
+
+- **`BESIDE_STEPS`** (constant): The steps unless a program gives its own: a half from 1,200 pixels, a third from 1,800, a quarter from 2,400, and nothing beside a list under 1,200.
+- **`besidePlace(width, height, steps)`** (function): Where an item opens beside a list whose window is `width` by `height` pixels: at the right of a window wider than tall (or square), below one taller than wide, with the share of the highest step that side reaches; `null` when it reaches none. The size is the model's (`besidePlaceIn` takes it from the session), rounded to a whole pixel, since a third of 3,600 computes as a little less than 1,200.
+- **`BesidePlace`** (interface): Where an item opens beside its list: at its right (`'row'`) or below it (`'column'`), and the share of the list's window it takes.
+- **`besidePlaceIn(session, tabId, plane, steps)`** (function): `besidePlace` for the window holding `tabId`, on a desk whose plane is `plane` pixels: the size is the plane's times the window's fractions. `null` for a tab no window holds.
+- **`BesideStep`** (interface): One step of the room a list's window has: from `from` pixels on its longer side, an item beside the list takes `share` of it.
+- **`OpenListItemArgs`** (interface): What `openListItem` takes: a press as `pressListItem` takes it, with the desk's size in place of the item's place.
 
 ### `src/core/persistence.ts`
 

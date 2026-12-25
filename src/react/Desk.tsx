@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import type { OpenListItemArgs } from '../core/beside.ts';
 import { collapsedDropTarget, projectSession, sessionWindowId } from '../core/collapse.ts';
 import { offeredDropZone, splitForZone } from '../core/dropZone.ts';
 import { canJoinLinkGroup } from '../core/linkGroups.ts';
@@ -271,6 +272,16 @@ export function Desk(props: DeskProps) {
     }
     // Asked for alone: a focus that moves for any other reason leaves the keyboard be.
   }, [focusAsked]);
+  // What an item opened beside its list goes by, read when it is pressed: the plane's size and
+  // whether one strip stands for the windows. One function for the desk's life: it renders no surface.
+  const collapsedNow = useRef(collapsed);
+  useEffect(() => {
+    collapsedNow.current = collapsed;
+  });
+  const measure = useCallback((): DeskRoom => {
+    const box = deskRef.current?.querySelector('.dotab-plane')?.getBoundingClientRect();
+    return { plane: { width: box?.width ?? 0, height: box?.height ?? 0 }, collapsed: collapsedNow.current };
+  }, []);
   const askFocus = useCallback((tabId: string | null = null) => {
     setFocusAsked((asked) => ({ count: asked.count + 1, tabId }));
   }, []);
@@ -517,6 +528,7 @@ export function Desk(props: DeskProps) {
               type={typeOf(tab.typeId) ?? null}
               linkGroups={handle.session.linkGroups}
               actions={handle.actions}
+              measure={measure}
               labels={labels}
               onTabError={reportTabError}
             />
@@ -582,12 +594,16 @@ function Loading({ label }: { readonly label: string }) {
   return <>{given ?? <div className="dotab-tab-loading">{label}</div>}</>;
 }
 
+/** The desk's plane in pixels, and whether it shows one strip in place of its windows. */
+type DeskRoom = Required<Pick<OpenListItemArgs, 'plane' | 'collapsed'>>;
+
 interface TabBodyProps {
   readonly tab: TabRecord;
   readonly windowId: string;
   readonly type: TabTypeDefinition | null;
   readonly linkGroups: readonly LinkGroup[];
   readonly actions: DotabActions;
+  readonly measure: () => DeskRoom;
   readonly labels: DotabAllLabels;
   readonly onTabError: (error: Error, info: ErrorInfo, tab: TabRecord) => void;
 }
@@ -601,14 +617,14 @@ interface TabBodyProps {
  * record, of the link groups or of the window holding it does.
  */
 const TabBody = memo(function TabBody(props: TabBodyProps) {
-  const { tab, windowId, type, linkGroups, actions, labels } = props;
+  const { tab, windowId, type, linkGroups, actions, measure, labels } = props;
   const tabId = tab.id;
   // Raised by Retry, so that this body renders again and takes up a surface loaded anew.
   const [, setAttempt] = useState(0);
 
   const {
     setTabState, renameTab, closeTab, focusTab, setTabLinkGroup, createLinkGroupWithTab,
-    renameLinkGroup, driveLinkGroup, rescopeLinkGroup, openTab, splitWindowWithTab,
+    renameLinkGroup, driveLinkGroup, rescopeLinkGroup, openTab, splitWindowWithTab, openListItem,
   } = actions;
 
   const context = useMemo<TabHandle>(() => ({
@@ -628,9 +644,15 @@ const TabBody = memo(function TabBody(props: TabBodyProps) {
     rescopeLinkGroup: (args) => rescopeLinkGroup({ ...args, tabId }),
     openTab: (args) => openTab({ windowId, ...args }),
     openBeside: (args) => splitWindowWithTab({ direction: 'row', ...args, windowId }),
+    openListItem: (args) => {
+      // Actions a program built itself may lack this one: the item is then a tab, as without room.
+      if (openListItem) openListItem({ names: labels.linkGroupNames, ...args, tabId, ...measure() });
+      else openTab({ typeId: args.typeId, windowId, state: args.state, title: args.title });
+    },
   }), [
     tab, tabId, type, windowId, linkGroups, labels, setTabState, renameTab, closeTab, focusTab, setTabLinkGroup,
     createLinkGroupWithTab, renameLinkGroup, driveLinkGroup, rescopeLinkGroup, openTab, splitWindowWithTab,
+    openListItem, measure,
   ]);
 
   const Surface = type ? surfaceOf(type) : null;

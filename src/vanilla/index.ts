@@ -8,6 +8,8 @@ export { mountDesk } from './mountDesk.tsx';
 export type { MountDeskOptions, MountedDesk, PlainTabType, Surface, SurfaceContext } from './mountDesk.tsx';
 export { THEME_STORAGE_KEY, applyTheme, currentTheme, readStoredTheme, storeTheme, toggleTheme } from '../theme.ts';
 export type { Theme, ThemeOptions } from '../theme.ts';
+export { BESIDE_STEPS, besidePlace, besidePlaceIn } from '../core/beside.ts';
+export type { BesidePlace, BesideStep, OpenListItemArgs } from '../core/beside.ts';
 export { createLocalStorageStore, createMemoryStore } from '../core/persistence.ts';
 export { pageTopics } from '../core/topics.ts';
 export type { TopicBus } from '../core/topics.ts';
