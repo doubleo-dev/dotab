@@ -24,17 +24,26 @@ behaviour map.
 6. **Link what moves together**: put a `TabLinkGroupControl` in the toolbar of each surface that
    can be linked, read `tab.linkGroup.shared` while linked and the tab's own state otherwise, and
    use `useLinkedState` for what should follow at once without being stored.
-7. **Announce changes**: after a save, `announce` the topics of what changed; a surface that
+7. **Open a list's items beside it**, where the program has lists: call `tab.openListItem` where an
+   item is pressed, and have the item's surface read `tab.linkGroup.shared` while linked. Give each
+   list a name of its own, and the item's type `multiInstance: true`. A program that opens a thing in
+   one tab only calls `pressListItem` in a `dispatch` of its own, and opens the tab as it does
+   elsewhere when the answer is `'tab'`. It then says two things the desk otherwise finds out:
+   `place`, which is `besidePlaceIn(session, tabId, plane)` with the size of the `.dotab-plane`
+   element's box, and `collapsed`, whether the desk shows one strip (`useViewportCollapsed`);
+   without it a collapsed desk splits a window nobody sees. A program that builds a `TabHandle`
+   itself (for `TabProvider`, or a test) must give it `openListItem`, which the type asks for.
+8. **Announce changes**: after a save, `announce` the topics of what changed; a surface that
    shows them depends on `useTopicVersion` and on `useRefresh().generation`.
-8. **Give the words**: `labels={labelsFor(locale)}` from `dotab/locales`, or a set of the
+9. **Give the words**: `labels={labelsFor(locale)}` from `dotab/locales`, or a set of the
    program's own for a language dotab does not hold. The words added since the first set (the
    names of new link groups, and those of the menus and the keyboard) are a type of their own,
    `DotabExtraLabels` with its English in `DEFAULT_EXTRA_LABELS`, apart from the first set and
    `DEFAULT_LABELS`, whose keys are as they were: a dictionary checked to cover every key of
    `DotabLabels`, by its type or by the keys of `DEFAULT_LABELS`, keeps passing, and whatever a
    program leaves out of the new words is English.
-9. **Test the program's own gestures** as pure functions over a session, importing the model from
-   `dotab/core`: no browser is needed for them.
+10. **Test the program's own gestures** as pure functions over a session, importing the model from
+    `dotab/core`: no browser is needed for them.
 
 Three things are easy to get wrong:
 
@@ -88,6 +97,11 @@ as early as it applies the theme:
 ```js
 applySettings(readSettings(settings).settings);
 ```
+
+The desk's own actions (`createLinkGroupWithTab`, `openListItem`, the link control) name and colour a
+new link from the settings. A program that applies the pure operations itself (`openLinkedBeside`,
+`pressListItem`, `createLinkGroupWithTab` in a `dispatch`) hands them the palette, and no `names`:
+`palette: linkGroupNamesFor(readSettings(settings).settings, locale, labels.linkGroupNames)`.
 
 A page that runs no script sets the tokens in its own sheet; `settingsProperties` gives the names and
 values to write into a `:root` block when the program is built.

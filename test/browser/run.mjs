@@ -2010,6 +2010,197 @@ const suites = {
     await page.close();
   },
 
+  /* ── An item opened beside its list ────────────────────────────────────────────────────── */
+  async beside() {
+    const TASKS_ALONE = {
+      version: 1,
+      tree: { type: 'leaf', id: 'window-1', tabIds: ['tab-1'], activeTabId: 'tab-1' },
+      tabs: [{ id: 'tab-1', typeId: 'tasks', title: null, state: null }],
+      linkGroups: [],
+      focusedTabId: 'tab-1',
+    };
+    const plane = (page) => page.evaluate(`dt.box(document.querySelector('.dotab-plane'))`);
+    /** Presses "Show" on a task of the list and waits until a tab in front shows the task. */
+    const show = async (page, listId, task, title) => {
+      await page.waitFor('the list', `${inTab(listId, `[data-testid="task-show-${task}"]`)} !== null`);
+      await page.evaluate(`${inTab(listId, `[data-testid="task-show-${task}"]`)}.click()`);
+      await page.frames();
+      return page.settles(`dt.windows().some((w) => w.titles[w.tabs.indexOf(w.active)] === ${JSON.stringify(title)})`);
+    };
+    /** A desk whose one window holds the task list. */
+    const alone = async (size) => {
+      const page = await open('/', size);
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(TASKS_ALONE))})`);
+      await page.reload();
+      return page;
+    };
+
+    // The share follows the list's window: a half, a third, a quarter of it, below where it is tall.
+    for (const [name, size, share, tall] of [
+      ['half', { width: 1440, height: 900 }, 1 / 2, false],
+      ['third', { width: 1920, height: 1000 }, 1 / 3, false],
+      ['quarter', { width: 2560, height: 1300 }, 1 / 4, false],
+      ['below', { width: 1100, height: 1920 }, 1 / 3, true],
+    ]) {
+      const page = await alone(size);
+      const whole = await plane(page);
+      const shown = await show(page, 'tab-1', 't1', 'Count aisle 4');
+      const seen = await windows(page);
+      const [list, item] = seen;
+      const placed = seen.length === 2 && (tall
+        ? near(item.h, whole.h * share, 4) && item.y > list.y && item.w === whole.w
+        : near(item.w, whole.w * share, 4) && item.x > list.x && item.h === whole.h);
+      rec.check(`beside.${name}`, `in a window ${whole.w} by ${whole.h} pixels an item opens ${tall ? 'below' : 'at the right of'} its list, in ${name === 'below' ? 'a third' : `a ${name}`} of the window, focused`,
+        shown && placed && item.focused && same(seen.map((w) => w.titles), [['Tasks'], ['Count aisle 4']]), { whole, seen });
+      await page.shot(`beside-${name}`);
+      quiet(page, `beside.${name}`);
+      await page.close();
+    }
+
+    // Too small a window: a tab, linked to nothing.
+    // The plane alone is measured: the page is wider than 1,200 here, and the desk with its border just that.
+    const small = await alone({ width: 1224, height: 900 });
+    const smallPlane = await plane(small);
+    const smallDesk = await small.evaluate(`dt.box(document.querySelector('.dotab-desk')).w`);
+    await show(small, 'tab-1', 't1', 'Count aisle 4');
+    const asTab = await windows(small);
+    rec.check('beside.no-room', 'in a window under 1,200 pixels the item is a tab of the list\'s window, linked to nothing',
+      smallPlane.w === 1198 && smallDesk === 1200 && asTab.length === 1 && same(asTab[0].titles, ['Tasks', 'Count aisle 4']) && (await stored(small)).linkGroups.length === 0, { smallPlane, smallDesk, asTab });
+    quiet(small, 'beside.no-room');
+    await small.close();
+
+    // The list in one of two windows: the desk has room, the list's window has not until the desk is wide enough.
+    const halved = await alone({ width: 1440, height: 900 });
+    await halved.evaluate(`${control('window-1', 'Split right')}.click()`);
+    await halved.frames();
+    const [listWindow, otherWindow] = await windows(halved);
+    await show(halved, 'tab-1', 't1', 'Count aisle 4');
+    const inHalf = await windows(halved);
+    rec.check('beside.own-window', "with the list in one of two windows its own window decides: the desk has room, the window has not, and the item is a tab of it",
+      inHalf.length === 2 && same(inHalf[0].titles, ['Tasks', 'Count aisle 4']) && inHalf[1].empty && (await stored(halved)).linkGroups.length === 0, inHalf);
+    await halved.viewport(2560, 900);
+    await halved.evaluate(`dt.select('tab-1')`);
+    await show(halved, 'tab-1', 't3', 'Order pallet wrap');
+    const inWide = await windows(halved);
+    rec.check('beside.own-window-wide', 'on a wider desk that window alone is halved, and the other keeps its place',
+      inWide.length === 3 && inWide[0].id === listWindow.id && same(inWide[1].titles, ['Order pallet wrap']) && near(inWide[0].w, inWide[1].w, 4) && inWide[2].id === otherWindow.id && near(inWide[2].w, 2534 / 2, 4), inWide);
+    quiet(halved, 'beside.own-window');
+    await halved.close();
+
+    const page = await alone({ width: 1440, height: 900 });
+    await show(page, 'tab-1', 't1', 'Count aisle 4');
+    const pair = await windows(page);
+    const itemId = pair[1].tabs[0];
+    const links = await page.evaluate(`['tab-1', ${JSON.stringify(itemId)}].map((id) => dt.link(id))`);
+    rec.check('beside.linked', "the list and the item wear one link, with the list's name and the last tint, marked in the stored desk by its id alone",
+      same(links, [{ slot: 7, name: 'Tasks' }, { slot: 7, name: 'Tasks' }])
+        && same((await stored(page)).linkGroups, [{ id: 'beside-1', name: 'Tasks', paletteIndex: 7, scope: 'tasks', members: ['tab-1', itemId], shared: { taskId: 't1' } }]), { links, groups: (await stored(page)).linkGroups });
+
+    await page.evaluate(`dt.select('tab-1')`);
+    const second = await show(page, 'tab-1', 't3', 'Order pallet wrap');
+    let seen = await windows(page);
+    rec.check('beside.drives', 'the next item pressed shows in the same tab, and the list keeps the focus',
+      second && same(seen.map((w) => w.tabs), pair.map((w) => w.tabs)) && seen[0].focused, seen);
+
+    await page.reload();
+    await page.waitFor('the item again', `dt.tab(${JSON.stringify(itemId)}) !== null`);
+    const after = await windows(page);
+    rec.check('beside.reload', 'a reload brings back the pair, its share and its link', same(after, seen), { before: seen, after });
+    const driven = await show(page, 'tab-1', 't2', 'Re-label returns shelf');
+    rec.check('beside.reload-drives', 'and the list still drives the item', driven && (await windows(page)).length === 2, await windows(page));
+
+    // Another tab over the item, in its window.
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(seen[1].id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('notes')`);
+    await page.evaluate(`dt.select('tab-1')`);
+    await page.frames();
+    const covered = await windows(page);
+    const forward = await show(page, 'tab-1', 't1', 'Count aisle 4');
+    seen = await windows(page);
+    rec.check('beside.forward', 'an item\'s tab hidden behind another comes forward, focused, and shows the item pressed',
+      covered[1].active !== itemId && forward && seen.length === 2 && seen[1].active === itemId && seen[1].focused, { covered, seen });
+
+    // The list closed, and opened again in the window that is left.
+    await page.evaluate(`dt.close('tab-1')`);
+    await page.frames();
+    const left = (await windows(page))[0];
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    await page.evaluate(`dt.choose('tasks')`);
+    await page.frames();
+    const again = await page.evaluate(`dt.tabId('Tasks')`);
+    await page.evaluate(`dt.drag(dt.tab(${JSON.stringify(again)}), document.querySelector('.dotab-window__body'), 'left')`);
+    await page.evaluate(`dt.select(${JSON.stringify(itemId)})`);
+    await page.evaluate(`dt.select(${JSON.stringify(again)})`);
+    await page.frames();
+    const unlinked = await page.evaluate(`dt.link(${JSON.stringify(again)})`);
+    const joined = await show(page, again, 't3', 'Order pallet wrap');
+    const groups = (await stored(page)).linkGroups;
+    seen = await windows(page);
+    rec.check('beside.joins', 'a list closed and opened again joins the link made beside it, and nothing more opens',
+      unlinked === null && joined && seen.length === 2 && seen.find((w) => w.focused)?.active === again
+        && same(groups.map((g) => [g.id, g.name, g.members]), [['beside-1', 'Tasks', [itemId, again]]]), { unlinked, seen, groups });
+
+    // Collapsed, the item comes in front of the one strip; widened again, the two stand side by side.
+    await page.viewport(700, 900);
+    const strip = await show(page, again, 't1', 'Count aisle 4');
+    const narrow = await windows(page);
+    await page.viewport(1440, 900);
+    const wide = await windows(page);
+    rec.check('beside.collapsed', 'on a desk collapsed into one strip the item comes in front of it, and widened again the two stand side by side',
+      strip && narrow.length === 1 && narrow[0].active === itemId && wide.length === 2 && same(wide.map((w) => w.tabs), seen.map((w) => w.tabs)), { narrow, wide });
+    quiet(page, 'beside');
+    await page.close();
+
+    // The same action on a desk mounted into a page without React.
+    const plain = await open('/vanilla.html', { width: 1440, height: 900 });
+    await plain.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    await plain.frames();
+    await plain.evaluate(`(() => { const box = document.querySelector('.dotab-plane').getBoundingClientRect(); const { desk } = plainDemo;
+      desk.actions.openListItem({ tabId: desk.getSession().focusedTabId, typeId: 'counter', state: { kind: 'counter', count: 5 }, scope: null, shared: () => ({ count: 5 }), name: 'Counters', plane: { width: box.width, height: box.height } }); })()`);
+    await plain.frames();
+    const mounted = await windows(plain);
+    rec.check('beside.plain', 'a desk mounted without React has the same action', mounted.length === 2 && near(mounted[0].w, mounted[1].w, 4)
+      && await plain.evaluate(`plainDemo.desk.getSession().linkGroups.map((g) => g.name).join()`) === 'Counters', mounted);
+    quiet(plain, 'beside.plain');
+    await plain.close();
+
+    // A surface drawn with the DOM calls its own tab's, under Korean words, for a link with no scope and no name.
+    const surface = await open('/vanilla.html?locale=ko', { width: 1440, height: 900 });
+    const press = async (tabId, count) => {
+      await surface.evaluate(`plainDemo.tabs[${JSON.stringify(tabId)}].openListItem({ typeId: 'counter', state: { kind: 'counter', count: ${count} }, shared: () => ({ count: ${count} }) })`);
+      await surface.frames();
+    };
+    const plainGroups = async () => (await surface.evaluate(`dt.stored('dotab.demo.plain.v1')`)).linkGroups;
+    await surface.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    await surface.frames();
+    const lister = (await windows(surface))[0].tabs[0];
+    await press(lister, 5);
+    const opened = await windows(surface);
+    await press(lister, 6);
+    const pressedAgain = await windows(surface);
+    rec.check('beside.surface', 'a surface drawn with the DOM opens an item beside its own tab, the desk measuring itself, and drives it at the next press',
+      opened.length === 2 && near(opened[0].w, opened[1].w, 4) && same(pressedAgain.map((w) => w.tabs), opened.map((w) => w.tabs)) && (await plainGroups())[0]?.shared.count === 6, { opened, pressedAgain });
+    rec.check('beside.words', "a link without a list's name takes its name from the desk's words", same((await plainGroups()).map((g) => g.name), ['호박']), await plainGroups());
+    await surface.reload();
+    const plainBack = await windows(surface);
+    rec.check('beside.no-scope', 'and one made without a scope comes back with the whole desk after a reload', same(plainBack.map((w) => w.tabs), opened.map((w) => w.tabs)) && (await plainGroups()).length === 1, plainBack);
+
+    // Actions that lack the operation, as an object a program built itself may.
+    await surface.evaluate(`delete plainDemo.desk.actions.openListItem`);
+    await surface.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    await surface.frames();
+    const without = (await windows(surface)).find((w) => w.focused);
+    await press(without.active, 7);
+    const fallen = (await windows(surface)).find((w) => w.id === without.id);
+    rec.check('beside.without-action', 'with actions that lack the operation the item opens as a tab of the window',
+      fallen.tabs.length === without.tabs.length + 1 && fallen.focused && fallen.active === fallen.tabs.at(-1)
+        && await surface.evaluate(`plainDemo.desk.getSession().tabs.at(-1).state.count`) === 7, { without, fallen });
+    quiet(surface, 'beside.surface');
+    await surface.close();
+  },
+
   /* ── A narrow viewport ─────────────────────────────────────────────────────────────────── */
   async collapse() {
     const page = await open();
@@ -2531,6 +2722,37 @@ const suites = {
     rec.check('settings.problems', "entries that cannot be used are told once on the console, each by its place, and dotab's own stand in for them",
       broken.problems.length === 1 && broken.problems[0].startsWith('console.error: dotab: settings that cannot be used') && fallen.accent === '#4fd1c5' && fallen.linked === 2, { told: broken.problems, fallen });
     await broken.close();
+
+    // An item opened beside its list takes its link's colour, and its name where the list gives none, from the same palette.
+    const besides = {};
+    for (const [name, slot] of [['plum', '2'], ['harbour', '3']]) {
+      const list = await open(`/?settings=${name}`);
+      const alone = { version: 1, tree: { type: 'leaf', id: 'window-1', tabIds: ['tab-1'], activeTabId: 'tab-1' }, tabs: [{ id: 'tab-1', typeId: 'tasks', title: null, state: null }], linkGroups: [], focusedTabId: 'tab-1' };
+      await list.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(alone))})`);
+      await list.reload();
+      await list.waitFor('the list', `!!document.querySelector('[data-testid="task-show-t1"]')`);
+      await list.evaluate(`document.querySelector('[data-testid="task-show-t1"]').click()`);
+      await list.frames();
+      await list.frames();
+      const drawnWith = await list.evaluate(`(() => { const i = document.body.appendChild(document.createElement('i')); i.style.color = 'var(--dotab-link-${slot})'; const tone = getComputedStyle(i).color; i.remove(); return { tone, tabs: dt.all('.dotab-tab-strip__tab').map((t) => { const dot = t.querySelector('.dotab-link-badge'); return [t.dataset.linkSlot, t.className.split('--').at(-1), (dot ? getComputedStyle(dot).backgroundColor : getComputedStyle(t).boxShadow).includes(tone)]; }) }; })()`);
+      const kept = (await stored(list)).linkGroups.map((group) => [group.id, group.name, group.paletteIndex]);
+      besides[name] = { slot, drawnWith, kept };
+      quiet(list, `settings.beside-${name}`);
+      await list.close();
+    }
+    rec.check('settings.beside', "a link made beside a list has the list's name and the last free tint of the settings' palette, on both tabs, under either sign",
+      Object.entries(besides).every(([name, { slot, drawnWith, kept }]) => same(kept, [['beside-1', 'Tasks', Number(slot)]]) && same(drawnWith.tabs, Array(2).fill([slot, name === 'plum' ? 'dotted' : 'linked', true]))), besides);
+    const unnamed = await open('/vanilla.html?settings=plum&locale=ko');
+    await unnamed.evaluate(`(plainDemo.desk.actions.openTab({ typeId: 'counter' }), true)`);
+    await unnamed.frames();
+    const lister = (await windows(unnamed))[0].tabs[0];
+    await unnamed.evaluate(`(plainDemo.tabs[${JSON.stringify(lister)}].openListItem({ typeId: 'counter', state: { kind: 'counter', count: 5 }, shared: () => ({ count: 5 }) }), true)`);
+    await unnamed.frames();
+    const links = await unnamed.evaluate(`dt.windows().map((w) => dt.link(w.tabs[0]))`);
+    rec.check('settings.beside-unnamed', "one made without a list's name takes the settings' first free name, in the interface's language, and its colour",
+      same(links, [{ slot: 0, name: '빨강' }, { slot: 0, name: '빨강' }]), links);
+    quiet(unnamed, 'settings.beside-unnamed');
+    await unnamed.close();
 
     // The one button of a collapsed desk, for a tab in the group of a place past the end of each palette.
     const small = {};

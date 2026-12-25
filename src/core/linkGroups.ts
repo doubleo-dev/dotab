@@ -21,7 +21,7 @@
  */
 
 import { sameValue } from './equality.ts';
-import { LINK_GROUP_PALETTE, allocatePaletteName, type PaletteName } from './palette.ts';
+import { LINK_GROUP_PALETTE, allocatePaletteName, paletteSlot, type PaletteName } from './palette.ts';
 import { findTab, type LinkGroup, type Session, type TabRecord } from './session.ts';
 
 /** The group holding `tabId`, or `null` when the tab is linked to none. */
@@ -123,7 +123,7 @@ function allocateName(existing: readonly LinkGroup[], names: readonly string[] |
 
 /** The name and tint of a new group from a palette of the program's own: the tint first, then a free name for it. */
 function allocateTint(existing: readonly LinkGroup[], palette: readonly string[]): PaletteName {
-  const held = palette.map((_name, index) => existing.filter((group) => group.paletteIndex % palette.length === index).length);
+  const held = palette.map((_name, index) => existing.filter((group) => paletteSlot(group.paletteIndex, palette.length) === index).length);
   const fewest = Math.min(...held);
   const paletteIndex = held.indexOf(fewest);
   const taken = new Set(existing.map((group) => group.name));

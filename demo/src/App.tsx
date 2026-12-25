@@ -35,21 +35,24 @@ import FaultTab from './tabs/FaultTab.tsx';
 import NotesTab, { isNotesState, type NotesState } from './tabs/NotesTab.tsx';
 import OutlineTab from './tabs/OutlineTab.tsx';
 import PulseTab from './tabs/PulseTab.tsx';
-import TaskTab, { isTaskState, type TaskState } from './tabs/TaskTab.tsx';
+import TaskTab, { isSharedTask, isTaskState, type SharedTask, type TaskState } from './tabs/TaskTab.tsx';
 import TasksTab from './tabs/TasksTab.tsx';
 import ViewerTab from './tabs/ViewerTab.tsx';
 
 /** Everything a tab of the demo may hold. */
 type DemoState = DocumentState | NotesState | TaskState | null;
 
+/** What a link group of the demo shares: a document's cursor, or the task pressed in the list. */
+type DemoShared = SharedCursor | SharedTask;
+
 /**
  * The desk as the demo keeps it: the session, and one value of the demo's own beside it, whether
  * the About tab is open. `followAbout` is the rule that ties the one to the other; the provider
  * applies it after every operation, and the top bar's button reads the value.
  */
-type DemoSession = Session<DemoState, SharedCursor> & { readonly aboutOpen?: boolean };
+type DemoSession = Session<DemoState, DemoShared> & { readonly aboutOpen?: boolean };
 
-function followAbout(session: Session<DemoState, SharedCursor>): Session<DemoState, SharedCursor> {
+function followAbout(session: Session<DemoState, DemoShared>): Session<DemoState, DemoShared> {
   const open = session.tabs.some((tab) => tab.typeId === 'about');
   if ((session as DemoSession).aboutOpen === open) return session;
   const next: DemoSession = { ...session, aboutOpen: open };
@@ -143,8 +146,8 @@ function isDemoState(value: unknown, typeId: string): value is DemoState {
   return true;
 }
 
-function isSharedCursor(value: unknown): value is SharedCursor {
-  return typeof value === 'object' && value !== null && Number.isInteger((value as SharedCursor).line);
+function isDemoShared(value: unknown): value is DemoShared {
+  return isSharedTask(value) || (typeof value === 'object' && value !== null && Number.isInteger((value as SharedCursor).line));
 }
 
 function readLocale(): DotabLocale {
@@ -190,11 +193,11 @@ export default function App() {
 
   return (
     <DemoSettings.Provider value={demoSettings}>
-    <DotabProvider<DemoState, SharedCursor>
+    <DotabProvider<DemoState, DemoShared>
       types={types}
       storageKey={DESK_KEY}
-      decode={{ isTabState: isDemoState, isShared: isSharedCursor }}
-      initialSession={() => firstVisit<DemoState>(lookup)}
+      decode={{ isTabState: isDemoState, isShared: isDemoShared }}
+      initialSession={() => firstVisit<DemoState, DemoShared>(lookup)}
       reconcile={followAbout}
       labels={labelsFor(locale)}
       // A new object at every render, as a program that parses its file in place hands over.
@@ -258,12 +261,12 @@ function demoEntries(kind: string): readonly LauncherEntry[] {
 }
 
 function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; readonly offers: (type: TabTypeDefinition) => boolean }) {
-  const { session } = useDotab<DemoState, SharedCursor>();
+  const { session } = useDotab<DemoState, DemoShared>();
   const search = new URLSearchParams(window.location.search);
   const never = search.get('collapse') === 'never';
   const none = search.get('offers') === 'none';
   const listing = search.get('launcher');
-  const { actions } = useDotab<DemoState, SharedCursor>();
+  const { actions } = useDotab<DemoState, DemoShared>();
   const launcher = useMemo<LauncherOptions | undefined>(() => (listing === null ? undefined : {
     entries: () => {
       demoLog.reads += 1;
@@ -298,7 +301,7 @@ function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; rea
  * or the fixed path `/tasks`. The session itself is never in the URL.
  */
 function OpenIntents() {
-  const { openTab, types } = useDotab<DemoState, SharedCursor>();
+  const { openTab, types } = useDotab<DemoState, DemoShared>();
   useEffect(() => {
     const intent = resolveOpenIntent(window.location.pathname, window.location.search, {
       types: lookupTabTypes(types),
@@ -326,7 +329,7 @@ function DemoTopBar(props: {
 }) {
   const { words } = props;
   const { theme, toggle } = useTheme({ storageKey: THEME_KEY });
-  const { actions, types, session } = useDotab<DemoState, SharedCursor>();
+  const { actions, types, session } = useDotab<DemoState, DemoShared>();
   const aboutOpen = (session as DemoSession).aboutOpen === true;
   return (
     <TopBar brand={<Brand name="DOTAB" logo={LOGOS} theme={theme} />}>

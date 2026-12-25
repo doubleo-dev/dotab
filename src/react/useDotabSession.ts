@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+import { openListItem, type OpenListItemArgs } from '../core/beside.ts';
 import {
   createLinkGroupWithTab,
   driveLinkGroup,
@@ -67,6 +68,12 @@ export interface DotabActions<S = unknown, G = unknown> {
   readonly moveTabIntoSplit: (args: MoveTabIntoSplitArgs) => void;
   /** Splits a window and opens a new tab alone in the new half: "open beside". */
   readonly splitWindowWithTab: (args: SplitWindowWithTabArgs<S>) => void;
+  /**
+   * An item of a list pressed: shown in the tab linked to the list, else opened beside the list and
+   * linked to it, else opened as a tab. A surface calls its own tab's `openListItem`, for which the
+   * desk measures itself. Optional, as `closeOtherTabs` is; the session hook's always has it.
+   */
+  readonly openListItem?: (args: OpenListItemArgs<S, G>) => void;
   /** Splits a window with an empty one beside it, which invites its first tab. */
   readonly splitWindow: (windowId: string, direction: SplitDirection) => void;
   readonly swapWindows: (sourceWindowId: string, targetWindowId: string) => void;
@@ -123,7 +130,7 @@ export interface UseDotabSessionOptions<S = unknown, G = unknown> {
    * reference when the rule already holds.
    */
   readonly reconcile?: (session: Session<S, G>) => Session<S, G>;
-  /** The palette a new link group is named from when the call names none (`CreateLinkGroupArgs.palette`), asked as the group is made. */
+  /** The palette a new link group is named from when the call names none (`CreateLinkGroupArgs.palette`), asked as the group is made, by the link control or beside a list. */
   readonly linkGroupPalette?: () => CreateLinkGroupArgs['palette'];
   /** Called after every change, with the session as it now stands. */
   readonly onChange?: (session: Session<S, G>) => void;
@@ -190,6 +197,10 @@ export function useDotabSession<S = unknown, G = unknown>(options: UseDotabSessi
     moveTab: (args) => dispatch((prev) => moveTab(prev, args)),
     moveTabIntoSplit: (args) => dispatch((prev) => moveTabIntoSplit(prev, args)),
     splitWindowWithTab: (args) => dispatch((prev) => splitWindowWithTab(prev, args, lookup)),
+    openListItem: (args) => {
+      const palette = latest.current.linkGroupPalette?.();
+      dispatch((prev) => openListItem(prev, { palette, ...args }, lookup));
+    },
     splitWindow: (windowId, direction) => dispatch((prev) => splitWindowEmpty(prev, { windowId, direction })),
     swapWindows: (sourceWindowId, targetWindowId) =>
       dispatch((prev) => swapWindows(prev, { sourceWindowId, targetWindowId })),

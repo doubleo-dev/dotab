@@ -1,6 +1,7 @@
 // The same desk in a page that is not a React program: the top bar is markup, the tabs' surfaces
 // are drawn with the DOM, and the theme is two plain functions.
-import { applyTheme, mountDesk, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext } from 'dotab/vanilla';
+import { applyTheme, mountDesk, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext, type TabHandle } from 'dotab/vanilla';
+import { ko } from 'dotab/locales';
 import 'dotab/styles.css';
 import 'dotab/styles/base.css';
 
@@ -19,6 +20,9 @@ type PlainState = CounterState | null;
 
 /** What the page counts for its own checks: how often a surface was mounted, told of a change, and unmounted. */
 const calls = { mounted: 0, updated: 0, unmounted: 0 };
+
+/** Each open counter's own handle, as its surface was last told of it. */
+const tabs: Record<string, TabHandle<PlainState>> = {};
 
 const countOf = (context: SurfaceContext<PlainState>): number => context.tab.tab.state?.count ?? 0;
 
@@ -50,6 +54,7 @@ const counter: PlainTabType<PlainState> = {
       update(next) {
         calls.updated += 1;
         latest = next;
+        tabs[next.tab.tab.id] = next.tab;
         count.textContent = String(countOf(next));
         shown.textContent = next.visible ? 'shown' : 'hidden';
       },
@@ -74,7 +79,8 @@ const about: PlainTabType<PlainState> = {
 };
 
 // `?settings=plum` or `harbour`: the object parsed from a settings file, handed over as it is;
-// `?locale=ko` names its groups in Korean though the page says it is English.
+// `?locale=ko` gives the desk its Korean words, and its groups their Korean names, though the page
+// says it is English.
 const search = new URLSearchParams(window.location.search);
 const asked = search.get('settings');
 
@@ -84,6 +90,7 @@ const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   storageKey: 'dotab.demo.plain.v1',
   settings: (asked === 'plum' ? plum : asked === 'harbour' ? harbour : undefined) as DotabSettingsFile | undefined,
   locale: search.get('locale') ?? undefined,
+  labels: search.get('locale') === 'ko' ? ko : undefined,
   // A counter links with others from its window's heading; a new group starts from its count.
   linkControl: (tab) => (tab.typeId === 'counter' ? { scope: null, shared: () => ({ count: tab.state?.count ?? 0 }) } : null),
 });
@@ -98,5 +105,5 @@ desk.subscribe(showCount);
 document.getElementById('open-counter')!.addEventListener('click', () => desk.actions.openTab({ typeId: 'counter' }));
 document.getElementById('theme')!.addEventListener('click', () => toggleTheme(THEME));
 
-// For the page's checks: the desk, and what its surfaces were told.
-Object.assign(window, { plainDemo: { desk, calls } });
+// For the page's checks: the desk, what its surfaces were told, and the counters' own handles.
+Object.assign(window, { plainDemo: { desk, calls, tabs } });

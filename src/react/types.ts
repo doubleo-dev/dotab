@@ -2,6 +2,8 @@ import type { ComponentType } from 'react';
 
 import type { TabRecord, TabTypeRule } from '../core/session.ts';
 
+export { paletteSlot } from '../core/palette.ts';
+
 /**
  * A tab type: one kind of surface a person opens inside a window. The registry a program hands
  * the provider is a plain list of these, and nothing else in the program should hand-write a
@@ -204,13 +206,4 @@ export function tabElementIds(prefix: string, tabId: string): { readonly tab: st
   // The underscore that opens a code is itself written as one, so no two ids meet ("a.b", "a_2e_b").
   const safe = tabId.replace(/[^A-Za-z0-9-]/g, (character) => `_${character.codePointAt(0)!.toString(16)}_`);
   return { tab: `${prefix}tab-${safe}`, body: `${prefix}body-${safe}` };
-}
-
-/**
- * The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it
- * holds; as one of the first `size`, for a palette of the settings that has fewer.
- */
-export function paletteSlot(paletteIndex: number, size = 8): number {
-  const index = Number.isFinite(paletteIndex) ? Math.trunc(paletteIndex) : 0;
-  return ((index % size) + size) % size;
 }
