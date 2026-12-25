@@ -123,6 +123,8 @@ export interface UseDotabSessionOptions<S = unknown, G = unknown> {
    * reference when the rule already holds.
    */
   readonly reconcile?: (session: Session<S, G>) => Session<S, G>;
+  /** The palette a new link group is named from when the call names none (`CreateLinkGroupArgs.palette`), asked as the group is made. */
+  readonly linkGroupPalette?: () => CreateLinkGroupArgs['palette'];
   /** Called after every change, with the session as it now stands. */
   readonly onChange?: (session: Session<S, G>) => void;
 }
@@ -201,7 +203,10 @@ export function useDotabSession<S = unknown, G = unknown>(options: UseDotabSessi
           : setTabState(prev, { tabId, state }),
       ),
     setTabLinkGroup: (tabId, groupId) => dispatch((prev) => setTabLinkGroup(prev, { tabId, groupId })),
-    createLinkGroupWithTab: (args) => dispatch((prev) => createLinkGroupWithTab(prev, args)),
+    createLinkGroupWithTab: (args) => {
+      const palette = latest.current.linkGroupPalette?.();
+      dispatch((prev) => createLinkGroupWithTab(prev, { palette, ...args }));
+    },
     renameLinkGroup: (groupId, name) => dispatch((prev) => renameLinkGroup(prev, { groupId, name })),
     driveLinkGroup: (tabId, shared) =>
       dispatch((prev) =>

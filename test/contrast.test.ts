@@ -35,7 +35,9 @@ interface Colour {
   readonly alpha: number;
 }
 
-function parse(value: string): Colour {
+/** A token's value, or, for one the settings may give (`var(--dotab-dark-accent, #4fd1c5)`), the one it has without them. */
+function parse(given: string): Colour {
+  const value = /^var\(--dotab-[a-z0-9-]+, (.+)\)$/.exec(given)?.[1] ?? given;
   const hex = /^#([0-9a-f]{6})$/i.exec(value);
   if (hex) {
     const digits = hex[1]!;

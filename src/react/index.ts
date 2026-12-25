@@ -7,7 +7,7 @@ export { DotabProvider } from './DotabProvider.tsx';
 export type { DotabProviderProps } from './DotabProvider.tsx';
 export { useDotabSession } from './useDotabSession.ts';
 export type { DotabActions, DotabHandle, Update, UseDotabSessionOptions } from './useDotabSession.ts';
-export { dragTypes, useDotab, useDotabEnvironment, useDotabLabels, useTopics } from './context.tsx';
+export { dragTypes, useDotab, useDotabEnvironment, useDotabLabels, useDotabSettings, useTopics } from './context.tsx';
 export type { DotabEnvironment } from './context.tsx';
 
 export { Desk } from './Desk.tsx';
@@ -43,6 +43,7 @@ export type { AppFrameProps, BrandProps, LocaleSwitchProps, TopBarProps, TopBarS
 export { useTheme } from './theme.ts';
 export { THEME_STORAGE_KEY, applyTheme, currentTheme, readStoredTheme, storeTheme, toggleTheme } from '../theme.ts';
 export type { Theme, ThemeOptions } from '../theme.ts';
+export { applySettings } from '../settings.ts';
 export { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 
 export { defineTabType, drawableLauncherEntries, launcherEntryGroups, launcherGroups, paletteSlot, tabElementIds, tabGlyph, tabNameOf } from './types.ts';

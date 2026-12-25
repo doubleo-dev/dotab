@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 
+import { DEFAULT_SETTINGS, type DotabSettings } from '../core/settings.ts';
 import { pageTopics, type TopicBus } from '../core/topics.ts';
 import { DEFAULT_EXTRA_LABELS, DEFAULT_LABELS, type DotabAllLabels } from '../locales/labels.ts';
 import type { LinkedStore } from './linkedStore.ts';
@@ -16,6 +17,8 @@ export interface DotabEnvironment {
    * neither lights a drop zone for it nor takes it for one of its own.
    */
   readonly dragScope: string;
+  /** The settings the program handed over, read; `null` when it handed none. */
+  readonly settings: DotabSettings | null;
 }
 
 export const DotabHandleContext = createContext<DotabHandle | null>(null);
@@ -45,6 +48,11 @@ export function useDotabEnvironment(): DotabEnvironment {
  */
 export function useDotabLabels(): DotabAllLabels {
   return useContext(DotabEnvironmentContext)?.labels ?? ENGLISH;
+}
+
+/** The settings in force: the provider's, or dotab's own look without any and outside one. */
+export function useDotabSettings(): DotabSettings {
+  return useContext(DotabEnvironmentContext)?.settings ?? DEFAULT_SETTINGS;
 }
 
 /** Every English word, for a component drawn outside a provider. */

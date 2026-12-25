@@ -119,7 +119,9 @@ export interface HeadingLinkControl<G = unknown> {
  */
 export function Desk(props: DeskProps) {
   const handle = useDotab();
-  const { labels, dragScope } = useDotabEnvironment();
+  const { labels, dragScope, settings } = useDotabEnvironment();
+  // With settings the session hook names a new group from theirs.
+  const groupNames = settings === null ? labels.linkGroupNames : undefined;
   // Ids of the desk's own, so that a tab and its body can name each other with two desks on a page.
   const idPrefix = `dotab${useId().replace(/[^A-Za-z0-9_-]/g, '')}-`;
   const collapsed = useViewportCollapsed(props.collapseQuery === undefined ? COLLAPSE_MEDIA_QUERY : props.collapseQuery);
@@ -450,7 +452,7 @@ export function Desk(props: DeskProps) {
         currentGroupId={current?.id ?? null}
         onSetGroup={(groupId) => handle.setTabLinkGroup(tab.id, groupId)}
         onCreateGroup={() => handle.createLinkGroupWithTab({
-          tabId: tab.id, scope, names: labels.linkGroupNames, shared: typeof shared === 'function' ? (shared as () => unknown)() : shared,
+          tabId: tab.id, scope, names: groupNames, shared: typeof shared === 'function' ? (shared as () => unknown)() : shared,
         })}
         onRenameGroup={handle.renameLinkGroup}
       />
@@ -518,6 +520,7 @@ export function Desk(props: DeskProps) {
               linkGroups={handle.session.linkGroups}
               actions={handle.actions}
               labels={labels}
+              groupNames={groupNames}
               onTabError={reportTabError}
             />
           )}
@@ -589,6 +592,8 @@ interface TabBodyProps {
   readonly linkGroups: readonly LinkGroup[];
   readonly actions: DotabActions;
   readonly labels: DotabAllLabels;
+  /** The names a new link group takes, when no settings give them. */
+  readonly groupNames: readonly string[] | undefined;
   readonly onTabError: (error: Error, info: ErrorInfo, tab: TabRecord) => void;
 }
 
@@ -601,7 +606,7 @@ interface TabBodyProps {
  * record, of the link groups or of the window holding it does.
  */
 const TabBody = memo(function TabBody(props: TabBodyProps) {
-  const { tab, windowId, type, linkGroups, actions, labels } = props;
+  const { tab, windowId, type, linkGroups, actions, labels, groupNames } = props;
   const tabId = tab.id;
   // Raised by Retry, so that this body renders again and takes up a surface loaded anew.
   const [, setAttempt] = useState(0);
@@ -622,14 +627,14 @@ const TabBody = memo(function TabBody(props: TabBodyProps) {
     linkGroups,
     linkGroup: linkGroups.find((group) => group.members.includes(tabId)) ?? null,
     joinLinkGroup: (groupId) => setTabLinkGroup(tabId, groupId),
-    createLinkGroup: (args) => createLinkGroupWithTab({ names: labels.linkGroupNames, ...args, tabId }),
+    createLinkGroup: (args) => createLinkGroupWithTab({ names: groupNames, ...args, tabId }),
     renameLinkGroup,
     driveLinkGroup: (shared) => driveLinkGroup(tabId, shared),
     rescopeLinkGroup: (args) => rescopeLinkGroup({ ...args, tabId }),
     openTab: (args) => openTab({ windowId, ...args }),
     openBeside: (args) => splitWindowWithTab({ direction: 'row', ...args, windowId }),
   }), [
-    tab, tabId, type, windowId, linkGroups, labels, setTabState, renameTab, closeTab, focusTab, setTabLinkGroup,
+    tab, tabId, type, windowId, linkGroups, groupNames, setTabState, renameTab, closeTab, focusTab, setTabLinkGroup,
     createLinkGroupWithTab, renameLinkGroup, driveLinkGroup, rescopeLinkGroup, openTab, splitWindowWithTab,
   ]);
 

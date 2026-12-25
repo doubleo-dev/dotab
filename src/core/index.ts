@@ -90,6 +90,24 @@ export type { CreateLinkGroupArgs, RescopeLinkGroupArgs } from './linkGroups.ts'
 export { LINK_GROUP_PALETTE, allocatePaletteName } from './palette.ts';
 export type { PaletteName } from './palette.ts';
 
+export { DEFAULT_SETTINGS, linkGroupNamesFor, readSettings, settingsProperties } from './settings.ts';
+export type {
+  AccentColours,
+  AccentInFile,
+  DotabSettings,
+  DotabSettingsFile,
+  LinkColourInFile,
+  LinkGroupColours,
+  LinkGroupInFile,
+  LinkGroupSetting,
+  LinkSign,
+  PerTheme,
+  SettingsProblem,
+} from './settings.ts';
+
+export { contrast, formatColour, fromLch, layOver, parseColour, toLch } from './colour.ts';
+export type { Colour, Lch } from './colour.ts';
+
 export {
   COLLAPSED_WINDOW_ID,
   collapsedDropTarget,

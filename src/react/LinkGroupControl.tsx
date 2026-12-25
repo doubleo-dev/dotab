@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { canJoinLinkGroup } from '../core/linkGroups.ts';
 import type { LinkGroup } from '../core/session.ts';
-import { useDotabLabels } from './context.tsx';
+import { useDotabLabels, useDotabSettings } from './context.tsx';
 import { useTab } from './tab.tsx';
 import { paletteSlot } from './types.ts';
 
@@ -35,6 +35,7 @@ export interface LinkGroupControlProps {
  */
 export function LinkGroupControl(props: LinkGroupControlProps) {
   const labels = useDotabLabels();
+  const { palette } = useDotabSettings().linkGroups;
   const current = props.linkGroups.find((group) => group.id === props.currentGroupId) ?? null;
   const [renameDraft, setRenameDraft] = useState<string | null>(null);
 
@@ -70,7 +71,7 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
       {current && (
         <span className="dotab-link-control__current">
           <span
-            className={`dotab-link-badge dotab-link-badge--${paletteSlot(current.paletteIndex)}`}
+            className={`dotab-link-badge dotab-link-badge--${paletteSlot(current.paletteIndex, palette.length)}`}
             aria-hidden="true"
           />
           <input

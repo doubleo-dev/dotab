@@ -730,11 +730,16 @@ a.dotab-topbar__identity {
     inset: auto 0 0;
     border-bottom: 3px solid CanvasText;
   }
+  /* The dot is a ground alone, and the only sign of the group: it keeps its colour. */
+  .dotab-tab-strip__tab--dotted .dotab-link-badge {
+    forced-color-adjust: none;
+  }
 }
 
 /* ── Link groups ──────────────────────────────────────────────────────────────────────────── */
 
-/* A link group's colour as a mark beside its name (the link control): the fixed eight-entry palette. */
+/* A link group's colour as a mark: beside its name in the link control, and after a tab's where the
+   settings ask for the dot. */
 .dotab-link-badge {
   width: 10px;
   height: 10px;

@@ -8,6 +8,11 @@
  * follows the system's `prefers-color-scheme`, which would draw half of one theme under the
  * other's name. `color-scheme` makes native controls (scrollbars, date pickers, form widgets)
  * match.
+ *
+ * The accent and the link groups' colours may come from a program's settings (`applySettings`),
+ * which sets `--dotab-dark-…` and `--dotab-light-…` on the document element: each token here reads
+ * its theme's, and holds dotab's own value where there is none. A token set again after this sheet
+ * wins over both.
  */
 
 :root {
@@ -30,13 +35,14 @@
   --dotab-text-faint: #808b99;
 
   /* The one accent: focus, selection, the active tab, a primary button. */
-  --dotab-accent: #4fd1c5;
-  --dotab-accent-strong: #6ee7db;
-  --dotab-accent-soft: rgba(79, 209, 197, 0.18);
+  --dotab-accent: var(--dotab-dark-accent, #4fd1c5);
+  --dotab-accent-strong: var(--dotab-dark-accent-strong, #6ee7db);
+  --dotab-accent-soft: var(--dotab-dark-accent-soft, rgba(79, 209, 197, 0.18));
   /* A lighter tint than the soft one: the heading of the focused window. */
-  --dotab-accent-wash: rgba(79, 209, 197, 0.08);
-  /* Text set on the accent itself. */
-  --dotab-on-accent: #011412;
+  --dotab-accent-wash: var(--dotab-dark-accent-wash, rgba(79, 209, 197, 0.08));
+  /* Text set on the accent itself: the settings' for the theme in force, else one ink for both. */
+  --dotab-theme-on-accent: var(--dotab-dark-on-accent);
+  --dotab-on-accent: var(--dotab-theme-on-accent, #011412);
   --dotab-overlay: rgba(0, 0, 0, 0.55);
 
   /* States. Never the only sign of one: a word or a shape says it too. Each is also the ink of a
@@ -79,24 +85,24 @@
   /* The link groups' colours, pastels a person tells apart without reading: eight, in the order of
      the palette's names (Amber, Cyan, Violet, Lime, Rose, Slate, Teal, Coral). A mid tone of each is
      the line along the foot of a linked tab and the mark beside the group's name. */
-  --dotab-link-0: #be9d59;
-  --dotab-link-1: #4d9dc1;
-  --dotab-link-2: #9d84c3;
-  --dotab-link-3: #809e5e;
-  --dotab-link-4: #c3798e;
-  --dotab-link-5: #8c91a5;
-  --dotab-link-6: #4ca58a;
-  --dotab-link-7: #c07c5f;
+  --dotab-link-0: var(--dotab-dark-link-0, #be9d59);
+  --dotab-link-1: var(--dotab-dark-link-1, #4d9dc1);
+  --dotab-link-2: var(--dotab-dark-link-2, #9d84c3);
+  --dotab-link-3: var(--dotab-dark-link-3, #809e5e);
+  --dotab-link-4: var(--dotab-dark-link-4, #c3798e);
+  --dotab-link-5: var(--dotab-dark-link-5, #8c91a5);
+  --dotab-link-6: var(--dotab-dark-link-6, #4ca58a);
+  --dotab-link-7: var(--dotab-dark-link-7, #c07c5f);
   /* The ground of a tab in each group, a muted tint of its window's heading: laid over it once
      behind and twice in front. */
-  --dotab-link-0-soft: rgba(93, 74, 34, 0.45);
-  --dotab-link-1-soft: rgba(36, 83, 104, 0.45);
-  --dotab-link-2-soft: rgba(83, 69, 105, 0.45);
-  --dotab-link-3-soft: rgba(66, 84, 46, 0.45);
-  --dotab-link-4-soft: rgba(105, 62, 74, 0.45);
-  --dotab-link-5-soft: rgba(76, 79, 92, 0.45);
-  --dotab-link-6-soft: rgba(36, 88, 72, 0.45);
-  --dotab-link-7-soft: rgba(106, 66, 49, 0.45);
+  --dotab-link-0-soft: var(--dotab-dark-link-0-soft, rgba(93, 74, 34, 0.45));
+  --dotab-link-1-soft: var(--dotab-dark-link-1-soft, rgba(36, 83, 104, 0.45));
+  --dotab-link-2-soft: var(--dotab-dark-link-2-soft, rgba(83, 69, 105, 0.45));
+  --dotab-link-3-soft: var(--dotab-dark-link-3-soft, rgba(66, 84, 46, 0.45));
+  --dotab-link-4-soft: var(--dotab-dark-link-4-soft, rgba(105, 62, 74, 0.45));
+  --dotab-link-5-soft: var(--dotab-dark-link-5-soft, rgba(76, 79, 92, 0.45));
+  --dotab-link-6-soft: var(--dotab-dark-link-6-soft, rgba(36, 88, 72, 0.45));
+  --dotab-link-7-soft: var(--dotab-dark-link-7-soft, rgba(106, 66, 49, 0.45));
 }
 
 :root[data-theme="light"] {
@@ -111,32 +117,33 @@
   --dotab-text: #16202b;
   --dotab-text-muted: #55636f;
   --dotab-text-faint: #626e7c;
-  --dotab-accent: #0d9488;
-  --dotab-accent-strong: #0f766e;
-  --dotab-accent-soft: rgba(13, 148, 136, 0.14);
-  --dotab-accent-wash: rgba(13, 148, 136, 0.07);
+  --dotab-accent: var(--dotab-light-accent, #0d9488);
+  --dotab-accent-strong: var(--dotab-light-accent-strong, #0f766e);
+  --dotab-accent-soft: var(--dotab-light-accent-soft, rgba(13, 148, 136, 0.14));
+  --dotab-accent-wash: var(--dotab-light-accent-wash, rgba(13, 148, 136, 0.07));
+  --dotab-theme-on-accent: var(--dotab-light-on-accent);
   --dotab-overlay: rgba(15, 23, 32, 0.35);
   --dotab-ok: #137a39;
   --dotab-warn: #a84d08;
   --dotab-danger: #b91c1c;
   --dotab-info: #2563c9;
   --dotab-on-danger: #ffffff;
-  --dotab-link-0: #caa14a;
-  --dotab-link-1: #3ba5d1;
-  --dotab-link-2: #a687d3;
-  --dotab-link-3: #82a656;
-  --dotab-link-4: #d27993;
-  --dotab-link-5: #8c91a8;
-  --dotab-link-6: #39af8f;
-  --dotab-link-7: #d07c5a;
-  --dotab-link-0-soft: rgba(240, 210, 149, 0.42);
-  --dotab-link-1-soft: rgba(162, 224, 254, 0.42);
-  --dotab-link-2-soft: rgba(222, 203, 255, 0.42);
-  --dotab-link-3-soft: rgba(197, 225, 166, 0.42);
-  --dotab-link-4-soft: rgba(255, 195, 210, 0.42);
-  --dotab-link-5-soft: rgba(204, 208, 227, 0.42);
-  --dotab-link-6-soft: rgba(155, 233, 206, 0.42);
-  --dotab-link-7-soft: rgba(254, 200, 178, 0.42);
+  --dotab-link-0: var(--dotab-light-link-0, #caa14a);
+  --dotab-link-1: var(--dotab-light-link-1, #3ba5d1);
+  --dotab-link-2: var(--dotab-light-link-2, #a687d3);
+  --dotab-link-3: var(--dotab-light-link-3, #82a656);
+  --dotab-link-4: var(--dotab-light-link-4, #d27993);
+  --dotab-link-5: var(--dotab-light-link-5, #8c91a8);
+  --dotab-link-6: var(--dotab-light-link-6, #39af8f);
+  --dotab-link-7: var(--dotab-light-link-7, #d07c5a);
+  --dotab-link-0-soft: var(--dotab-light-link-0-soft, rgba(240, 210, 149, 0.42));
+  --dotab-link-1-soft: var(--dotab-light-link-1-soft, rgba(162, 224, 254, 0.42));
+  --dotab-link-2-soft: var(--dotab-light-link-2-soft, rgba(222, 203, 255, 0.42));
+  --dotab-link-3-soft: var(--dotab-light-link-3-soft, rgba(197, 225, 166, 0.42));
+  --dotab-link-4-soft: var(--dotab-light-link-4-soft, rgba(255, 195, 210, 0.42));
+  --dotab-link-5-soft: var(--dotab-light-link-5-soft, rgba(204, 208, 227, 0.42));
+  --dotab-link-6-soft: var(--dotab-light-link-6-soft, rgba(155, 233, 206, 0.42));
+  --dotab-link-7-soft: var(--dotab-light-link-7-soft, rgba(254, 200, 178, 0.42));
 }
 
 /* On paper: the light theme's colours, on white, whatever the theme on screen. The same tokens
@@ -156,31 +163,32 @@
     --dotab-text: #16202b;
     --dotab-text-muted: #55636f;
     --dotab-text-faint: #626e7c;
-    --dotab-accent: #0d9488;
-    --dotab-accent-strong: #0f766e;
-    --dotab-accent-soft: rgba(13, 148, 136, 0.14);
-    --dotab-accent-wash: rgba(13, 148, 136, 0.07);
+    --dotab-accent: var(--dotab-light-accent, #0d9488);
+    --dotab-accent-strong: var(--dotab-light-accent-strong, #0f766e);
+    --dotab-accent-soft: var(--dotab-light-accent-soft, rgba(13, 148, 136, 0.14));
+    --dotab-accent-wash: var(--dotab-light-accent-wash, rgba(13, 148, 136, 0.07));
+    --dotab-theme-on-accent: var(--dotab-light-on-accent);
     --dotab-overlay: rgba(15, 23, 32, 0.35);
     --dotab-ok: #137a39;
     --dotab-warn: #a84d08;
     --dotab-danger: #b91c1c;
     --dotab-info: #2563c9;
     --dotab-on-danger: #ffffff;
-    --dotab-link-0: #caa14a;
-    --dotab-link-1: #3ba5d1;
-    --dotab-link-2: #a687d3;
-    --dotab-link-3: #82a656;
-    --dotab-link-4: #d27993;
-    --dotab-link-5: #8c91a8;
-    --dotab-link-6: #39af8f;
-    --dotab-link-7: #d07c5a;
-    --dotab-link-0-soft: rgba(240, 210, 149, 0.42);
-    --dotab-link-1-soft: rgba(162, 224, 254, 0.42);
-    --dotab-link-2-soft: rgba(222, 203, 255, 0.42);
-    --dotab-link-3-soft: rgba(197, 225, 166, 0.42);
-    --dotab-link-4-soft: rgba(255, 195, 210, 0.42);
-    --dotab-link-5-soft: rgba(204, 208, 227, 0.42);
-    --dotab-link-6-soft: rgba(155, 233, 206, 0.42);
-    --dotab-link-7-soft: rgba(254, 200, 178, 0.42);
+    --dotab-link-0: var(--dotab-light-link-0, #caa14a);
+    --dotab-link-1: var(--dotab-light-link-1, #3ba5d1);
+    --dotab-link-2: var(--dotab-light-link-2, #a687d3);
+    --dotab-link-3: var(--dotab-light-link-3, #82a656);
+    --dotab-link-4: var(--dotab-light-link-4, #d27993);
+    --dotab-link-5: var(--dotab-light-link-5, #8c91a8);
+    --dotab-link-6: var(--dotab-light-link-6, #39af8f);
+    --dotab-link-7: var(--dotab-light-link-7, #d07c5a);
+    --dotab-link-0-soft: var(--dotab-light-link-0-soft, rgba(240, 210, 149, 0.42));
+    --dotab-link-1-soft: var(--dotab-light-link-1-soft, rgba(162, 224, 254, 0.42));
+    --dotab-link-2-soft: var(--dotab-light-link-2-soft, rgba(222, 203, 255, 0.42));
+    --dotab-link-3-soft: var(--dotab-light-link-3-soft, rgba(197, 225, 166, 0.42));
+    --dotab-link-4-soft: var(--dotab-light-link-4-soft, rgba(255, 195, 210, 0.42));
+    --dotab-link-5-soft: var(--dotab-light-link-5-soft, rgba(204, 208, 227, 0.42));
+    --dotab-link-6-soft: var(--dotab-light-link-6-soft, rgba(155, 233, 206, 0.42));
+    --dotab-link-7-soft: var(--dotab-light-link-7-soft, rgba(254, 200, 178, 0.42));
   }
 }

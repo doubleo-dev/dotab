@@ -17,6 +17,8 @@
     "src",
     "docs",
     "examples",
+    "dotab.config.schema.json",
+    "dotab.config.example.json",
     "README.md"
   ],
   "main": "./dist/index.js",
@@ -44,6 +46,8 @@
     },
     "./styles.css": "./dist/styles/index.css",
     "./styles/*.css": "./dist/styles/*.css",
+    "./dotab.config.schema.json": "./dotab.config.schema.json",
+    "./dotab.config.example.json": "./dotab.config.example.json",
     "./package.json": "./package.json"
   },
   "scripts": {

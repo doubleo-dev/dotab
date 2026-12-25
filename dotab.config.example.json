@@ -1,0 +1,43 @@
+{
+  "$schema": "./dotab.config.schema.json",
+  "theme": {
+    "accent": { "dark": "#4fd1c5", "light": "#0d9488" }
+  },
+  "linkGroups": {
+    "sign": "tab",
+    "palette": [
+      {
+        "name": { "en": "Amber", "ko": "호박", "vi": "Hổ phách", "uz": "Qahrabo", "kk": "Кәріптас" },
+        "colour": { "dark": "#be9d59", "light": "#caa14a" }
+      },
+      {
+        "name": { "en": "Cyan", "ko": "하늘", "vi": "Lục lam", "uz": "Feruza", "kk": "Көгілдір" },
+        "colour": { "dark": "#4d9dc1", "light": "#3ba5d1" }
+      },
+      {
+        "name": { "en": "Violet", "ko": "보라", "vi": "Tím", "uz": "Binafsha", "kk": "Күлгін" },
+        "colour": { "dark": "#9d84c3", "light": "#a687d3" }
+      },
+      {
+        "name": { "en": "Lime", "ko": "연두", "vi": "Xanh chanh", "uz": "Och yashil", "kk": "Ашық жасыл" },
+        "colour": { "dark": "#809e5e", "light": "#82a656" }
+      },
+      {
+        "name": { "en": "Rose", "ko": "장미", "vi": "Hồng", "uz": "Pushti", "kk": "Қызғылт" },
+        "colour": { "dark": "#c3798e", "light": "#d27993" }
+      },
+      {
+        "name": { "en": "Slate", "ko": "회색", "vi": "Xám", "uz": "Kulrang", "kk": "Сұр" },
+        "colour": { "dark": "#8c91a5", "light": "#8c91a8" }
+      },
+      {
+        "name": { "en": "Teal", "ko": "청록", "vi": "Xanh mòng két", "uz": "Zangori", "kk": "Көкжасыл" },
+        "colour": { "dark": "#4ca58a", "light": "#39af8f" }
+      },
+      {
+        "name": { "en": "Coral", "ko": "산호", "vi": "San hô", "uz": "Marjon", "kk": "Маржан" },
+        "colour": { "dark": "#c07c5f", "light": "#d07c5a" }
+      }
+    ]
+  }
+}

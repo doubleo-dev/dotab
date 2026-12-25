@@ -95,22 +95,35 @@ export interface CreateLinkGroupArgs<G = unknown> {
    * given, or when the list is not eight names long.
    */
   readonly names?: readonly string[];
+  /**
+   * A palette of the program's own in place of the eight, when no `names` are given: for each tint
+   * the name a new group takes, then whatever else it is called (in another language), under any of
+   * which a group already holds the tint. A tint a group holds under any other name (from before the
+   * palette changed) is passed over too, until every tint is held. `linkGroupNamesFor` makes it from
+   * the settings.
+   */
+  readonly palette?: readonly (readonly string[])[];
 }
 
 /**
- * The name and tint of a new group, from `names` when they are a whole palette's worth: the first
- * tint whose name is free in that language AND in English, so that a group made before the
- * language changed keeps both its name and its tint to itself.
+ * The name and tint of a new group, from `names` when they are a whole palette's worth, else from
+ * `palette`: the first tint whose name is free in that language AND in every other it is known in
+ * (English, for `names`), so that a group made before the language changed keeps both its name and
+ * its tint to itself.
  */
-function allocateName(existing: readonly LinkGroup[], names: readonly string[] | undefined): PaletteName {
-  if (names === undefined || names.length !== LINK_GROUP_PALETTE.length) return allocatePaletteName(existing);
+function allocateName(existing: readonly LinkGroup[], { names, palette }: Pick<CreateLinkGroupArgs, 'names' | 'palette'>): PaletteName {
+  const tints = names !== undefined && names.length === LINK_GROUP_PALETTE.length
+    ? names.map((name, index) => [name, LINK_GROUP_PALETTE[index]!])
+    : palette ?? [];
+  if (tints.length === 0) return allocatePaletteName(existing);
   const taken = new Set(existing.map((group) => group.name));
-  const named = (palette: readonly string[], index: number, round: number) => (round === 0 ? palette[index]! : `${palette[index]} ${round + 1}`);
+  // Groups older than a palette of the program's own are called otherwise and still hold a tint.
+  const held = (index: number) => (names !== undefined ? 0 : existing.filter((group) => group.paletteIndex % tints.length === index).length);
   for (let ordinal = 0; ; ordinal += 1) {
-    const paletteIndex = ordinal % names.length;
-    const round = Math.floor(ordinal / names.length);
-    const name = named(names, paletteIndex, round);
-    if (!taken.has(name) && !taken.has(named(LINK_GROUP_PALETTE, paletteIndex, round))) return { name, paletteIndex };
+    const paletteIndex = ordinal % tints.length;
+    const round = Math.floor(ordinal / tints.length);
+    const called = tints[paletteIndex]!.map((name) => (round === 0 ? name : `${name} ${round + 1}`));
+    if (held(paletteIndex) <= round && !called.some((name) => taken.has(name))) return { name: called[0]!, paletteIndex };
   }
 }
 
@@ -128,7 +141,7 @@ export function createLinkGroupWithTab<S, G>(session: Session<S, G>, args: Creat
   const left = setTabLinkGroup(session, { tabId: args.tabId, groupId: null });
   const group: LinkGroup<G> = {
     id,
-    ...allocateName(left.linkGroups, args.names),
+    ...allocateName(left.linkGroups, args),
     scope: args.scope ?? null,
     members: [args.tabId],
     shared: args.shared,

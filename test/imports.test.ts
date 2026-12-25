@@ -42,7 +42,7 @@ describe('relative imports', () => {
   test('each ends in the extension of the file it names', () => {
     const bare = files.flatMap((file) =>
       specifiers(file)
-        .filter((specifier) => specifier.startsWith('.') && !/\.(?:ts|tsx|css)$/.test(specifier))
+        .filter((specifier) => specifier.startsWith('.') && !/\.(?:ts|tsx|css|json)$/.test(specifier))
         .map((specifier) => `${file}: ${specifier}`),
     );
     assert.deepEqual(bare, []);
