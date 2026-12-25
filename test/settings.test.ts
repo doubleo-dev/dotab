@@ -87,7 +87,7 @@ describe('reading', () => {
       linkGroups: {
         sign: 'circle',
         palette: [
-          { name: 7, colour: '#3b82f6' },
+          { name: 7, colour: '#2563eb' },
           { name: 'Two', colour: 'rgb(300, 0, 0)' },
           'Three',
           { name: { en: 'Four', '?': 'x', ko: '' }, colour: { dark: '#3b82f680', light: { ground: '#fff' } } },
@@ -108,7 +108,7 @@ describe('reading', () => {
     assert.equal(settings.theme.light.accent, '#7c3aed');
     assert.equal(settings.linkGroups.sign, 'tab');
     assert.equal(entry(settings, 0).name, null);
-    assert.equal(entry(settings, 0).light.line, '#3b82f6');
+    assert.equal(entry(settings, 0).light.line, '#2563eb');
     assert.equal(entry(settings, 1).name, 'Two');
     for (const index of [1, 2, 3, 4]) assert.deepEqual(entry(settings, index).dark, entry(DEFAULT_SETTINGS, index).dark, `entry ${index}`);
     assert.deepEqual(entry(settings, 3).name, { en: 'Four' });
@@ -241,7 +241,8 @@ describe('whatever colour is given', () => {
           reads(strong, ground, 3, `the line in front, group ${index}, on ${name}`);
         }
         if (what === 'own') continue;
-        for (const ground of [heading, front]) reads(colour(group[theme].line), ground, 2, `the line and the dot of group ${index} on ${name}`);
+        const { sign } = settings.linkGroups;
+        for (const ground of sign === 'dot' ? [heading, front] : [behind, before]) reads(colour(group[theme].line), ground, 3, `the ${sign === 'dot' ? 'dot' : 'line'} of group ${index} on ${name}`);
       }
     }
     return pairs;
@@ -253,7 +254,7 @@ describe('whatever colour is given', () => {
     for (const [at, accent] of given.entries()) {
       // Each accent with eight groups' colours from all over the list, so that all meet many.
       const palette = Array.from({ length: 8 }, (_, step) => ({ colour: given[(at * 5 + step * 97) % given.length]! }));
-      const { settings, problems } = readSettings({ theme: { accent }, linkGroups: { palette } });
+      const { settings, problems } = readSettings({ theme: { accent }, linkGroups: { sign: at % 2 === 0 ? 'tab' : 'dot', palette } });
       assert.deepEqual(problems, []);
       for (const theme of THEMES) pairs += hold(settings, theme, `accent ${accent}, groups ${palette.map((group) => group.colour).join(' ')}`);
       const beside = readSettings({ theme: { accent } }).settings;
@@ -264,13 +265,14 @@ describe('whatever colour is given', () => {
   });
 
   test('a colour that stands out is drawn as given, and its hue is kept in what is derived from it', () => {
-    const { settings } = readSettings({ theme: { accent: { dark: '#60a5fa', light: '#2563eb' } }, linkGroups: { palette: [{ colour: '#e11d48' }] } });
+    const red = { dark: '#f04a5a', light: '#e11d48' };
+    const { settings } = readSettings({ theme: { accent: { dark: '#60a5fa', light: '#2563eb' } }, linkGroups: { sign: 'dot', palette: [{ colour: red }] } });
     assert.equal(settings.theme.dark.accent, '#60a5fa');
     assert.equal(settings.theme.light.accent, '#2563eb');
     const hue = (value: string) => toLch({ ...colour(value), alpha: 1 }).h;
     for (const theme of THEMES) {
-      assert.equal(entry(settings, 0)[theme].line, '#e11d48');
-      assert.ok(Math.abs(hue(entry(settings, 0)[theme].ground) - hue('#e11d48')) < 6, theme);
+      assert.equal(entry(settings, 0)[theme].line, red[theme]);
+      assert.ok(Math.abs(hue(entry(settings, 0)[theme].ground) - hue(red[theme])) < 6, theme);
       assert.ok(Math.abs(hue(settings.theme[theme].strong) - hue(settings.theme[theme].accent)) < 6, theme);
       assert.notEqual(settings.theme[theme].strong, settings.theme[theme].accent);
     }

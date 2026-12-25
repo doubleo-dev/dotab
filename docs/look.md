@@ -146,8 +146,8 @@ colour, moved for its own grounds.
   surface. The strong accent is a step further from the surface and reads as text; the wash and the
   soft tint are the accent at dotab's own strengths, thinner where an ink would not read on them; the
   ink on the accent is dotab's own, white or black, the first that reads.
-- A group's line and dot are the colour given, moved only where it would fall under 2:1 on a window's
-  heading. The ground of its tabs has the hue alone, at the lightness and the quiet strength of
+- A group's line, or its dot, is the colour given, moved only where it would not stand at 3:1 on what
+  it is drawn on: the group's own ground for the line, any tab's for the dot. The ground of its tabs has the hue alone, at the lightness and the quiet strength of
   dotab's own eight, moved where an ink would not read on it.
 - One of dotab's own colours, in any place, keeps the ground picked for it.
 

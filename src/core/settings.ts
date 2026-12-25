@@ -173,8 +173,6 @@ const ON_ACCENT = [DEFAULT_SETTINGS.theme.dark.on, '#ffffff', '#000000'].map(kno
 
 const TEXT = 4.5;
 const MARK = 3;
-/** A group's line and dot: a sign beside the group's name, held to less than a mark that stands alone. */
-const LINE = 2;
 
 const reads = (ink: Colour, grounds: readonly Colour[], least: number) => grounds.every((ground) => contrast(ink, ground) >= least);
 
@@ -302,7 +300,7 @@ function accentFamily(theme: ThemeName, given: Given | null, tell: Tell): Accent
 }
 
 /** A group's line and ground in one theme, from the colour given for it or dotab's own of its place. */
-function groupColours(theme: ThemeName, given: Given | null, own: LinkGroupColours, accent: AccentColours, tell: Tell): LinkGroupColours {
+function groupColours(theme: ThemeName, given: Given | null, own: LinkGroupColours, accent: AccentColours, sign: LinkSign, tell: Tell): LinkGroupColours {
   const rule = RULES[theme];
   const headings = headingsOf(rule, known(accent.wash), known(accent.soft));
   const strong = known(accent.strong);
@@ -316,9 +314,6 @@ function groupColours(theme: ThemeName, given: Given | null, own: LinkGroupColou
   const colour = given?.colour ?? known(own.line);
   // One of dotab's own colours, wherever in the palette it stands, keeps the ground picked for it.
   const picked = DEFAULT_SETTINGS.linkGroups.palette.map((entry) => entry[theme]).find((entry) => entry.line === formatColour(colour));
-  const lineHolds = (line: Colour) => reads(line, headings, LINE);
-  const line = picked !== undefined || lineHolds(colour) ? colour : settle(toLch(colour), rule.away, lineHolds);
-
   const { l, share, most, alpha } = rule.ground;
   const { c, h } = toLch(colour);
   const derive = () => {
@@ -328,6 +323,14 @@ function groupColours(theme: ThemeName, given: Given | null, own: LinkGroupColou
     return { ...tint, alpha };
   };
   const ground = (given === null ? null : outright(given, 'ground', true, tell, groundHolds)) ?? derive();
+
+  // The line stands on the group's own ground, behind and in front; the dot on any tab's.
+  const under = sign === 'dot' ? headings : headings.slice(0, 2).flatMap((heading) => {
+    const behind = layOver(ground, heading);
+    return [heading, behind, layOver(ground, behind)];
+  });
+  const lineHolds = (line: Colour) => reads(line, under, MARK);
+  const line = picked !== undefined || lineHolds(colour) ? colour : settle(toLch(colour), rule.away, lineHolds);
   return { line: formatColour(line), ground: formatColour(ground) };
 }
 
@@ -392,7 +395,7 @@ export function readSettings(input: unknown): { readonly settings: DotabSettings
     const path = `linkGroups.palette[${index}]`;
     const fields = fieldsOf(entry, path, ['name', 'colour'], tell);
     const colours = perTheme(fields?.colour, `${path}.colour`, ['ground'], tell);
-    const drawn = (name: ThemeName) => groupColours(name, colours[name], own[index]![name], theme[name], tell);
+    const drawn = (name: ThemeName) => groupColours(name, colours[name], own[index]![name], theme[name], sign, tell);
     return { name: nameOfEntry(fields?.name, `${path}.name`, tell), dark: drawn('dark'), light: drawn('light') };
   });
   return { settings: { theme, linkGroups: { sign, palette } }, problems };
