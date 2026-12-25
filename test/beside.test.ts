@@ -392,6 +392,32 @@ describe('standingBesideLink', () => {
   });
 });
 
+describe('a link over nothing in particular, its scope left out', () => {
+  const { scope: _scope, ...unscoped } = args(1);
+
+  test('openLinkedBeside makes one, named or not, that a stored desk is read back with', () => {
+    for (const name of ['Reports', null]) {
+      const desk = openLinkedBeside(withList(), { ...unscoped, name }, TYPES);
+      assert.equal(desk.linkGroups[0]!.scope, null);
+      assert.deepEqual(decodeSession(encodeSession(desk)), desk);
+      assert.deepEqual(counts(openLinkedBeside(desk, { ...unscoped, name }, TYPES)), [2, 2, 1], 'and splits no more');
+    }
+  });
+
+  test('pressListItem drives it, named or not', () => {
+    for (const name of ['Reports', null]) {
+      const desk = focusTab(pressListItem(withList(), { ...unscoped, name }, TYPES).session, { tabId: LIST });
+      const again = pressListItem(desk, { ...unscoped, name, shared: () => ({ item: 2, page: null }) }, TYPES);
+      assert.deepEqual([again.how, counts(again.session)], ['drive', [2, 2, 1]]);
+    }
+  });
+
+  test('standingBesideLink finds it', () => {
+    const desk = openLinkedBeside(withList(), unscoped, TYPES);
+    assert.equal(standingBesideLink(desk, { name: 'Reports', typeId: 'viewer' })?.id, 'beside-1');
+  });
+});
+
 describe('openListItem', () => {
   const open = (session: Desk, item: number, width: number, extra: object = {}): Desk => {
     const { place: _place, ...rest } = args(item);
