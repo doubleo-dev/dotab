@@ -202,8 +202,19 @@ the list's name, numbered where another group has the name ("Orders 2"), and the
 group holds, since groups made by hand take the first. The session gains no field, so a build that
 knows nothing of this reads it. A list closed and opened again finds its link by that mark, that name
 and the scope (`standingBesideLink`); a group a person made, or renamed, is not found and is left as
-it is. Two things follow: a list's name should not be another list's with a number after it, and a
-name that changes with the interface's language is not found after the change.
+it is. A list that is itself in a group over another scope leaves that group when an item opens beside
+it, since a tab is in one group only.
+
+**A name belongs to one list, not to a type of list.** It is all that tells one list's link from
+another's. Two lists of one name share a link: the second, opened while the first is still linked,
+joins it and drives the first one's item. "Orders" may join the link of a list called "Orders 2",
+even while its own still stands, since that is how a second link of "Orders" is numbered. And a name
+in the interface's language is not found after the language changes.
+
+**An item's type should be `multiInstance`.** The one tab of a single-instance type, open already, is
+not opened again: it comes forward where it is and is linked there, so with the list in the same
+window it covers the list. Opened as a plain tab (no room) while another list's link holds it, it is
+handed the item's state and still shows what that link holds.
 
 Which press counts, whether a person wants items beside at all (`beside`), what a list is called
 and what its link holds are the program's.

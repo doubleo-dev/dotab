@@ -244,7 +244,7 @@ function Viewer() {
 
 ```tsx
 function Orders() {
-  const tab = useTab<OrderState, { orderId: string }>();
+  const tab = useTab<OrdersState, { orderId: string }>(); // the list's own state, and what the link holds
   const press = (order: Order) => tab.openListItem({
     typeId: 'order',
     state: { orderId: order.id },           // what a new tab of the item starts with
@@ -265,6 +265,14 @@ const orderId = tab.linkGroup ? tab.linkGroup.shared.orderId : tab.tab.state.ord
 - A linked list always shows the item in the tab it is linked to, whoever made the link. A tab
   hidden behind another comes forward.
 - A list closed and opened again joins the link made for it. One a person made or renamed is theirs.
+  The name is all it is found by, so give each *list* a name of its own ("Orders: open", "Orders:
+  late"), not each type of list: two lists of one name share one link and one item, and "Orders"
+  may take the link of "Orders 2".
+- Declare the item's type `multiInstance: true`. The one tab of a single-instance type comes forward
+  where it is, which may be over the list itself, and may go on showing what another list's link holds.
+- A tab that shows the next item is not a new one: its `state` is still the first item's. It takes a
+  `title` given with the press; a type that names its tabs by their state (`nameOf`) has its surface
+  copy what the link holds into the state, which also keeps the item when the tab leaves the link.
 - A program with a logic of its own (one tab a thing, say) calls the pure `pressListItem(session,
   args, types)`, which answers what it did and leaves the plain tab to the program.
 

@@ -25,9 +25,14 @@ behaviour map.
    can be linked, read `tab.linkGroup.shared` while linked and the tab's own state otherwise, and
    use `useLinkedState` for what should follow at once without being stored.
 7. **Open a list's items beside it**, where the program has lists: call `tab.openListItem` where an
-   item is pressed, and have the item's surface read `tab.linkGroup.shared` while linked. A program
-   that opens a thing in one tab only calls `pressListItem` in a `dispatch` of its own, and opens the
-   tab as it does elsewhere when the answer is `'tab'`.
+   item is pressed, and have the item's surface read `tab.linkGroup.shared` while linked. Give each
+   list a name of its own, and the item's type `multiInstance: true`. A program that opens a thing in
+   one tab only calls `pressListItem` in a `dispatch` of its own, and opens the tab as it does
+   elsewhere when the answer is `'tab'`. It then says two things the desk otherwise finds out:
+   `place`, which is `besidePlaceIn(session, tabId, plane)` with the size of the `.dotab-plane`
+   element's box, and `collapsed`, whether the desk shows one strip (`useViewportCollapsed`);
+   without it a collapsed desk splits a window nobody sees. A program that builds a `TabHandle`
+   itself (for `TabProvider`, or a test) must give it `openListItem`, which the type asks for.
 8. **Announce changes**: after a save, `announce` the topics of what changed; a surface that
    shows them depends on `useTopicVersion` and on `useRefresh().generation`.
 9. **Give the words**: `labels={labelsFor(locale)}` from `dotab/locales`, or a set of the
