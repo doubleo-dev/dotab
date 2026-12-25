@@ -209,8 +209,23 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
       }
     });
 
-    test('the eight tints are told apart: from each other, from a tab in no group, and in front from behind', () => {
-      const differ = (a: Colour, b: Colour, what: string) => assert.ok(apart(a, b) >= 3.5, `${what}: ${apart(a, b).toFixed(1)} apart, under 3.5`);
+    test("the eight groups' mid tones, the line along a linked tab's foot, are told apart at a glance", () => {
+      const tones = SLOTS.map((slot, index) => ({ slot, tone: colour(`--dotab-link-${index}`) }));
+      for (const [at, one] of tones.entries()) {
+        for (const other of tones.slice(at + 1)) {
+          const seen = apart(one.tone, other.tone);
+          assert.ok(seen >= 6, `${one.slot} and ${other.slot}: ${seen.toFixed(1)} apart, under 6`);
+        }
+      }
+    });
+
+    test('the eight tints are pastels, and still told apart: from each other, from a tab in no group, and in front from behind', () => {
+      const differ = (a: Colour, b: Colour, what: string) => assert.ok(apart(a, b) >= 1.8, `${what}: ${apart(a, b).toFixed(1)} apart, under 1.8`);
+      const grey = (tint: Colour): Colour => { const channel = 255 * (luminance(tint) <= 0.0031308 ? luminance(tint) * 12.92 : 1.055 * luminance(tint) ** (1 / 2.4) - 0.055); return { rgb: [channel, channel, channel], alpha: 1 }; };
+      for (const { slot, under, front } of linked) {
+        const strength = apart(front, grey(front));
+        assert.ok(strength <= 7, `${slot} in front, ${under}: ${strength.toFixed(1)} from a grey as light, over 7`);
+      }
       for (const one of linked) {
         differ(one.behind, headings[one.under]!, `${one.slot} and no group, behind, ${one.under}`);
         const plainFront = one.under === 'a heading' ? 'the tab in front' : 'the tab in front of the focused window';

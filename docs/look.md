@@ -63,8 +63,8 @@ programs on one origin that keep the default share the choice.
 | `--dotab-divider-thickness` | `6px` | | the divider, and so the gap, between two windows |
 | `--dotab-window-header-height` | `29px` | | a window's header until it is measured |
 | `--dotab-tab-name-floor` | `8em` | | what a tab's name keeps in a full strip, in the tab's own type (eight Hangul letters, about twelve Latin ones): a shorter name stays whole, a longer one is cut no shorter; keep it under 28 characters' width, where any name is cut |
-| `--dotab-link-0` … `--dotab-link-7` | amber, cyan, violet, lime, rose, slate, teal, coral | the same | link-group colours: the line along the foot of a linked tab, the mark in the link control |
-| `--dotab-link-0-soft` … `--dotab-link-7-soft` | 45 % of a deep shade of each | 36 % of a bright one | the ground of a tab in the group: laid once behind, twice in front |
+| `--dotab-link-0` … `--dotab-link-7` | pastel mid tones: amber, cyan, violet, lime, rose, slate, teal, coral (`#be9d59` … `#c07c5f`) | the same eight, set for the light ground (`#caa14a` … `#d07c5a`) | a link group's colour: the line along the foot of its tabs, the mark in the link control |
+| `--dotab-link-0-soft` … `--dotab-link-7-soft` | 45 % of a dusty shade of each | 42 % of a pale one | the ground of a tab in the group: laid once behind, twice in front |
 | `--dotab-shadow-menu`, `--dotab-shadow-dialog` | | | what floats |
 
 A state is never shown by colour alone: a word or a shape says it too.
@@ -80,10 +80,11 @@ divider's grip, a field's edge, the focus rings of a menu's entry and of a divid
 mark the focused window and the tab in front) stands at 3:1 or more. A program that sets tokens
 again takes that care over.
 
-The eight grounds of linked tabs are also held apart from each other and from a tab in no group.
-They are not the eight colours thinned, which would leave amber and coral, and cyan and teal, all
-but one: a program that sets a colour of the palette (`--dotab-link-3`) sets its ground
-(`--dotab-link-3-soft`) with it, in both themes.
+The colours of the link groups are pastels, in two strengths: a quiet ground (`--dotab-link-3-soft`)
+and a mid tone of the same hue (`--dotab-link-3`). The grounds are held apart from each other and
+from a tab in no group, the mid tones further apart, since they are what tells two groups in one
+strip from each other. The mid tones are a sign beside the group's name and not held to 3:1. A
+program that sets one of a pair sets the other with it, in both themes.
 
 To change the look, set tokens after the sheet:
 
