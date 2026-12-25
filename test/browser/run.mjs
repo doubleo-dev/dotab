@@ -2264,7 +2264,7 @@ const suites = {
     await take('harbour');
     const harbour = await look();
     rec.check('settings.colours', "settings draw the theme's colour and the group's, on the tab and in its control, with nothing loaded again",
-      harbour.tokens.accent === '#7aa2f7' && harbour.tokens['accent-strong'] !== none.tokens['accent-strong'] && harbour.swatch === 'rgb(255, 0, 0)' && harbour.linked.shadow.includes('rgb(255, 0, 0)')
+      harbour.tokens.accent === '#7aa2f7' && harbour.tokens['accent-strong'] !== none.tokens['accent-strong'] && harbour.swatch === 'rgb(255, 107, 94)' && harbour.linked.shadow.includes('rgb(255, 107, 94)')
         && harbour.linked.ground !== none.linked.ground && harbour.linked.classes === none.linked.classes && harbour.tokens['link-7'] === none.tokens['link-7'], harbour);
 
     // Every group of the palette on a tab, in both themes: behind and in front.
