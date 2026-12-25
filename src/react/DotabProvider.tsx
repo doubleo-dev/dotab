@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { createLocalStorageStore, type DecodeOptions, type SessionStore } from '../core/persistence.ts';
 import { linkGroupNamesFor, readSettings, type DotabSettingsFile } from '../core/settings.ts';
@@ -69,23 +69,28 @@ export function DotabProvider<S = unknown, G = unknown>(props: DotabProviderProp
   // object on every render, and that alone must not re-render the whole desk. So are the settings.
   const words = JSON.stringify({ ...DEFAULT_LABELS, ...DEFAULT_EXTRA_LABELS, ...definedOnly(labels) });
   const settingsKey = valueKey(givenSettings);
-  const read = useMemo(() => (givenSettings === undefined ? null : readSettings(givenSettings)), [settingsKey]);
-  const settings = read?.settings ?? null;
+  const ownNames = (JSON.parse(words) as DotabAllLabels).linkGroupNames;
+  const read = useMemo(() => (givenSettings === undefined ? null : readSettings(givenSettings, ownNames)), [settingsKey, ownNames.join('\n')]);
+  // The names bear on what is told alone: another language draws nothing anew.
+  const settings = useMemo(() => read?.settings ?? null, [settingsKey]);
 
   useCommitEffect(() => (settings === null ? undefined : applySettings(settings)), [settings]);
+  // Each line once, whatever is read again: the same file in another language.
+  const told = useRef(new Set<string>());
   useEffect(() => {
     if (read === null) return;
-    if (read.moved.length > 0) {
-      console.info('dotab: colours of the settings drawn lighter or darker than given, to stand out', read.moved.map(({ path, theme, from, to }) => `${path} (${theme}): ${from} as ${to}`));
-    }
-    if (read.problems.length > 0) console.error('dotab: settings that cannot be used', read.problems.map(({ path, message }) => (path === '' ? `the settings: ${message}` : `${path} ${message}`)));
+    const news = (lines: readonly string[]) => lines.filter((line) => !told.current.has(line) && told.current.add(line));
+    const moved = news(read.moved.map(({ path, theme, from, to }) => `${path} (${theme}): ${from} as ${to}`));
+    if (moved.length > 0) console.info(['dotab: colours of the settings drawn lighter or darker than given, to stand out', ...moved].join('\n  '));
+    const problems = news(read.problems.map(({ path, message }) => (path === '' ? `the settings: ${message}` : `${path} ${message}`)));
+    if (problems.length > 0) console.error(['dotab: settings that cannot be used', ...problems].join('\n  '));
   }, [read]);
 
   const handle = useDotabSession<S, G>({
     ...sessionOptions,
     store,
     linkGroupPalette: () => (settings === null ? undefined
-      : linkGroupNamesFor(settings, locale ?? document.documentElement.lang, (JSON.parse(words) as DotabAllLabels).linkGroupNames)),
+      : linkGroupNamesFor(settings, locale ?? document.documentElement.lang, ownNames)),
   });
 
   const [linked] = useState(createLinkedStore);

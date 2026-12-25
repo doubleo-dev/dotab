@@ -118,6 +118,11 @@ describe('reading', () => {
     assert.deepEqual(told([{ name: 'Violet' }, { colour: '#2f9e4f' }, { colour: '#2563eb' }]), ['linkGroups.palette[2].name']);
     assert.deepEqual(told([{ name: { en: 'Red', ko: '팀' } }, { name: { en: 'Blue', ko: '팀' } }]), ['linkGroups.palette[1].name']);
     assert.deepEqual(told([{ name: { en: 'Red' } }, { name: { en: 'Blue' } }, {}]), []);
+    const korean = { linkGroups: { palette: [{ name: { en: 'Order', ko: '보라' } }, {}, {}] } };
+    assert.deepEqual(problemsOf(korean), []);
+    const { problems } = readSettings(korean, labelsFor('ko').linkGroupNames);
+    assert.deepEqual(problems.map(({ path }) => path), ['linkGroups.palette[2].name'], "a label set's own name counts");
+    assert.match(problems[0]!.message, /보라/);
     assert.equal(readSettings({ linkGroups: { palette: [{ name: 'Red' }, { name: 'Red' }] } }).settings.linkGroups.palette.length, 2);
   });
 
@@ -316,6 +321,8 @@ describe('whatever colour is given', () => {
       for (const theme of THEMES) pairs += hold(settings, theme, `accent ${accent}, groups ${palette.map((group) => group.colour).join(' ')}`);
       const beside = readSettings({ theme: { accent } }).settings;
       for (const theme of THEMES) pairs += hold(beside, theme, `accent ${accent}, dotab's own groups`);
+      const dotsBeside = readSettings({ theme: { accent }, linkGroups: { sign: 'dot' } }).settings;
+      for (const theme of THEMES) pairs += hold(dotsBeside, theme, `accent ${accent}, dotab's own as dots`);
     }
     assert.ok(pairs > 100_000, `${pairs} pairs held`);
     const dots = readSettings({ linkGroups: { sign: 'dot' } }).settings;

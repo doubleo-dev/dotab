@@ -158,8 +158,9 @@ asks and no further, its hue kept. A bright yellow is the plainest case: `#ffd40
 the dark theme and becomes `#a58800` on white, where the yellow itself stands at 1.4:1. White ends
 as a mid grey on the light theme, black as one on the dark. Pale and bright colours move on the
 light theme, deep ones on the dark; to choose both, give one for each. `readSettings` lists every
-colour so moved, with where it came from and went to (`moved`), and the desk writes the list on the
-console as information, apart from the problems.
+colour of the file so moved, with where it came from and went to (`moved`), and the desk writes the
+list on the console as information, apart from the problems; dotab's own colours, which may move a
+little beside a program's accent, are not in it, since the file did not give them.
 
 So text reads at 4.5:1 and marks stand at 3:1 whatever colour is given; `test/settings.test.ts`
 holds it over some seven hundred colours, and dotab's own eight with them, as lines and as dots. A
@@ -174,8 +175,7 @@ program that sets those tokens again takes the care over.
 neither word, an unknown key: dotab's own stands in that one place. Two entries of one name, dotab's
 own names counted, both stay, and a group of the later is given a number ("Red 2"). For each of
 these `readSettings` lists a problem with its path (`linkGroups.palette[2].colour.dark`). The desk
-tells them once on the console (twice under React's `StrictMode` in development, which runs every
-effect twice).
+tells each once on the console, with the names of its own label set counted.
 
 **Where the colours stand.** `applySettings`, which the desk calls itself, sets
 `--dotab-dark-accent`, `--dotab-light-link-3-soft` and so on (the token's name, after its theme) on

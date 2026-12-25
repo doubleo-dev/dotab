@@ -400,8 +400,11 @@ function nameOfEntry(value: unknown, path: string, tell: Tell): LinkGroupSetting
  *
  * `moved` lists the colours of the file that are drawn lighter or darker than they were given: no
  * problem, but not what the file says.
+ *
+ * `own` is the label set's names (`linkGroupNames`), which the entries without a name take: one of them
+ * that another entry has too is told as any shared name is. The English ones are always looked at.
  */
-export function readSettings(input: unknown): { readonly settings: DotabSettings; readonly problems: readonly SettingsProblem[]; readonly moved: readonly MovedColour[] } {
+export function readSettings(input: unknown, own: readonly string[] = LINK_GROUP_PALETTE): { readonly settings: DotabSettings; readonly problems: readonly SettingsProblem[]; readonly moved: readonly MovedColour[] } {
   const problems: SettingsProblem[] = [];
   const moved: MovedColour[] = [];
   const tell: Tell = Object.assign((path: string, message: string) => void problems.push({ path, message }), {
@@ -427,8 +430,8 @@ export function readSettings(input: unknown): { readonly settings: DotabSettings
   if (givenSign === 'tab' || givenSign === 'dot') sign = givenSign;
   else if (givenSign !== undefined) tell('linkGroups.sign', `is neither "tab" nor "dot": "${sign}" is used`);
 
-  const own = DEFAULT_SETTINGS.linkGroups.palette;
-  let entries: readonly unknown[] = own.map(() => ({}));
+  const picked = DEFAULT_SETTINGS.linkGroups.palette;
+  let entries: readonly unknown[] = picked.map(() => ({}));
   const listed = groupFields?.palette;
   if (Array.isArray(listed) && listed.length > 0) {
     // A copy with no holes: a list built in script may have them.
@@ -440,12 +443,12 @@ export function readSettings(input: unknown): { readonly settings: DotabSettings
     const path = `linkGroups.palette[${index}]`;
     const fields = fieldsOf(entry, path, ['name', 'colour'], tell);
     const colours = perTheme(fields?.colour, `${path}.colour`, ['line', 'ground'], tell);
-    const drawn = (name: ThemeName) => groupColours(name, colours[name], own[index]![name], theme[name], sign, tell);
+    const drawn = (name: ThemeName) => groupColours(name, colours[name], picked[index]![name], theme[name], sign, tell);
     return { name: nameOfEntry(fields?.name, `${path}.name`, tell), dark: drawn('dark'), light: drawn('light') };
   });
   const settings: DotabSettings = { theme, linkGroups: { sign, palette } };
   const languages = new Set(['en', ...palette.flatMap(({ name }) => (typeof name === 'object' && name !== null ? Object.keys(name) : []))]);
-  const spoken = [...languages].map((language) => linkGroupNamesFor(settings, language));
+  const spoken = [LINK_GROUP_PALETTE, own].flatMap((names) => [...languages].map((language) => linkGroupNamesFor(settings, language, names)));
   for (const index of palette.keys()) {
     const twice = spoken.find((names) => names.indexOf(names[index]!) < index);
     if (twice !== undefined) tell(`linkGroups.palette[${index}].name`, `is "${twice[index]}" as that of palette[${twice.indexOf(twice[index]!)}] is: a group of this entry is given a number`);

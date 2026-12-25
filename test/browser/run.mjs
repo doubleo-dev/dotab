@@ -3026,6 +3026,13 @@ const suites = {
     rec.check('settings.compact', "the button of a collapsed desk and the marks of its menu follow the palette under either sign, as the tabs do, a place past its end counted round",
       Object.values(small).every(({ marks, slots }) => same(marks.strip, slots) && same(marks.button, [slots[0], marks.tones[0]]) && same(marks.menu.slice(1), slots.map((slot, at) => [slot, marks.tones[at]])) && marks.menu[0][0] === 'none'), small);
 
+    // A name shared with the label set's own is told when that language comes, once, and nothing told before is told again.
+    const shared = await open('/?settings=shared');
+    const language = async (value) => { await shared.evaluate(`dt.setValue([...document.querySelectorAll('.dotab-topbar select')].find((s) => [...s.options].some((o) => o.value === 'ko')), '${value}')`); await shared.frames(); return shared.problems.length; };
+    const heard = [shared.problems.length, await language('ko'), await language('en'), await language('ko')];
+    rec.check('settings.shared-name', "a name an entry shares with the label set's own is told with that language, once", same(heard, [1, 2, 2, 2]) && shared.problems[0].includes('sign') && shared.problems[1].includes('보라') && !shared.problems[1].includes('sign'), shared.problems);
+    await shared.close();
+
     // The page with no React of its own hands over the parsed object.
     const plain = await open('/vanilla.html?settings=plum&locale=ko');
     await plain.evaluate(`(plainDemo.desk.actions.openTab({ typeId: 'counter' }), true)`);
