@@ -5,6 +5,7 @@ import { ko } from 'dotab/locales';
 import 'dotab/styles.css';
 import 'dotab/styles/base.css';
 
+import dots from '../settings/dots.json';
 import harbour from '../settings/harbour.json';
 import plum from '../settings/plum.json';
 import './demo.css';
@@ -78,7 +79,7 @@ const about: PlainTabType<PlainState> = {
   },
 };
 
-// `?settings=plum` or `harbour`: the object parsed from a settings file, handed over as it is;
+// `?settings=plum`, `harbour` or `dots`: the object parsed from a settings file, handed over as it is;
 // `?locale=ko` gives the desk its Korean words, and its groups their Korean names, though the page
 // says it is English.
 const search = new URLSearchParams(window.location.search);
@@ -88,7 +89,7 @@ const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   types: [counter, about],
   categories: [{ id: 'plain', title: 'Plain' }],
   storageKey: 'dotab.demo.plain.v1',
-  settings: (asked === 'plum' ? plum : asked === 'harbour' ? harbour : undefined) as DotabSettingsFile | undefined,
+  settings: (asked === 'plum' ? plum : asked === 'dots' ? dots : asked === 'harbour' ? harbour : undefined) as DotabSettingsFile | undefined,
   locale: search.get('locale') ?? undefined,
   labels: search.get('locale') === 'ko' ? ko : undefined,
   // A counter links with others from its window's heading; a new group starts from its count.

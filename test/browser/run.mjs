@@ -722,10 +722,11 @@ const suites = {
       return { alone: s.classList.contains('dotab-tab-strip--names-alone'), glyphs, tabs: s.children.length, fits, scrolls: s.scrollWidth > s.clientWidth + 1, buttons: !!bar.querySelector('.dotab-tab-bar__list'), windows: dt.windows().length };
     })()`);
     const holds = (seen) => (seen.fits ? !seen.alone && seen.glyphs === seen.tabs && !seen.buttons : seen.alone && seen.glyphs === 0) && seen.scrolls === seen.buttons;
-    // `heading`: the desk whose heading draws the link control of the tab in front.
+    // `heading`: the desk whose heading draws the link control of the tab in front; 'mixed': the first
+    // tab is of a type that has none.
     const desk = async (count, size, path = '/', linked = false, names = all, heading = false) => {
-      const page = await open(heading ? '/vanilla.html' : path, size);
-      const tabs = names.slice(0, count).map((title, at) => ({ id: `tab-${at + 1}`, typeId: heading ? 'counter' : 'pulse', title, state: heading ? { kind: 'counter', count: at } : null }));
+      const page = await open(heading ? path.replace('/', '/vanilla.html') : path, size);
+      const tabs = names.slice(0, count).map((title, at) => ({ id: `tab-${at + 1}`, typeId: !heading ? 'pulse' : heading === 'mixed' && at === 0 ? 'about' : 'counter', title, state: heading && !(heading === 'mixed' && at === 0) ? { kind: 'counter', count: at } : null }));
       const session = { version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: tabs.map((tab) => tab.id), activeTabId: 'tab-1' }, tabs, focusedTabId: 'tab-1', linkGroups: linked ? [{ id: 'lg-1', name: 'Amber', paletteIndex: 0, scope: null, members: ['tab-1', 'tab-2', 'tab-3'].slice(0, count), shared: heading ? { count: 0 } : { line: 0 } }] : [] };
       await page.evaluate(`localStorage.setItem(${JSON.stringify(heading ? 'dotab.demo.plain.v1' : DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
       await page.reload();
@@ -737,9 +738,10 @@ const suites = {
     // Then with the first three linked: a group's colour takes no room, so every state is the same.
     // Both again with the link control in the heading, which takes its room from the strip's row.
     const plain = new Map(), costly = [];
-    // Last with the first three wearing the dot, which does take room: measured by itself, as the copy has it.
-    for (const [heading, linked, dotted = false] of [[false, false], [false, true], [true, false], [true, true], [false, true, true]]) await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(async (count) => {
-      const id = `names.sweep-${count}${heading ? '-control' : ''}${dotted ? '-dotted' : linked ? '-linked' : ''}`;
+    // Last with the first three wearing the dot, which does take room: measured by itself, as the copy
+    // has it; and so in a heading with the link control, whose tab in front has none.
+    for (const [heading, linked, dotted = false] of [[false, false], [false, true], [true, false], [true, true], [false, true, true], ['mixed', true, true]]) await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(async (count) => {
+      const id = `names.sweep-${count}${heading === 'mixed' ? '-mixed' : heading ? '-control' : ''}${dotted ? '-dotted' : linked ? '-linked' : ''}`;
       const page = await desk(count, { width: 320, height: 800 }, dotted ? '/?settings=dots' : '/', linked, all, heading);
       const worn = await page.evaluate(`dt.all('.dotab-tab-strip__tab--${dotted ? 'dotted' : 'linked'}').length`);
       const controls = await page.evaluate(`dt.all('.dotab-link-control__button').length`);
@@ -766,13 +768,13 @@ const suites = {
         if (width <= 767 && !same(seen, narrowing.get(width))) wrong.push({ way: 'the two ways differ', width, seen, before: narrowing.get(width) });
       }
       if (dotted) {
-        for (const [width, seen] of narrowing) if (seen.alone && !plain.get(`${count}`).get(width).alone) costly.push([count, width]);
+        for (const [width, seen] of narrowing) if (seen.alone && !plain.get(`${count}${heading ? ' control' : ''}`).get(width).alone) costly.push([count, width]);
       } else if (linked) {
         // On a desk that is not collapsed the whole control is wider for a linked tab: it holds the name's field.
         for (const [width, seen] of narrowing) if ((!heading || width <= 767) && !same(seen, plain.get(`${count}${heading ? ' control' : ''}`).get(width))) wrong.push({ way: 'not as unlinked', width, seen, unlinked: plain.get(`${count}${heading ? ' control' : ''}`).get(width) });
       } else plain.set(`${count}${heading ? ' control' : ''}`, narrowing);
-      rec.check(id, `${count} ${dotted ? 'tabs, with dots' : linked ? 'tabs, linked' : 'tabs'}${heading ? ', the link control in the heading' : ''}, 320 to 800 pixels and back: names alone exactly while the tabs would not fit with their glyphs, whichever is in front, and the desk is collapsed, settled at once and the same both ways${linked && !dotted ? ', as with none linked' : ''}`,
-        wrong.length === 0 && worn === (linked ? Math.min(count, 3) : 0) && controls === (heading ? 1 : 0), wrong.slice(0, 4));
+      rec.check(id, `${count} ${dotted ? 'tabs, with dots' : linked ? 'tabs, linked' : 'tabs'}${heading === 'mixed' ? ', the link control in the heading for all but the one in front' : heading ? ', the link control in the heading' : ''}, 320 to 800 pixels and back: names alone exactly while the tabs would not fit with their glyphs, whichever is in front, and the desk is collapsed, settled at once and the same both ways${linked && !dotted ? ', as with none linked' : ''}`,
+        wrong.length === 0 && worn === (linked ? Math.min(count, 3) : 0) && controls === (heading === true ? 1 : 0), wrong.slice(0, 4));
       quiet(page, id);
       await page.close();
     }));
@@ -786,10 +788,11 @@ const suites = {
       three: ['사업 목록', '초격차26-1', '결과보고 시제품 제작 지원 용역'],
       four: ['Notes', 'Warehouse handbook', 'Inbox', 'Stocktake'],
       five: ['Notes', '인박스', 'Inbox', 'Tasks', '일'],
+      mixed: ['사업 목록', '초격차26-1', '결과보고 시제품 제작 지원 용역'],
     };
     // Each again with dots on its first three tabs.
     await Promise.all(Object.entries(ordinary).flatMap(([many, names]) => [[many, names, false], [`${many}-dotted`, names, true]]).map(async ([many, names, dotted]) => {
-      const page = await desk(names.length, { width: 360, height: 800 }, dotted ? '/?settings=dots' : '/', dotted, names);
+      const page = await desk(names.length, { width: 360, height: 800 }, dotted ? '/?settings=dots' : '/', dotted, names, many.startsWith('mixed') && 'mixed');
       await page.evaluate(`(() => {
         window.__errors = [];
         window.addEventListener('error', (event) => __errors.push(event.message));
@@ -822,13 +825,13 @@ const suites = {
           before = after;
         }
       }
-      rec.check(`names.front-${many}`, `${names.length} ordinary names${dotted ? ' with dots' : ''}, 360 to 767 pixels: no tab brought to the front drops the glyphs or brings them back, nor moves another while every name is whole`,
+      rec.check(`names.front-${many}`, `${names.length} ordinary names${dotted ? ' with dots' : ''}${many.startsWith('mixed') ? ', the first of a tab that cannot be linked in a heading with the link control' : ''}, 360 to 767 pixels: no tab brought to the front drops the glyphs or brings them back, nor moves another while every name is whole`,
         swings.length === 0 && moves.length === 0 && still > 0, { swings: swings.slice(0, 4), moves: moves.slice(0, 2), still });
       for (let width = 767; width >= 360; width -= 3) await page.viewport(width, 800);
       const stale = await page.evaluate(`Object.entries(__painted).filter(([, states]) => states.length > 1)`);
       // The tabs' own widths changed with nothing drawn anew, as by a typeface that comes late: the
       // strip follows, both ways. At a width with just the room for the glyphs.
-      await page.viewport({ two: 496, three: 624, four: 688, five: 640 }[many.replace('-dotted', '')] + (dotted ? 16 * Math.min(names.length, 3) : 0), 800);
+      await page.viewport({ two: 496, three: 624, four: 688, five: 640, mixed: 664 }[many.replace('-dotted', '')] + (dotted ? 16 * Math.min(names.length, 3) : 0), 800);
       const spaced = [];
       for (const spacing of ['2em', '']) {
         await page.evaluate(`dt.all('.dotab-tab-strip__select', ${strip}).forEach((button) => { button.style.letterSpacing = '${spacing}'; })`);
@@ -1921,6 +1924,16 @@ const suites = {
     await page.frames();
     rec.check('compact.escape', 'Escape closes the menu and gives the keyboard back to the button, with nothing changed',
       await menu() === null && await page.evaluate(`document.activeElement === ${button}`) && same(await inGroup(), [['Amber', ['tab-1', 'tab-2']], ['Cyan', ['tab-3']]]), await inGroup());
+    // The button pressed twice with the pointer: the second press closes what the first opened.
+    const at = await page.evaluate(`(() => { const r = ${button}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    const presses = [];
+    for (let press = 0; press < 2; press += 1) {
+      await page.mouse('mousePressed', ...at);
+      await page.mouse('mouseReleased', ...at);
+      await page.frames();
+      presses.push([await menu() !== null, await page.evaluate(`document.activeElement === ${button}`)]);
+    }
+    rec.check('compact.second-press', 'a press opens the menu, and a second one closes it and leaves the keyboard on the button', same(presses, [[true, false], [false, true]]), presses);
     const choose = async (id) => {
       await page.evaluate(`${button}.click()`);
       await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="link"]')`);
