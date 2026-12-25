@@ -500,6 +500,7 @@ export function TabStrip(props: TabStripProps) {
                 {glyph !== '' && <span className="dotab-tab-strip__glyph" aria-hidden="true">{glyph}</span>}
                 {/* The text again as an attribute: the sheet measures the name's room with it, at its most and at its least. */}
                 <span className="dotab-tab-strip__room" data-text={title.text}>
+                  <span className="dotab-tab-strip__plain" data-text={title.text} aria-hidden="true" />
                   <span className={`dotab-tab-strip__title${title.named ? ' dotab-tab-strip__title--name' : ''}`}>{title.text}</span>
                 </span>
               </button>

@@ -612,7 +612,7 @@ a.dotab-topbar__identity {
   color: var(--dotab-text);
   font-weight: 600;
 }
-/* The room of a tab's name. The name itself asks for none (`__title` below): two unseen twins of it
+/* The room of a tab's name. The name itself asks for none (`__title` below): unseen twins of it
    (the text again, from `data-text`) say how much there is. `::after` is the most, the whole name;
    it may break at any letter, so it asks for next to nothing at the least. `::before` is the least,
    the name cut at the floor: a short name is held whole and never padded, a long one keeps the
@@ -624,12 +624,19 @@ a.dotab-topbar__identity {
   max-width: 28ch;
   overflow: hidden;
 }
-/* The twins have the weight of the tab in front, so in a strip with room a tab neither grows nor
+/* A pair of twins has the weight of the tab in front and a pair, in `__plain`, that of a tab
+   behind: either may be the wider one, by the face and the name, and the wider one counts. So a name
+   with room for it is whole in both, and in a strip with room a tab neither grows nor
    shrinks as it comes to the front or leaves it, and the tabs after it stay where the pointer
    found them. (In a full strip the tab in front keeps its own width and the others give up room,
    so a tab coming to the front moves those after it.) */
+.dotab-tab-strip__plain {
+  display: block;
+}
 .dotab-tab-strip__room::before,
-.dotab-tab-strip__room::after {
+.dotab-tab-strip__room::after,
+.dotab-tab-strip__plain::before,
+.dotab-tab-strip__plain::after {
   content: attr(data-text);
   display: block;
   height: 0;
@@ -637,10 +644,16 @@ a.dotab-topbar__identity {
   visibility: hidden;
   font-weight: 600;
 }
-.dotab-tab-strip__room::before {
+.dotab-tab-strip__plain::before,
+.dotab-tab-strip__plain::after {
+  font-weight: 400;
+}
+.dotab-tab-strip__room::before,
+.dotab-tab-strip__plain::before {
   max-width: var(--dotab-tab-name-floor);
 }
-.dotab-tab-strip__room::after {
+.dotab-tab-strip__room::after,
+.dotab-tab-strip__plain::after {
   white-space: normal;
   overflow-wrap: anywhere;
 }

@@ -565,12 +565,15 @@ const suites = {
           const box = t.getBoundingClientRect(), close = t.querySelector('.dotab-tab-strip__close').getBoundingClientRect();
           return {
             name: title.textContent, front: t.getAttribute('aria-selected') === 'true', w: box.width, shown: title.getBoundingClientRect().width,
-            cut: title.scrollWidth > title.clientWidth + 1, whole: measured(title, 'font-weight: 600', title.textContent),
+            cut: title.scrollWidth > title.clientWidth + 1, plain: measured(title, '', title.textContent), whole: Math.max(measured(title, 'font-weight: 600', title.textContent), measured(title, 'font-weight: 400', title.textContent)),
+            heavier: measured(title, 'font-weight: 600', title.textContent) - measured(title, 'font-weight: 400', title.textContent),
             most: measured(title, 'width: 28ch', ''), floor: measured(title, 'width: 8em', ''), closeInside: close.right <= box.right + 1,
           };
         }),
       };
     })()`);
+    // A name that has room is whole to the last fraction of a pixel, or it ends in an ellipsis.
+    const uncut = (tab) => !tab.cut && tab.plain <= tab.shown + 0.001;
     const desk = async (names, size) => {
       const page = await open('/', size);
       const tabs = names.map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'pulse', title, state: null }));
@@ -586,7 +589,7 @@ const suites = {
     const roomy = await desk(['Notes', long, '일', korean, 'Inbox'], { width: 1600, height: 900 });
     const room = await read(roomy);
     rec.check('floor.room', 'in a strip with room every name takes its whole width, up to that of 28 characters, whatever the floor',
-      room.tabs.length === 5 && room.scroll[0] <= room.scroll[1] && room.tabs.every((tab) => near(tab.shown, Math.min(tab.whole, tab.most))), room);
+      room.tabs.length === 5 && room.scroll[0] <= room.scroll[1] && room.tabs.every((tab) => near(tab.shown, Math.min(tab.whole, tab.most)) && (tab.whole > tab.most || uncut(tab))), room);
     await roomy.evaluate(`dt.select('tab-4')`);
     await roomy.frames();
     const moved = await read(roomy);
@@ -595,13 +598,36 @@ const suites = {
     quiet(roomy, 'floor.room');
     await roomy.close();
 
+    // A face whose plain weight is a little wider than its heavier one, as Pretendard's is for some
+    // names: the same face twice, the plain one drawn a little larger.
+    for (const width of [1600, 480]) {
+      const page = await desk(['Notes', '사업 목록', '출장비', 'Tasks', long, korean, 'Inbox'], { width, height: 900 });
+      await page.evaluate(`(async () => {
+        const locals = ['DejaVu Sans', 'Arial', 'Helvetica', 'Liberation Sans', 'Noto Sans', 'Noto Sans CJK KR Regular'].map((name) => 'local("' + name + '")').join(', ');
+        const face = (weight, size) => '@font-face { font-family: Leaning; font-weight: ' + weight + '; src: ' + locals + '; size-adjust: ' + size + '; }';
+        document.head.insertAdjacentHTML('beforeend', '<style>' + face(400, '101%') + face(600, '100%') + ':root { --dotab-font-sans: Leaning, "Noto Sans CJK KR", sans-serif; }</style>');
+        await Promise.all(['400 14px Leaning', '600 14px Leaning'].map((font) => document.fonts.load(font, 'Notes')));
+      })()`);
+      await page.frames();
+      await page.frames();
+      const seen = [await read(page)];
+      await page.evaluate(`dt.select('tab-4')`);
+      await page.frames();
+      seen.push(await read(page));
+      const short = seen.flatMap((one) => one.tabs).filter((tab) => tab.whole < tab.floor);
+      rec.check(`floor.plain-wider-${width}`, `at ${width} pixels, in a face whose plain weight is the wider one, no name with room for it is cut, in front or behind, and a tab is as wide in front as behind`,
+        short.length === 10 && short.some((tab) => tab.heavier < -0.2) && short.every(uncut) && [0, 1, 2, 3, 6].every((at) => near(seen[0].tabs[at].w, seen[1].tabs[at].w, 0.05)), short.map((tab) => [tab.name, tab.front, tab.plain, tab.shown, tab.heavier]));
+      quiet(page, `floor.plain-wider-${width}`);
+      await page.close();
+    }
+
     const names = ['Notes', long, '일', korean, 'Inbox', 'Warehouse handbook, second floor', '인박스', 'Receiving and inspection', '사업 목록', 'Stocktake of the cold store'];
     for (const width of [360, 480, 1024]) {
       const page = await desk(names, { width, height: 800 });
       const full = await read(page);
       const behind = full.tabs.filter((tab) => !tab.front);
       rec.check(`floor.full-${width}`, `at ${width} pixels every name behind shows the lesser of its whole width and the floor, and no more: a short one is whole and not padded`,
-        behind.length === 9 && behind.every((tab) => near(tab.shown, Math.min(tab.whole, tab.floor)) && tab.cut === (tab.whole > tab.floor + 1) && tab.closeInside)
+        behind.length === 9 && behind.every((tab) => near(tab.shown, Math.min(tab.whole, tab.floor)) && (tab.whole > tab.floor ? tab.cut : uncut(tab)) && tab.closeInside)
           && behind.some((tab) => tab.cut) && behind.some((tab) => !tab.cut), full);
       await page.evaluate(`${strip}.scrollLeft = 1e6`);
       await page.frames();
