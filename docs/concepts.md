@@ -176,6 +176,38 @@ There are two kinds of shared state, on purpose:
 | `linkGroup.shared`, driven by `driveLinkGroup` | the session | yes | a cursor, a selection: what a person would expect back |
 | `useLinkedState(key, initial)` | memory, per group | no | a scroll position, a zoom: what should follow at once and not be stored on every tick |
 
+### An item beside its list
+
+A press on an item of a list opens the item beside the list and links the two (`src/core/beside.ts`):
+the list's window splits, the item's tab stands alone in the new part, focused, and the group the
+two are in holds the item pressed. From then on the list drives that tab. `pressListItem` is the
+rule, and answers which of these it did:
+
+| `how` | When | What a person sees |
+|---|---|---|
+| `drive` | the list is linked to a tab of the item's type, in front in its window | that tab shows the item; the focus stays on the list |
+| `forward` | that tab is behind another, or the desk is collapsed | it shows the item and comes forward, focused |
+| `join` | the list is in no link, and the one made for it before still holds an item's tab | the list joins it and drives it |
+| `beside` | none of these, and there is room | the item opens at the list's side, linked |
+| `tab` | none of these | nothing yet: the program opens the item as a tab (`openListItem` does so itself) |
+
+**The place comes from the list's own window** (`besidePlace`, `BESIDE_STEPS`): the longer side
+decides, a half from 1,200 pixels, a third from 1,800, a quarter from 2,400, at the right of a window
+wider than tall and below one taller than wide. The size is the model's, the plane's pixels times
+the window's fractions (`besidePlaceIn`), not the drawn box, which is a few pixels less by its half
+of the dividers: half of a plane of 2,400 pixels counts as 1,200.
+
+**The link is marked by its id alone**: `beside-N`, where a group a person makes is `lg-N`. It takes
+the list's name, numbered where another group has the name ("Orders 2"), and the last tint no other
+group holds, since groups made by hand take the first. The session gains no field, so a build that
+knows nothing of this reads it. A list closed and opened again finds its link by that mark, that name
+and the scope (`standingBesideLink`); a group a person made, or renamed, is not found and is left as
+it is. Two things follow: a list's name should not be another list's with a number after it, and a
+name that changes with the interface's language is not found after the change.
+
+Which press counts, whether a person wants items beside at all (`beside`), what a list is called
+and what its link holds are the program's.
+
 ## 5. Topics: tabs that read again
 
 Tabs that are not linked may still show the same data. Each holds its own copy, so a change made
