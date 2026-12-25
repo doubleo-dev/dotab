@@ -53,7 +53,9 @@ other programs can share it. It is a library with no run-time dependency but Rea
   the link groups and the focus come back after a reload.
 - **A narrow viewport collapses, never removes.** At 767 pixels and narrower every tab gathers into one
   strip, which draws the tabs' names without their glyphs while they do not fit with them; widened
-  again, every window is back where it was.
+  again, every window is back where it was. A program may have the desk divide there instead, one
+  window below the other on a screen taller than wide (`collapseQuery: null` with `stackQuery`), and
+  a window's heading keeps its tabs readable and its actions in reach at any width.
 - **One look.** Dark and light themes from one set of tokens, the desk's chrome, and the controls
   a surface is built from (panels, forms, buttons, tables, badges, banners, a dialog), held to
   their contrast and to a least size, and a print sheet that puts the tab in front on paper.
@@ -269,9 +271,10 @@ const orderId = tab.linkGroup ? tab.linkGroup.shared.orderId : tab.tab.state.ord
 ```
 
 - The list's own window decides the place: from 1,200 pixels on its longer side the item takes a
-  half of it, from 1,800 a third, from 2,400 a quarter (`steps` gives others), at the right of a
-  window wider than tall and below one taller than wide. In a smaller window, on a collapsed desk,
-  or with `beside: false` (a person's own choice, say) the item opens as a tab of the list's window.
+  half of it, from 1,800 a third, from 2,400 a quarter (`steps` gives others, down to a narrow
+  screen where the desk divides there), at the right of a window wider than tall and below one
+  taller than wide. In a smaller window, on a collapsed desk, or with `beside: false` (a person's
+  own choice, say) the item opens as a tab of the list's window.
 - A linked list always shows the item in the tab it is linked to, whoever made the link. A tab
   hidden behind another comes forward.
 - A list closed and opened again joins the link made for it. One a person made or renamed is theirs.
@@ -360,7 +363,7 @@ desk.actions.openTab({ typeId: 'notes' });
 A tab that links with others can have its link-group control drawn in its window's heading
 rather than in a row of its own: `linkControl` (of `mountDesk`, and of `Desk`) says for a tab what
 it is over and what a new group starts from, and the heading of each window draws the control for
-the tab in front. A collapsed desk draws it as one small button that opens a menu of the groups.
+the tab in front. A narrow heading draws it as one small button that opens a menu of the groups.
 
 ```ts
 mountDesk(element, {
