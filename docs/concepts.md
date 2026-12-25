@@ -189,8 +189,8 @@ rule, and answers which of these it did:
 |---|---|---|
 | `drive` | the list is linked to a tab of the item's type, in front in its window | that tab shows the item; the focus stays on the list |
 | `forward` | that tab is behind another, or the desk is collapsed | it shows the item and comes forward, focused |
-| `join` | the list is in no link, and the one made for it before still holds an item's tab | the list joins it and drives it |
-| `beside` | none of these, and there is room | the item opens at the list's side, linked |
+| `join` | the list is in no link, and the one made for it before still holds a tab of the item's type, in front | the list joins it and drives it |
+| `beside` | none of these, and there is room, or another kind of the list's items stands at its side | the item opens at the list's side, linked |
 | `tab` | none of these | nothing yet: the program opens the item as a tab (`openListItem` does so itself) |
 
 **The place comes from the list's own window** (`besidePlace`, `BESIDE_STEPS`): the longer side
@@ -217,6 +217,18 @@ in the interface's language is not found after the language changes.
 not opened again: it comes forward where it is and is linked there, so with the list in the same
 window it covers the list. Opened as a plain tab (no room) while another list's link holds it, it is
 handed the item's state and still shows what that link holds.
+
+**A list may have several kinds of item**, each in a type of tab of its own: an order, and its
+invoice. The list's link has no tab of the second kind when one is first pressed, and the list's
+window, being what the first split left, has seldom room for another. So a press names the types of
+the list's other kinds (`alongside`), and a tab of one of them, in the list's link and in another
+window than the list's, marks the side: the item opens in that window, in front and focused, and
+joins the link, with nothing split and no room asked. It does so also where that tab is hidden behind
+another. Of several such windows it is the one with such a tab in front, else that of the first in
+the link. From then on each kind is driven in its own tab, the one behind coming forward. A list
+opened again joins the link made for it that holds a tab of the item's type, else one that holds a
+tab of another kind (where that tab shares the list's window, only when there is room to split it). The members share one state, so a list with two kinds holds each under a key of
+its own.
 
 Which press counts, whether a person wants items beside at all (`beside`), what a list is called
 and what its link holds are the program's.

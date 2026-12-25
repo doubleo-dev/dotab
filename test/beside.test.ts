@@ -25,6 +25,7 @@ import {
   createDefaultSession,
   findTab,
   focusTab,
+  moveTab,
   openTab,
   resetTabIdCounterForTests,
   splitWindowWithTab,
@@ -424,6 +425,171 @@ describe('standingBesideLink', () => {
     assert.equal(found(focusTab(two, { tabId: item })), 'beside-1');
     assert.equal(found(two), 'beside-2');
     assert.equal(found(openTab(two, { typeId: 'notes', windowId: windowHoldingTab(two.tree, item)!.id }, TYPES)), 'beside-2');
+  });
+});
+
+describe('alongside: a list with a second kind of item', () => {
+  /** A press on an item of the second kind, which opens in an `editor`, with no room for a split. */
+  const pressSecond = (session: Desk, item: number, extra: Partial<PressListItemArgs<Item | null, Shared>> = {}) =>
+    press(session, item, { typeId: 'editor', alongside: ['viewer'], place: null, ...extra });
+  const rects = (session: Desk) => layoutWindowTree(session.tree).windows.map((slot) => slot.rect);
+  const windowOf = (session: Desk, tabId: string) => windowHoldingTab(session.tree, tabId)!;
+
+  test('it opens in the window of the first kind, in front, focused and linked, and nothing splits', () => {
+    const { desk, item } = pair();
+    const listed = focusTab(desk, { tabId: LIST });
+    for (const place of [null, HALF]) {
+      const calls: unknown[] = [];
+      const { how, session, shared } = pressSecond(listed, 9, {
+        place, title: 'Nine', shared: (held, open) => { calls.push([held, open]); return { item: 1, page: 9 }; },
+      });
+      const second = session.focusedTabId!;
+      assert.deepEqual([how, shared], ['beside', null]);
+      assert.deepEqual(windowOf(session, item), { ...windowOf(desk, item), tabIds: [item, second], activeTabId: second });
+      assert.deepEqual(rects(session), rects(desk));
+      const tab = findTab(session, second)!;
+      assert.deepEqual([tab.typeId, tab.state, tab.title], ['editor', { item: 9 }, 'Nine']);
+      assert.deepEqual(session.linkGroups, [{ ...desk.linkGroups[0]!, members: [LIST, item, second], shared: { item: 1, page: 9 } }]);
+      assert.deepEqual(calls, [[{ item: 1, page: null }, false]], 'told that no tab of its type is open');
+    }
+  });
+
+  test('openLinkedBeside does the same, and openListItem hands the types on', () => {
+    const { desk, item } = pair();
+    const second = { typeId: 'editor', alongside: ['viewer'] };
+    const opened = openLinkedBeside(desk, args(9, second), TYPES);
+    assert.deepEqual([windowOf(opened, item).tabIds, counts(opened)], [[item, opened.focusedTabId], [2, 3, 1]]);
+    const { place: _place, ...rest } = args(9, second);
+    const handed = openListItem(desk, { ...rest, plane: { width: 1300, height: 800 } }, TYPES);
+    assert.deepEqual([windowOf(handed, item).tabIds, handed.linkGroups[0]!.members.length], [[item, handed.focusedTabId], 3]);
+  });
+
+  test('without the types named a list without room leaves it to the program, and one with room splits', () => {
+    const { desk, item } = pair();
+    for (const alongside of [undefined, [], ['nobody'], ['editor']]) {
+      assert.equal(pressSecond(desk, 9, { alongside }).session, desk);
+      const { how, session } = pressSecond(desk, 9, { alongside, place: HALF });
+      assert.deepEqual([how, counts(session), windowOf(session, item).tabIds], ['beside', [3, 3, 1], [item]]);
+    }
+  });
+
+  test('pressed again it is driven; the first kind, now behind it, comes forward', () => {
+    const { desk, item } = pair();
+    const both = pressSecond(desk, 9).session;
+    const second = both.focusedTabId!;
+    const listed = focusTab(both, { tabId: LIST });
+    const again = pressSecond(listed, 8);
+    assert.deepEqual([again.how, counts(again.session), again.session.focusedTabId], ['drive', [2, 3, 1], LIST]);
+    const first = press(listed, 2, { alongside: ['editor'], place: null });
+    assert.deepEqual([first.how, first.session.focusedTabId, front(first.session, second)], ['forward', item, item]);
+  });
+
+  test('a first kind hidden behind another tab still marks the side', () => {
+    const { desk, item } = pair();
+    const covered = focusTab(openTab(desk, { typeId: 'notes' }, TYPES), { tabId: LIST });
+    assert.notEqual(front(covered, item), item);
+    const { how, session } = pressSecond(covered, 9);
+    assert.deepEqual([how, front(session, item), windowOf(session, item).tabIds.length], ['beside', session.focusedTabId, 3]);
+  });
+
+  test('of several sides, that of a tab in front, else of the first in the link', () => {
+    const { desk, item } = pair();
+    let two = splitWindowWithTab(desk, { windowId: windowOf(desk, item).id, direction: 'row', typeId: 'viewer' }, TYPES);
+    const other = two.focusedTabId!;
+    two = setTabLinkGroup(two, { tabId: other, groupId: 'beside-1' });
+    const cover = (session: Desk, tabId: string) => openTab(session, { typeId: 'mail', windowId: windowOf(session, tabId).id }, TYPES);
+    const sideOf = (session: Desk) => {
+      const after = pressSecond(session, 9).session;
+      return [item, other].find((id) => windowOf(after, id).tabIds.includes(after.focusedTabId!));
+    };
+    assert.equal(sideOf(two), item);
+    const firstHidden = cover(two, item);
+    assert.equal(sideOf(firstHidden), other);
+    assert.equal(sideOf(openTab(firstHidden, { typeId: 'notes', windowId: windowOf(two, other).id }, TYPES)), item, 'both hidden');
+  });
+
+  test('a first kind in the list\'s own window, or in no link of the list\'s over the scope, is no side', () => {
+    const { desk, item } = pair();
+    const together = moveTab(desk, { tabId: item, toWindowId: windowOf(desk, LIST).id });
+    const unlinked = setTabLinkGroup(desk, { tabId: item, groupId: null });
+    const elsewhere = { ...desk, linkGroups: [{ ...desk.linkGroups[0]!, scope: 'else' }] };
+    for (const session of [together, unlinked, elsewhere]) {
+      assert.equal(pressSecond(session, 9).session, session);
+      const split = pressSecond(session, 9, { place: HALF });
+      assert.deepEqual([split.how, counts(split.session)[0]], ['beside', counts(session)[0]! + 1]);
+      assert.deepEqual(windowOf(split.session, split.session.focusedTabId!).tabIds, [split.session.focusedTabId]);
+    }
+  });
+
+  test('against the person\'s way, or on a collapsed desk, the session is left for the program', () => {
+    const { desk } = pair();
+    for (const extra of [{ beside: false }, { collapsed: true }]) {
+      assert.deepEqual(pressSecond(desk, 9, { place: HALF, ...extra }), { how: 'tab', session: desk, shared: null });
+      assert.equal(pressSecond(desk, 9, extra).session, desk);
+    }
+  });
+
+  test('a link a person made has a side like any other, and is untouched against the person\'s way', () => {
+    const { desk, item } = pair();
+    let byHand = createLinkGroupWithTab(desk, { tabId: LIST, scope: 'reports', shared: { item: 1, page: null } });
+    byHand = setTabLinkGroup(byHand, { tabId: item, groupId: 'lg-1' });
+    const { how, session } = pressSecond(byHand, 9);
+    assert.equal(how, 'beside');
+    assert.deepEqual(session.linkGroups.map((group) => [group.id, group.name, group.members]), [['lg-1', 'Amber', [LIST, item, session.focusedTabId]]]);
+    assert.equal(pressSecond(byHand, 9, { beside: false }).session, byHand);
+  });
+
+  test('a list opened again joins the link that holds the first kind, and the item opens at that side', () => {
+    const { desk, item, list } = reopened();
+    const { how, session } = pressSecond(desk, 9, { tabId: list });
+    assert.equal(how, 'beside');
+    assert.deepEqual(windowOf(session, item).tabIds, [item, session.focusedTabId]);
+    assert.deepEqual(session.linkGroups, [{ ...desk.linkGroups[0]!, members: [item, list, session.focusedTabId], shared: { item: 9, page: null } }]);
+    assert.equal(pressSecond(desk, 9, { tabId: list, beside: false }).session, desk);
+  });
+
+  test('opened again in the first kind\'s own window it joins only where there is room to split, and makes no second link', () => {
+    const { desk, item } = pair();
+    const closed = openTab(closeTab(desk, { tabId: LIST }), { typeId: 'reports' }, TYPES);
+    const list = closed.focusedTabId!;
+    assert.equal(windowOf(closed, list), windowOf(closed, item));
+    assert.equal(pressSecond(closed, 9, { tabId: list }).session, closed);
+    const { how, session } = pressSecond(closed, 9, { tabId: list, place: HALF });
+    assert.deepEqual([how, counts(session)], ['beside', [2, 3, 1]]);
+    assert.deepEqual(session.linkGroups[0]!.members, [item, list, session.focusedTabId]);
+  });
+
+  test('a single-instance second kind that is open elsewhere comes forward there and joins', () => {
+    const { desk, item } = pair();
+    const open = splitWindowWithTab(desk, { windowId: windowOf(desk, item).id, direction: 'row', typeId: 'notes' }, TYPES);
+    const notes = open.focusedTabId!;
+    const { how, session } = pressSecond(focusTab(open, { tabId: LIST }), 9, { typeId: 'notes' });
+    assert.deepEqual([how, session.focusedTabId, session.tree], ['beside', notes, open.tree]);
+    assert.deepEqual(session.linkGroups[0]!.members, [LIST, item, notes]);
+  });
+
+  test('a type nobody registered, and one that is the list itself, change nothing', () => {
+    const { desk } = pair();
+    for (const typeId of ['nobody', 'reports']) assert.deepEqual(pressSecond(desk, 9, { typeId }), { how: 'tab', session: desk, shared: null });
+    const { desk: closed, list } = reopened();
+    assert.equal(pressSecond(closed, 9, { tabId: list, typeId: 'nobody' }).session, closed, 'nor does the list join a link for it');
+  });
+
+  test('standingBesideLink prefers a link with the item\'s own type; among the others one in front, else the last made', () => {
+    const { desk, item } = reopened();
+    const own = windowOf(desk, item).id;
+    let three = openTab(desk, { typeId: 'viewer', windowId: own }, TYPES);
+    const other = three.focusedTabId!;
+    three = openTab(three, { typeId: 'editor', windowId: own }, TYPES);
+    const editor = three.focusedTabId!;
+    const link = (number: number, member: string) => ({ ...desk.linkGroups[0]!, id: `beside-${number}`, members: [member] });
+    const found = (session: Desk, linkGroups: Desk['linkGroups']) =>
+      standingBesideLink({ ...session, linkGroups }, { name: 'Reports', scope: 'reports', typeId: 'editor', alongside: ['viewer'] })?.id;
+    const inFront = focusTab(three, { tabId: item });
+    assert.equal(found(inFront, [link(1, editor), link(2, item), link(3, other)]), 'beside-1');
+    assert.equal(found(inFront, [link(2, item), link(3, other)]), 'beside-2');
+    assert.equal(found(three, [link(2, item), link(3, other)]), 'beside-3');
+    assert.equal(standingBesideLink({ ...three, linkGroups: [link(2, item)] }, { name: 'Reports', scope: 'reports', typeId: 'editor' }), null);
   });
 });
 

@@ -19,6 +19,13 @@
  * and opened again finds the link of its name that still holds an item's tab and joins it
  * (`standingBesideLink`); a link a person made, or gave another name, is theirs and is left alone.
  *
+ * ## A list with several kinds of item
+ *
+ * A list may open its items in more than one type of tab (an order, and its invoice). It names the
+ * types of the others with each press (`alongside`), and where one of them stands at the list's side
+ * already, an item of another kind opens there, in that window, and joins the link: the list's
+ * window is not split a second time.
+ *
  * Which press counts, whether a person wants items beside at all, what a list is called and what a
  * link holds are the program's own: they come in as arguments.
  *
@@ -114,33 +121,56 @@ function isInFront(session: Session, tabId: string): boolean {
   return windowHoldingTab(session.tree, tabId)?.activeTabId === tabId;
 }
 
+/** The types of a list's other kinds of item, as a press names them. */
+type Alongside = readonly string[] | undefined;
+
+/**
+ * The window at a list's side in which its link has a tab of another kind of its items: of several,
+ * that of a tab in front in its window, else that of the first in the link. `null` for none, and a
+ * tab in the list's own window is none.
+ */
+function sideOf(session: Session, link: LinkGroup, tabId: string, alongside: Alongside): string | null {
+  const own = windowHoldingTab(session.tree, tabId)?.id;
+  const others = link.members.filter((id) => {
+    const typeId = findTab(session, id)?.typeId;
+    return typeId !== undefined && alongside?.includes(typeId) === true && windowHoldingTab(session.tree, id)?.id !== own;
+  });
+  const chosen = others.find((id) => isInFront(session, id)) ?? others[0];
+  return chosen === undefined ? null : windowHoldingTab(session.tree, chosen)?.id ?? null;
+}
+
 /**
  * The link made beside the list called `name` that still holds a tab of the items' type: what the
  * list, closed and opened again, joins instead of making a second. It is marked as such
  * (`isBesideLinkGroup`), over the same `scope`, and has the list's name, numbered or not. Of
- * several, one whose item is in front in its window, else the one made last; `null` for none.
+ * several, one whose item is in front in its window, else the one made last; `null` for none. Where
+ * no link holds a tab of that type, one that holds a tab of an `alongside` type, chosen the same way
+ * (`pressListItem` joins such a one only where the item then opens beside the list).
  *
  * The name is all that tells one list's link from another's: it belongs to one list, not to a type
  * of list, and is not another's with a number after it. Lists that share a name share a link.
  */
 export function standingBesideLink<S, G>(
   session: Session<S, G>,
-  args: { readonly name: string; readonly scope?: string | null; readonly typeId: string },
+  args: { readonly name: string; readonly scope?: string | null; readonly typeId: string; readonly alongside?: readonly string[] },
 ): LinkGroup<G> | null {
   const scope = args.scope ?? null;
   const name = args.name.trim();
   if (name === '') return null;
-  let found: LinkGroup<G> | null = null;
-  let foundInFront = false;
-  for (const group of session.linkGroups) {
-    if (group.scope !== scope || !isBesideLinkGroup(group) || !isNameOrNumbered(group.name, name)) continue;
-    const items = itemsOf(session, group, args.typeId, null);
-    const inFront = items.some((id) => isInFront(session, id));
-    if (items.length === 0 || (foundInFront && !inFront)) continue;
-    found = group;
-    foundInFront = inFront;
-  }
-  return found;
+  const holding = (typeIds: readonly string[]): LinkGroup<G> | null => {
+    let found: LinkGroup<G> | null = null;
+    let foundInFront = false;
+    for (const group of session.linkGroups) {
+      if (group.scope !== scope || !isBesideLinkGroup(group) || !isNameOrNumbered(group.name, name)) continue;
+      const items = typeIds.flatMap((typeId) => itemsOf(session, group, typeId, null));
+      const inFront = items.some((id) => isInFront(session, id));
+      if (items.length === 0 || (foundInFront && !inFront)) continue;
+      found = group;
+      foundInFront = inFront;
+    }
+    return found;
+  };
+  return holding([args.typeId]) ?? holding(args.alongside ?? []);
 }
 
 /** An item of a list, as the operations of this module take it: the list, the item's tab, and the link of the two. */
@@ -153,6 +183,12 @@ export interface ListItemArgs<S = unknown, G = unknown> {
    * as a tab while another list's link holds it, it goes on showing what that link holds.
    */
   readonly typeId: string;
+  /**
+   * The types of the tabs this list's other kinds of item open in; none unless given. Where the
+   * list's link has a tab of one of them in another window than the list's, the item opens in that
+   * window, needing no room of its own. The item's own type, and one no tab has, count for nothing.
+   */
+  readonly alongside?: readonly string[];
   /** What a new tab of the item starts with; its type's `initialState` when left out. */
   readonly state?: S;
   /**
@@ -195,7 +231,7 @@ function titled<S, G>(session: Session<S, G>, items: readonly string[], title: s
 
 /** What `openLinkedBeside` takes: the item, and where it opens. */
 export interface OpenLinkedBesideArgs<S = unknown, G = unknown> extends ListItemArgs<S, G> {
-  /** The side and the share of the list's window; the right half unless given. */
+  /** The side and the share of the list's window; the right half unless given. Unused where the item opens beside another kind's tab. */
   readonly place?: BesidePlace | null;
 }
 
@@ -232,7 +268,9 @@ function createBesideLink<S, G>(session: Session<S, G>, args: ListItemArgs<S, G>
  * answers.
  *
  * A list whose link has a tab of that type already splits nothing: that tab (the first of several)
- * comes forward, driven. A list whose link has none (it was closed) keeps its link, name and tint;
+ * comes forward, driven. A list whose link has none, but a tab of an `alongside` type in another
+ * window, splits nothing either: the item's tab opens in that window, in front and focused, and
+ * joins the link. A list whose link has neither (it was closed) keeps its link, name and tint;
  * a list in no link over `scope` is given a new one. A single-instance type that is open elsewhere
  * is not opened twice: its tab comes forward where it is, over the list when the two share a
  * window, and joins the list's link, leaving any other. A list that is not open and an unregistered type are no-ops (same reference).
@@ -257,11 +295,14 @@ export function openLinkedBeside<S, G>(session: Session<S, G>, args: OpenLinkedB
   else if (name !== '') linked = createBesideLink(session, args, scope, name);
   else linked = createLinkGroupWithTab(session, { tabId, scope, shared: args.shared(null, false), names: args.names, palette: args.palette });
 
-  let next = splitWindowWithTab(
-    linked,
-    { windowId: holder.id, direction: args.place?.direction ?? 'row', typeId, state: args.state, title: args.title },
-    types,
-  );
+  const side = link === null ? null : sideOf(session, link, tabId, args.alongside);
+  let next = side !== null
+    ? openTab(linked, { typeId, windowId: side, state: args.state, title: args.title }, types)
+    : splitWindowWithTab(
+      linked,
+      { windowId: holder.id, direction: args.place?.direction ?? 'row', typeId, state: args.state, title: args.title },
+      types,
+    );
   const item = next.focusedTabId;
   if (next === linked || item === null || item === tabId) return session;
   const split = parentSplit(next.tree, holder.id);
@@ -290,7 +331,8 @@ export interface PressListItemArgs<S = unknown, G = unknown> extends ListItemArg
  *   brought forward and focused.
  * - `'join'`: the list, in no link, joined the one made beside it before; its tab, in front, shows
  *   the item, and the list has the focus.
- * - `'beside'`: the item opened beside the list, linked to it (`openLinkedBeside`).
+ * - `'beside'`: the item opened beside the list, linked to it (`openLinkedBeside`): in a new part
+ *   of the list's window, or in the window where another kind of the list's items stands.
  * - `'tab'`: none of these. The session is as it was, for the program to open the item as a tab.
  */
 export type ListPressOutcome = 'drive' | 'forward' | 'join' | 'beside' | 'tab';
@@ -306,7 +348,8 @@ export interface ListPress<S = unknown, G = unknown> {
 /**
  * A press on an item of a list: the one rule for it. A list linked to a tab of the item's type
  * drives that tab, whoever made the link; a list in no link joins the one made beside it before
- * (`standingBesideLink`); else the item opens beside the list where there is room. It answers what
+ * (`standingBesideLink`); else the item opens beside the list where there is room, or where another
+ * kind of the list's items (`alongside`) stands at its side already, which needs none. It answers what
  * it did beside the session, and leaves `'tab'` to the program, which knows whether the item is
  * open in a tab already; `openListItem` is this rule for a program that does not mind.
  */
@@ -319,11 +362,11 @@ export function pressListItem<S, G>(session: Session<S, G>, args: PressListItemA
   if (findTab(session, tabId) === null) return none;
 
   const current = linkGroupOf(session, tabId);
-  const standing = beside && current === null ? standingBesideLink(session, { name: args.name ?? '', scope, typeId }) : null;
+  const standing = beside && current === null ? standingBesideLink(session, { name: args.name ?? '', scope, typeId, alongside: args.alongside }) : null;
   const link = current ?? standing;
   const items = link !== null && link.scope === scope ? itemsOf(session, link, typeId, tabId) : [];
+  const joined = standing === null ? session : setTabLinkGroup(session, { tabId, groupId: standing.id });
   if (link !== null && items.length > 0) {
-    const joined = standing === null ? session : setTabLinkGroup(session, { tabId, groupId: standing.id });
     const shared = args.shared(link.shared, true);
     const driven = titled(driveLinkGroup(joined, { tabId, shared }), items, args.title);
     const front = items.find((id) => isInFront(session, id));
@@ -332,9 +375,10 @@ export function pressListItem<S, G>(session: Session<S, G>, args: PressListItemA
     return { how: 'drive', session: driven, shared };
   }
 
-  if (!beside || collapsed || args.place === null) return none;
-  const opened = openLinkedBeside(session, args, types);
-  return opened === session ? none : { how: 'beside', session: opened, shared: null };
+  const side = link !== null && link.scope === scope ? sideOf(session, link, tabId, args.alongside) : null;
+  if (!beside || collapsed || (args.place === null && side === null)) return none;
+  const opened = openLinkedBeside(joined, args, types);
+  return opened === joined ? none : { how: 'beside', session: opened, shared: null };
 }
 
 /** What `openListItem` takes: a press as `pressListItem` takes it, with the desk's size in place of the item's place. */
