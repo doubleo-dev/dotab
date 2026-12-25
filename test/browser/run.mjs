@@ -660,6 +660,47 @@ const suites = {
     }
   },
 
+  /* ── The tab in front, whose own width changes ─────────────────────────────────────────── */
+  async grows() {
+    const strip = `document.querySelector('.dotab-tab-strip')`;
+    for (const width of [485, 1024]) {
+      const page = await open('/', { width, height: 800 });
+      const names = ['Receiving and inspection', 'Stocktake of the cold store', 'Warehouse handbook, second floor', 'Dispatch of the week', 'Returns and complaints', 'Labelling of the pallets'];
+      const tabs = [...names.map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'pulse', title, state: null })), { id: 'tab-7', typeId: 'task', title: null, state: { kind: 'task', taskId: 't1', title: '#31' } }];
+      const session = { version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: tabs.map((tab) => tab.id), activeTabId: 'tab-7' }, tabs, focusedTabId: 'tab-7', linkGroups: [] };
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
+      await page.reload();
+      await page.waitFor('the task', `!!${inTab('tab-7', '[data-testid="task-save"]')}`);
+      const rename = async (title) => {
+        await page.evaluate(`dt.setValue(${inTab('tab-7', '[data-testid="task-title"]')}, ${JSON.stringify(title)})`);
+        await page.evaluate(`${inTab('tab-7', '[data-testid="task-save"]')}.click()`);
+        await page.waitFor('the name on the strip', `dt.tab('tab-7').querySelector('.dotab-tab-strip__title').textContent === ${JSON.stringify(title)}`);
+        await page.frames();
+        return page.evaluate(`(() => { const s = ${strip}, box = s.getBoundingClientRect(), tab = dt.tab('tab-7').getBoundingClientRect(); return { w: tab.width, before: box.left - tab.left, after: tab.right - box.right, at: s.scrollLeft, most: s.scrollWidth - s.clientWidth }; })()`);
+      };
+      const inView = (seen) => seen.before <= 1 && seen.after <= 1;
+      const short = await rename('#31');
+      const long = await rename('Count aisle 5 and every shelf');
+      rec.check(`grows.in-view-${width}`, `at ${width} pixels the tab in front, at the end of a strip that scrolls, is wholly in view after its name has grown`,
+        short.most > 1 && inView(short) && long.w > short.w + 50 && inView(long), { short, long });
+      // By its type alone, nothing drawn anew.
+      await page.evaluate(`dt.tab('tab-7').querySelector('.dotab-tab-strip__select').style.letterSpacing = '0.1em'`);
+      await page.frames();
+      await page.frames();
+      const spaced = await page.evaluate(`(() => { const box = ${strip}.getBoundingClientRect(), tab = dt.tab('tab-7').getBoundingClientRect(); return { w: tab.width, before: box.left - tab.left, after: tab.right - box.right }; })()`);
+      rec.check(`grows.type-${width}`, 'and after its type has', spaced.w > long.w + 10 && inView(spaced), { long, spaced });
+      // Scrolled away from it on purpose: the strip stays where the person left it.
+      await page.evaluate(`${strip}.scrollLeft = 0`);
+      await page.frames();
+      const away = await rename('Count');
+      const back = await rename('Count aisle 5 and every shelf');
+      rec.check(`grows.left-alone-${width}`, 'a strip scrolled until that tab is out of view stays where it is as the name changes',
+        away.at === 0 && back.at === 0 && !inView(back) && back.w > away.w + 50, { away, back });
+      quiet(page, `grows.${width}`);
+      await page.close();
+    }
+  },
+
   /* ── The names alone, in a collapsed desk ─────────────────────────────────────────────── */
   async names() {
     const all = ['Notes', 'Count aisle 5, then every shelf', '일', '초격차 스타트업 육성 사업', 'Inbox', 'Warehouse handbook', '인박스', 'Receiving and inspection'];

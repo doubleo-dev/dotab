@@ -164,18 +164,57 @@ export function TabStrip(props: TabStripProps) {
     }];
   });
 
+  // The tab in front, brought wholly into view within the strip alone: nothing around it (the
+  // plane, the page) is scrolled for it. Read through a ref, so the observer below always finds
+  // the tab in front now.
+  const activeRef = useRef(props.activeTabId);
+  useLayoutEffect(() => {
+    activeRef.current = props.activeTabId;
+  });
+  const revealActive = useCallback(() => {
+    const strip = stripRef.current;
+    const activeTabId = activeRef.current;
+    if (strip === null || activeTabId === null) return;
+    const tab = ([...strip.children] as HTMLElement[]).find((child) => child.dataset.tabId === activeTabId);
+    if (tab === undefined) return;
+    const box = strip.getBoundingClientRect();
+    const rect = tab.getBoundingClientRect();
+    if (rect.left < box.left) strip.scrollLeft -= box.left - rect.left;
+    else if (rect.right > box.right) strip.scrollLeft += rect.right - box.right;
+  }, []);
+
   // What the strip of a collapsed desk has room for, `null` in any other: the glyphs, and all its
   // tabs at once.
   const roomRef = useRef<{ readonly namesAlone: boolean; readonly overflows: boolean } | null>(null);
+  // The tab in front as the strip last stood: when its own width changes (it is given its name, or
+  // its type comes late) it is brought into view again, but only if it was wholly in view before:
+  // a strip scrolled away from it since is left where the person put it.
+  const frontRef = useRef<{ readonly tabId: string; readonly width: number; readonly inView: boolean } | null>(null);
+  const keepFrontInView = useCallback(() => {
+    const strip = stripRef.current;
+    const tabId = activeRef.current;
+    const tab = ([...(strip?.children ?? [])] as HTMLElement[]).find((child) => child.dataset.tabId === tabId);
+    if (strip === null || tabId === null || tab === undefined) {
+      frontRef.current = null;
+      return;
+    }
+    const { width } = tab.getBoundingClientRect();
+    const last = frontRef.current;
+    if (last !== null && last.tabId === tabId && last.inView && Math.abs(last.width - width) > 0.1) revealActive();
+    const box = strip.getBoundingClientRect();
+    const rect = tab.getBoundingClientRect();
+    frontRef.current = { tabId, width, inView: rect.left >= box.left - 1 && rect.right <= box.right + 1 };
+  }, [revealActive]);
   const measure = useCallback(() => {
     const strip = stripRef.current;
     if (strip === null) return;
+    keepFrontInView();
     const { overflows, namesAlone } = roomRef.current ?? { overflows: strip.scrollWidth > strip.clientWidth + 1, namesAlone: false };
     const next = overflows
       ? { overflows, atStart: strip.scrollLeft <= 1, atEnd: strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1, namesAlone }
       : { ...FITS, namesAlone };
     setScroll((previous) => (previous.overflows === next.overflows && previous.atStart === next.atStart && previous.atEnd === next.atEnd && previous.namesAlone === next.namesAlone ? previous : next));
-  }, []);
+  }, [keepFrontInView]);
 
   // Decided on the strip laid out as if nothing had been decided: every glyph drawn, and the
   // buttons of a full strip out of the row. The glyphs stay while there is room for every tab at
@@ -218,25 +257,6 @@ export function TabStrip(props: TabStripProps) {
     roomRef.current = { namesAlone, overflows };
   }, [collapsed]);
 
-  // The tab in front, brought wholly into view within the strip alone: nothing around it (the
-  // plane, the page) is scrolled for it. Read through a ref, so the observer below always finds
-  // the tab in front now.
-  const activeRef = useRef(props.activeTabId);
-  useLayoutEffect(() => {
-    activeRef.current = props.activeTabId;
-  });
-  const revealActive = useCallback(() => {
-    const strip = stripRef.current;
-    const activeTabId = activeRef.current;
-    if (strip === null || activeTabId === null) return;
-    const tab = ([...strip.children] as HTMLElement[]).find((child) => child.dataset.tabId === activeTabId);
-    if (tab === undefined) return;
-    const box = strip.getBoundingClientRect();
-    const rect = tab.getBoundingClientRect();
-    if (rect.left < box.left) strip.scrollLeft -= box.left - rect.left;
-    else if (rect.right > box.right) strip.scrollLeft += rect.right - box.right;
-  }, []);
-
   // The room is decided again when what the tabs are drawn from changes, and when the row or a tab
   // changes its size (the window resized, a typeface come late); not at every scroll. A new width of
   // the row is drawn at once, in the frame that shows it. A tab's own is drawn in the next: drawn at
@@ -245,14 +265,15 @@ export function TabStrip(props: TabStripProps) {
   useLayoutEffect(decideRoom, [decideRoom, drawnKey]);
   useEffect(() => {
     const strip = stripRef.current;
-    if (!collapsed || strip === null || typeof ResizeObserver === 'undefined') return;
+    if (strip === null || typeof ResizeObserver === 'undefined') return;
     const bar = strip.parentElement as HTMLElement;
     const observer = new ResizeObserver((resized) => {
       decideRoom();
       if (resized.some((entry) => entry.target === bar)) flushSync(measure);
       else measure();
     });
-    for (const element of [bar, ...strip.children]) observer.observe(element);
+    if (collapsed) observer.observe(bar);
+    for (const tab of strip.children) observer.observe(tab);
     return () => observer.disconnect();
   }, [collapsed, decideRoom, measure, props.tabIds.join(' ')]);
 
