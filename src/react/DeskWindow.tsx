@@ -77,6 +77,11 @@ export interface DeskWindowProps {
   readonly onKeyboardLeft?: () => void;
   /** A link-group control for the tab in front, drawn in the heading between the strip and the controls. */
   readonly linkControl?: ReactNode;
+  /**
+   * Keeps the control's place in the heading while the tab in front has none, so that the strip
+   * beside it is as wide whichever tab is in front (a collapsed desk).
+   */
+  readonly linkPlace?: boolean;
 }
 
 /**
@@ -195,6 +200,7 @@ export function DeskWindow(props: DeskWindowProps) {
     props.onSwapWindows(sourceWindowId);
   }
 
+  const linked = props.linkControl !== undefined && props.linkControl !== null && props.linkControl !== false;
   return (
     <section
       className={`dotab-window${focused ? ' dotab-window--focused' : ''}`}
@@ -222,8 +228,11 @@ export function DeskWindow(props: DeskWindowProps) {
           tabMenu={props.tabMenu}
           onKeyboardLeft={props.onKeyboardLeft}
         />
-        {props.linkControl !== undefined && props.linkControl !== null && props.linkControl !== false && (
-          <div className={`dotab-window__link${props.collapsed ? ' dotab-window__link--compact' : ''}`}>{props.linkControl}</div>
+        {/* The place alone is empty: nothing there to press, and nothing for a screen reader to say. */}
+        {(linked || props.linkPlace) && (
+          <div className={`dotab-window__link${props.collapsed ? ' dotab-window__link--compact' : ''}${linked ? '' : ' dotab-window__link--empty'}`}>
+            {props.linkControl}
+          </div>
         )}
         <div className="dotab-window__controls">
           <button

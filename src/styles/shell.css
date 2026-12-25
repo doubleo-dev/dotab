@@ -824,10 +824,15 @@ a.dotab-topbar__identity {
   white-space: nowrap;
 }
 /* In a collapsed desk, whose one heading the strip needs whole: a button as wide as a window
-   control and as high as the heading. Its width is one, linked or not. */
+   control and as high as the heading. Its place has one width, linked or not, and keeps it, empty,
+   while the tab in front has no control: the strip beside it does not change with that tab. */
 .dotab-window__link--compact {
   align-items: stretch;
+  width: 33px;
   padding: 0;
+}
+.dotab-window__link--empty {
+  border-color: transparent;
 }
 .dotab-link-control--compact {
   align-items: stretch;

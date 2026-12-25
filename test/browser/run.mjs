@@ -722,10 +722,11 @@ const suites = {
       return { alone: s.classList.contains('dotab-tab-strip--names-alone'), glyphs, tabs: s.children.length, fits, scrolls: s.scrollWidth > s.clientWidth + 1, buttons: !!bar.querySelector('.dotab-tab-bar__list'), windows: dt.windows().length };
     })()`);
     const holds = (seen) => (seen.fits ? !seen.alone && seen.glyphs === seen.tabs && !seen.buttons : seen.alone && seen.glyphs === 0) && seen.scrolls === seen.buttons;
-    // `heading`: the desk whose heading draws the link control of the tab in front.
+    // `heading`: the desk whose heading draws the link control of the tab in front; 'mixed': the first
+    // tab is of a type that has none.
     const desk = async (count, size, path = '/', linked = false, names = all, heading = false) => {
       const page = await open(heading ? '/vanilla.html' : path, size);
-      const tabs = names.slice(0, count).map((title, at) => ({ id: `tab-${at + 1}`, typeId: heading ? 'counter' : 'pulse', title, state: heading ? { kind: 'counter', count: at } : null }));
+      const tabs = names.slice(0, count).map((title, at) => ({ id: `tab-${at + 1}`, typeId: !heading ? 'pulse' : heading === 'mixed' && at === 0 ? 'about' : 'counter', title, state: heading && !(heading === 'mixed' && at === 0) ? { kind: 'counter', count: at } : null }));
       const session = { version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: tabs.map((tab) => tab.id), activeTabId: 'tab-1' }, tabs, focusedTabId: 'tab-1', linkGroups: linked ? [{ id: 'lg-1', name: 'Amber', paletteIndex: 0, scope: null, members: ['tab-1', 'tab-2', 'tab-3'].slice(0, count), shared: heading ? { count: 0 } : { line: 0 } }] : [] };
       await page.evaluate(`localStorage.setItem(${JSON.stringify(heading ? 'dotab.demo.plain.v1' : DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
       await page.reload();
@@ -782,9 +783,10 @@ const suites = {
       three: ['사업 목록', '초격차26-1', '결과보고 시제품 제작 지원 용역'],
       four: ['Notes', 'Warehouse handbook', 'Inbox', 'Stocktake'],
       five: ['Notes', '인박스', 'Inbox', 'Tasks', '일'],
+      mixed: ['사업 목록', '초격차26-1', '결과보고 시제품 제작 지원 용역'],
     };
     await Promise.all(Object.entries(ordinary).map(async ([many, names]) => {
-      const page = await desk(names.length, { width: 360, height: 800 }, '/', false, names);
+      const page = await desk(names.length, { width: 360, height: 800 }, '/', false, names, many === 'mixed' && 'mixed');
       await page.evaluate(`(() => {
         window.__errors = [];
         window.addEventListener('error', (event) => __errors.push(event.message));
@@ -817,13 +819,13 @@ const suites = {
           before = after;
         }
       }
-      rec.check(`names.front-${many}`, `${names.length} ordinary names, 360 to 767 pixels: no tab brought to the front drops the glyphs or brings them back, nor moves another while every name is whole`,
+      rec.check(`names.front-${many}`, `${names.length} ordinary names${many === 'mixed' ? ', the first of a tab that cannot be linked in a heading with the link control' : ''}, 360 to 767 pixels: no tab brought to the front drops the glyphs or brings them back, nor moves another while every name is whole`,
         swings.length === 0 && moves.length === 0 && still > 0, { swings: swings.slice(0, 4), moves: moves.slice(0, 2), still });
       for (let width = 767; width >= 360; width -= 3) await page.viewport(width, 800);
       const stale = await page.evaluate(`Object.entries(__painted).filter(([, states]) => states.length > 1)`);
       // The tabs' own widths changed with nothing drawn anew, as by a typeface that comes late: the
       // strip follows, both ways. At a width with just the room for the glyphs.
-      await page.viewport({ two: 496, three: 624, four: 688, five: 640 }[many], 800);
+      await page.viewport({ two: 496, three: 624, four: 688, five: 640, mixed: 664 }[many], 800);
       const spaced = [];
       for (const spacing of ['2em', '']) {
         await page.evaluate(`dt.all('.dotab-tab-strip__select', ${strip}).forEach((button) => { button.style.letterSpacing = '${spacing}'; })`);

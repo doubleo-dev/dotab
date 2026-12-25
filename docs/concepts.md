@@ -240,13 +240,17 @@ takes that tab's place in that tab's window.
 While the tabs would not all fit with their glyphs, the strip draws their names alone, which leaves
 more of them in view, and scrolls if even those do not fit. The glyphs are back as soon as there
 is room for them, whichever tab is in front: pressing a tab never drops them or brings them back.
-The price is that they go a little earlier than the tab now in front would ask for. A tab's
+The price is that they go a little earlier than the tab now in front would ask for. What a press
+may still move is the tabs themselves: the tab in front takes its own width, so where the names
+alone just fit, a long one brought to the front makes the strip scroll and its scroll buttons
+appear, and a short one brought there takes them away again. A tab's
 tooltip still says its kind, and the list of a full strip still shows the glyphs. A desk that is
 not collapsed keeps the glyphs on every strip, full or not.
 
 A link-group control in the heading (`linkControl`) is one small button there, so that the strip has
-the row: it shows the group's mark and opens the choices as a menu. Renaming a group waits for a
-wider viewport, or for the control a surface draws itself.
+the row: it shows the group's mark and opens the choices as a menu. Its place
+stays, empty, while the tab in front is one the program gives no control, so that the strip keeps
+its width. Renaming a group waits for a wider viewport, or for the control a surface draws itself.
 
 ## 8. URLs
 

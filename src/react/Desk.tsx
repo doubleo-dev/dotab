@@ -469,6 +469,7 @@ export function Desk(props: DeskProps) {
         windowMenu={windowMenuFor(window)}
         onKeyboardLeft={askFocus}
         linkControl={linkControlFor(window)}
+        linkPlace={plan.collapsed && props.linkControl !== undefined}
         tabs={handle.session.tabs}
         linkGroups={handle.session.linkGroups}
         typeOf={typeOf}
