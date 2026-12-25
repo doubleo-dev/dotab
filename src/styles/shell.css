@@ -307,6 +307,22 @@ a.dotab-topbar__identity {
 .dotab-divider:focus-visible::after {
   background: var(--dotab-on-accent);
 }
+/* On a desk with narrow headings a finger takes the divider from a little beside it, but from no
+   heading: from the body above one that lies across, and from the right of an upright one, below the
+   headings. No more, or it takes the taps of what stands there. */
+@media (pointer: coarse) {
+  .dotab-desk--narrow-headings .dotab-divider {
+    z-index: 1;
+  }
+  .dotab-desk--narrow-headings .dotab-divider::before {
+    content: '';
+    position: absolute;
+    inset: 41px -8px 0 0;
+  }
+  .dotab-desk--narrow-headings .dotab-divider--column::before {
+    inset: -8px 0 0;
+  }
+}
 
 /* ── A window ─────────────────────────────────────────────────────────────────────────────── */
 
@@ -358,6 +374,52 @@ a.dotab-topbar__identity {
 }
 .dotab-window__drag-handle {
   cursor: grab;
+}
+/* A narrow heading (`dotab-window--narrow`): its actions stand in the menu of the one control. A row
+   with little room gives up the buttons that scroll the strip, so that the tab in front keeps its
+   name, and the others some of their padding: the list of its tabs, a swipe and the wheel reach the
+   other tabs. */
+.dotab-window--narrow .dotab-tab-bar {
+  container: dotab-tab-bar / inline-size;
+}
+/* Its parts stand side by side with nothing between them: each has padding of its own. */
+.dotab-window--narrow .dotab-window__header {
+  gap: 0;
+}
+@container dotab-tab-bar (max-width: 239.98px) {
+  .dotab-tab-bar > .dotab-tab-bar__scroll {
+    display: none;
+  }
+  .dotab-tab-bar > .dotab-tab-bar__list {
+    padding: 0 3px;
+  }
+  .dotab-tab-bar .dotab-launcher__toggle {
+    padding: 4px 6px;
+  }
+}
+/* Under a finger the heading is 40 pixels high above its rule, its control as wide. */
+@media (pointer: coarse) {
+  .dotab-window--narrow .dotab-window__header {
+    min-height: 41px;
+  }
+  .dotab-window--narrow .dotab-window__controls {
+    align-items: stretch;
+    padding: 0;
+  }
+  .dotab-window--narrow .dotab-window__control {
+    min-width: 40px;
+  }
+  /* A tab answers over the whole height, as its close mark does. */
+  .dotab-window--narrow .dotab-tab-strip__select {
+    align-self: stretch;
+  }
+  .dotab-window--narrow .dotab-launcher,
+  .dotab-window--narrow .dotab-launcher__toggle {
+    align-self: stretch;
+  }
+  .dotab-window--narrow .dotab-launcher {
+    align-items: stretch;
+  }
 }
 /* The window's body AREA: the drop target and the empty-window state. The tab bodies are not
    inside it: the flat tab-body layer lays them over it (`.dotab-tab-body`). */
@@ -682,7 +744,7 @@ a.dotab-topbar__identity {
   background: var(--dotab-bg-panel-muted);
   border: 1px solid var(--dotab-border);
 }
-/* In a collapsed desk (a narrow viewport) a strip whose tabs would not fit with their glyphs,
+/* In a narrow heading (a collapsed desk's, or a narrow window's) a strip whose tabs would not fit with their glyphs,
    whichever of them is in front, draws the names alone. */
 .dotab-tab-strip--names-alone .dotab-tab-strip__glyph {
   display: none;
@@ -828,7 +890,7 @@ a.dotab-topbar__identity {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* In a collapsed desk, whose one heading the strip needs whole: a button as wide as a window
+/* In a narrow heading, which the strip needs whole: a button as wide as a window
    control and as high as the heading. Its place has one width, linked or not, and keeps it, empty,
    while the tab in front has no control: the strip beside it does not change with that tab. */
 .dotab-window__link--compact {
@@ -923,6 +985,12 @@ a.dotab-topbar__identity {
   color: var(--dotab-text);
   cursor: pointer;
   text-align: left;
+}
+/* On a desk with narrow headings, an entry a finger can take. */
+@media (pointer: coarse) {
+  .dotab-menu--roomy .dotab-menu__item {
+    min-height: 40px;
+  }
 }
 .dotab-menu__item:hover:not(:disabled),
 .dotab-menu__item:focus {

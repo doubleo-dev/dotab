@@ -84,4 +84,13 @@ describe('offeredDropZone', () => {
     assert.deepEqual(splitForZone(offeredDropZone(dropZoneAt(10, 100, 400, 200), false)), { direction: 'row', placement: 'before' });
     assert.equal(splitForZone(offeredDropZone(dropZoneAt(10, 100, 400, 200), true)), null);
   });
+
+  test('a stacked desk divides downwards alone: the left edge is the upper half, the right edge the lower', () => {
+    assert.deepEqual((['left', 'right', 'top', 'bottom', 'centre'] as const).map((zone) => offeredDropZone(zone, false, true)), ['top', 'bottom', 'top', 'bottom', 'centre']);
+    assert.equal(offeredDropZone('left', true, true), 'centre', 'one strip divides nothing');
+    // Kept across, so that a wide desk shows the two side by side, the upper one at the left.
+    assert.deepEqual(splitForZone('top', true), { direction: 'row', placement: 'before' });
+    assert.deepEqual(splitForZone('bottom', true), { direction: 'row', placement: 'after' });
+    assert.equal(splitForZone('centre', true), null);
+  });
 });

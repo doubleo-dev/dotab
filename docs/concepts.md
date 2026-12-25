@@ -199,6 +199,15 @@ wider than tall and below one taller than wide. The size is the model's, the pla
 the window's fractions (`besidePlaceIn`), not the drawn box, which is a few pixels less by its half
 of the dividers: half of a plane of 2,400 pixels counts as 1,200.
 
+A program's own steps may reach down to a narrow screen, where those above give nothing. On a desk
+that draws every division down (section 7) the item goes below the list, and the height of the list's
+window as it stands there is what the steps are held against, whatever its width (`stacked`).
+**The least step is the floor**: under it an item opens as a tab. To pick one, think of what must
+still be read in each half: a heading of 40 pixels under a finger, and enough rows of the list to
+press the next one. A half from 400 pixels leaves the list some 200, its heading and four rows;
+with less, a tab serves better. On a screen wider than tall the same number is a width, and half of
+it is what a surface must be readable in.
+
 **The link is marked by its id alone**: `beside-N`, where a group a person makes is `lg-N`. It takes
 the list's name, numbered where another group has the name ("Orders 2"), and the last tint no other
 group holds, since groups made by hand take the first; with a settings file, of the program's own palette. The session gains no field, so a build that
@@ -282,9 +291,11 @@ the stored value, so it may read that value itself and answer the session it bec
 The stored value names what was open, never who is signed in. Keep tokens, passwords and keys out
 of a tab's state.
 
-## 7. A narrow viewport
+## 7. A narrow viewport, a narrow window
 
-At 767 pixels and narrower the desk renders every open tab in ONE strip, in the windows' depth-first order,
+### One strip
+
+Unless a program asks otherwise, at 767 pixels and narrower the desk renders every open tab in ONE strip, in the windows' depth-first order,
 with the focused tab in front. This is a projection (`projectSession`): the session's tree is not
 touched, so widening the viewport restores every split and ratio.
 
@@ -293,20 +304,60 @@ acts on a window: no split, no close-window, and no edge of its body splits. A t
 its launcher joins the window of the tab in front, and a tab dropped on another tab of the strip
 takes that tab's place in that tab's window.
 
-While the tabs would not all fit with their glyphs, the strip draws their names alone, which leaves
+### A narrow heading
+
+A program may have its headings go by their own room (`narrowHeadings`, off unless given). A heading
+is then narrow under 600 pixels (`NARROW_HEADING`), whether the screen or a division made the window
+so, and in every window on a screen of 767 pixels and narrower. Without the option a heading is the
+same at any width; the one strip of a collapsed desk is drawn by the same rules, but for the actions of a
+window, which it has none of.
+
+While the tabs would not all fit with their glyphs, the strip of a narrow heading draws their names alone, which leaves
 more of them in view, and scrolls if even those do not fit. The glyphs are back as soon as there
 is room for them, whichever tab is in front: pressing a tab never drops them or brings them back.
 The price is that they go a little earlier than the tab now in front would ask for. What a press
 may still move is the tabs themselves: the tab in front takes its own width, so where the names
 alone just fit, a long one brought to the front makes the strip scroll and its scroll buttons
 appear, and a short one brought there takes them away again. A tab's
-tooltip still says its kind, and the list of a full strip still shows the glyphs. A desk that is
-not collapsed keeps the glyphs on every strip, full or not.
+tooltip still says its kind, and the list of a full strip still shows the glyphs. A wider heading
+keeps the glyphs, full or not. Where the row is under 240 pixels a full strip has no scroll
+buttons, so that the tab in front keeps its name; its list, a swipe and the wheel do their work.
 
 A link-group control in the heading (`linkControl`) is one small button there, so that the strip has
 the row: it shows the group's mark and opens the choices as a menu. Its place
 stays, empty, while the tab in front is one the program gives no control, so that the strip keeps
-its width. Renaming a group waits for a wider viewport, or for the control a surface draws itself.
+its width. Renaming a group waits for a wider heading, or for the control a surface draws itself.
+
+The window's own actions stand in one menu, which the move control opens when it is pressed: split
+right and down, trade places with another window, even, wider, narrower, taller, shorter, close, as
+far as each applies. The keyboard on a button that goes as the window narrows is on that control
+afterwards, and back on the button when the window widens. Under a finger the heading, its control
+and every entry of the desk's menus are 40 pixels high.
+
+### A desk that divides on a narrow screen
+
+A program may have its windows there in place of the one strip:
+
+```tsx
+<Desk collapseQuery={null} stackQuery={STACK_MEDIA_QUERY} narrowHeadings />
+```
+
+`collapseQuery: null` never collapses. While `stackQuery` matches (`STACK_MEDIA_QUERY`: at most 767
+pixels and taller than wide, or under 600 pixels whatever the height, so that nothing jumps when a
+phone's keyboard takes half of the page) the desk draws every division down: the window at the left stands
+above, the one at the right below. It is a projection, as the one strip is (`projectSession`,
+`stackTree`): the session's tree is not touched, so on a wider screen, or one turned on its side, the
+windows stand side by side again. Every division keeps its own ratio in both forms, and a divider
+dragged in one changes the other.
+
+There one split is offered in place of "Split right" and "Split down": "Split in two" for a window,
+"Split into a new window" for a tab (the labels `splitWindow` and `splitTab`). A tab dragged to the
+left edge of a body is offered the upper half, to the right edge the lower. **What is divided there,
+an item opened below its list too, follows the screen**: when it widens, the two windows stand side
+by side, the upper one at the left. A division made downwards on a wide desk stays one below the
+other everywhere.
+
+Without `stackQuery`, `collapseQuery: null` keeps the windows side by side at any width.
 
 ## 8. URLs
 

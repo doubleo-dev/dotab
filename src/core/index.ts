@@ -136,6 +136,7 @@ export {
   collapsedHomeWindowId,
   projectSession,
   sessionWindowId,
+  stackTree,
 } from './collapse.ts';
 export type { RenderPlan } from './collapse.ts';
 

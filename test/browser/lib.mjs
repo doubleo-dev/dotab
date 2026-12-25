@@ -118,11 +118,11 @@ export async function startChrome() {
   const version = (await send('Browser.getVersion')).product;
   return {
     version,
-    async newPage({ width = 1440, height = 900 } = {}) {
+    async newPage({ width = 1440, height = 900, touch = false } = {}) {
       const { browserContextId } = await send('Target.createBrowserContext', { disposeOnDetach: true });
       const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-      return makePage({ send: (method, params) => send(method, params, sessionId), sessions, sessionId, browserSend: send, browserContextId, width, height });
+      return makePage({ send: (method, params) => send(method, params, sessionId), sessions, sessionId, browserSend: send, browserContextId, width, height, touch });
     },
     async stop() {
       try { socket.close(); } catch { /* gone */ }
@@ -141,7 +141,7 @@ const KEYS = {
   Delete: [46], F6: [117], F10: [121], ContextMenu: [93],
 };
 
-async function makePage({ send, sessions, sessionId, browserSend, browserContextId, width, height }) {
+async function makePage({ send, sessions, sessionId, browserSend, browserContextId, width, height, touch }) {
   const problems = [];
   sessions.set(sessionId, (message) => {
     const params = message.params;
@@ -160,6 +160,8 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
   await send('Log.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  // A finger in place of a mouse: `(pointer: coarse)` matches, and `tap` and `swipe` press with it.
+  if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
 
   const page = {
     /** Every exception, console error or warning, and failed load since the page was made (or since `forget`). */
@@ -222,6 +224,14 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
     async mouse(type, x, y, buttons = 1, button = 'left') {
       await send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
     },
+    /** A finger put down at a point, moved through others and lifted; `tap` for one that does not move. */
+    async swipe(...points) {
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: points[0][0], y: points[0][1] }] });
+      for (const [x, y] of points.slice(1)) await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.frames();
+    },
+    async tap(x, y) { await page.swipe([x, y]); },
     /** A key pressed and let go on the focused element, as a keyboard sends it; `shift` held with it when asked. */
     async press(key, { shift = false } = {}) {
       const [keyCode = 0, text = undefined, code = key] = KEYS[key] ?? [];

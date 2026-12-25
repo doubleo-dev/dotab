@@ -10,7 +10,7 @@ export type { DotabActions, DotabHandle, Update, UseDotabSessionOptions } from '
 export { dragTypes, useDotab, useDotabEnvironment, useDotabLabels, useDotabSettings, useTopics } from './context.tsx';
 export type { DotabEnvironment } from './context.tsx';
 
-export { Desk } from './Desk.tsx';
+export { Desk, NARROW_HEADING } from './Desk.tsx';
 export type { DeskProps, HeadingLinkControl } from './Desk.tsx';
 
 export {
@@ -44,7 +44,7 @@ export { useTheme } from './theme.ts';
 export { THEME_STORAGE_KEY, applyTheme, currentTheme, readStoredTheme, storeTheme, toggleTheme } from '../theme.ts';
 export type { Theme, ThemeOptions } from '../theme.ts';
 export { applySettings } from '../settings.ts';
-export { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
+export { COLLAPSE_MEDIA_QUERY, STACK_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 
 export { defineTabType, drawableLauncherEntries, launcherEntryGroups, launcherGroups, paletteSlot, tabElementIds, tabGlyph, tabNameOf } from './types.ts';
 export type { LauncherCategory, LauncherEntry, LauncherEntryGroup, LauncherGroup, LauncherOptions, TabTypeDefinition } from './types.ts';

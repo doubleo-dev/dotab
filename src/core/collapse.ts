@@ -1,10 +1,11 @@
 /**
- * The collapse projection: collapse, never feature removal. Below the breakpoint the desk
+ * The projections of a narrow desk: collapse, never feature removal. Below the breakpoint the desk
  * renders every open tab in ONE window strip; above it, the session's own split tree renders
- * as it is. Both are pure projections of the same immutable session: collapsing never mutates
- * the tree, so widening restores every split and ratio simply by projecting again. The
- * breakpoint itself lives with the renderer (a `matchMedia` hook); this module only ever sees
- * the boolean.
+ * as it is. A program may ask for a third, on a screen narrow and taller than wide: every window
+ * drawn, but one below the other where the session has them side by side (`stackTree`). All are pure
+ * projections of the same immutable session: none mutates the tree, so widening restores every
+ * split and ratio simply by projecting again. The breakpoints themselves live with the renderer
+ * (a `matchMedia` hook); this module only ever sees the booleans.
  *
  * Plain TypeScript with no dependency (no React, no DOM) for the same reason `windowTree.ts` and
  * `session.ts` are: the projection is tested directly under `node --test`.
@@ -21,12 +22,14 @@ import { listWindows, windowHoldingTab, type WindowLeaf, type WindowNode } from 
 export const COLLAPSED_WINDOW_ID = 'window-collapsed';
 
 /**
- * What the desk draws: the session's own tree, or the one strip that stands for it under the
- * breakpoint.
+ * What the desk draws: the session's own tree, the same with every division down, or the one strip
+ * that stands for it under the breakpoint.
  */
 export interface RenderPlan {
   readonly collapsed: boolean;
-  /** The session's own tree uncollapsed (same reference); one synthetic window when collapsed. */
+  /** Every division is drawn down: windows side by side in the session stand one below the other. */
+  readonly stacked: boolean;
+  /** The session's own tree (same reference), stacked (`stackTree`), or one synthetic window when collapsed. */
   readonly tree: WindowNode;
   readonly focusedTabId: string | null;
 }
@@ -45,14 +48,39 @@ function collapsedActiveTab(
   return windows.find((window) => window.activeTabId !== null)?.activeTabId ?? tabIds[0] ?? null;
 }
 
+/** The stacked form of each tree asked for: a tree is immutable, and the desk asks again at every render. */
+const stackedTrees = new WeakMap<WindowNode, WindowNode>();
+
 /**
- * Projects a session for rendering. Uncollapsed, the plan carries the session's tree unchanged
- * (same reference); collapsed, it carries one synthetic window whose strip holds every open tab
- * in depth-first window order, each window's own strip order preserved, with focus carried over.
+ * A tree with every division drawn down: the window at the left stands above, the one at the right
+ * below. Every window and every split keeps its id and its ratio, so a divider dragged there moves
+ * the session's own split, and the tree itself, drawn again on a wider screen, has its windows side
+ * by side with the ratios they were left at. The same reference for a tree that has none across,
+ * and the same answer each time for the same tree.
  */
-export function projectSession(session: Session, options: { readonly collapsed: boolean }): RenderPlan {
+export function stackTree(tree: WindowNode): WindowNode {
+  if (tree.type === 'leaf') return tree;
+  const known = stackedTrees.get(tree);
+  if (known !== undefined) return known;
+  const first = stackTree(tree.first);
+  const second = stackTree(tree.second);
+  const stacked: WindowNode = tree.direction === 'column' && first === tree.first && second === tree.second
+    ? tree
+    : { ...tree, direction: 'column', first, second };
+  stackedTrees.set(tree, stacked);
+  return stacked;
+}
+
+/**
+ * Projects a session for rendering. As it is, the plan carries the session's tree unchanged (same
+ * reference); stacked, the same windows one below the other (`stackTree`); collapsed, which wins
+ * over stacked, one synthetic window whose strip holds every open tab in depth-first window order,
+ * each window's own strip order preserved, with focus carried over.
+ */
+export function projectSession(session: Session, options: { readonly collapsed: boolean; readonly stacked?: boolean }): RenderPlan {
   if (!options.collapsed) {
-    return { collapsed: false, tree: session.tree, focusedTabId: session.focusedTabId };
+    const stacked = options.stacked === true;
+    return { collapsed: false, stacked, tree: stacked ? stackTree(session.tree) : session.tree, focusedTabId: session.focusedTabId };
   }
   const windows = listWindows(session.tree);
   const tabIds = windows.flatMap((window) => window.tabIds);
@@ -62,7 +90,7 @@ export function projectSession(session: Session, options: { readonly collapsed: 
     tabIds,
     activeTabId: collapsedActiveTab(session, windows, tabIds),
   };
-  return { collapsed: true, tree: strip, focusedTabId: session.focusedTabId };
+  return { collapsed: true, stacked: false, tree: strip, focusedTabId: session.focusedTabId };
 }
 
 /**

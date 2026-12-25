@@ -70,9 +70,11 @@ export interface TabStripProps {
    */
   readonly onKeyboardLeft?: () => void;
   /**
-   * This is the one strip of a collapsed desk (a narrow viewport): while its tabs do not fit with
-   * their glyphs it draws their names alone.
+   * The strip stands in a narrow heading: while its tabs do not fit with their glyphs it draws their
+   * names alone.
    */
+  readonly narrow?: boolean;
+  /** As `narrow`: the name it had when only the strip of a collapsed desk was. */
   readonly collapsed?: boolean;
 }
 
@@ -81,7 +83,7 @@ interface StripScroll {
   readonly overflows: boolean;
   readonly atStart: boolean;
   readonly atEnd: boolean;
-  /** The strip of a collapsed desk whose tabs do not fit with their glyphs: it draws none. */
+  /** The strip of a narrow heading whose tabs do not fit with their glyphs: it draws none. */
   readonly namesAlone: boolean;
 }
 
@@ -114,7 +116,7 @@ const SCROLL_STEP = 0.8;
  * `--dotab-tab-name-floor` is cut down to that and no further, and every tab carries its whole
  * name as its tooltip. When the tabs do not fit even so the strip scrolls: a button at each end
  * scrolls it back and on (the wheel does too), and a button lists every tab of the window, with
- * their count, to bring one to the front. In a collapsed desk a strip whose tabs would not fit with
+ * their count, to bring one to the front. In a narrow heading a strip whose tabs would not fit with
  * their glyphs, whichever of them is in front, draws the names alone, and scrolls if even those do
  * not fit. The "+" stands outside the scrolling part, always in view, and the tab that comes to the
  * front is scrolled into view.
@@ -185,7 +187,7 @@ export function TabStrip(props: TabStripProps) {
     else if (rect.right > box.right) strip.scrollLeft += rect.right - box.right;
   }, []);
 
-  // What the strip of a collapsed desk has room for, `null` in any other: the glyphs, and all its
+  // What the strip of a narrow heading has room for, `null` in any other: the glyphs, and all its
   // tabs at once.
   const roomRef = useRef<{ readonly namesAlone: boolean; readonly overflows: boolean } | null>(null);
   // The tab in front as the strip last stood: when its own width changes (it is given its name, or
@@ -224,11 +226,11 @@ export function TabStrip(props: TabStripProps) {
   // and the row's width alone, neither on what the strip shows now nor on which tab is in front,
   // and a press on a tab never drops them or brings them back. Whether the names alone overflow is
   // asked of the tab in front as it is. The strip is put back before the browser paints.
-  const { collapsed = false } = props;
+  const narrow = props.narrow ?? props.collapsed ?? false;
   const decideRoom = useCallback(() => {
     const strip = stripRef.current;
     if (strip === null) return;
-    if (!collapsed) {
+    if (!narrow) {
       roomRef.current = null;
       return;
     }
@@ -257,13 +259,13 @@ export function TabStrip(props: TabStripProps) {
     bar.classList.remove('dotab-tab-bar--measured');
     if (strip.scrollLeft !== scrollLeft) strip.scrollLeft = scrollLeft;
     roomRef.current = { namesAlone, overflows };
-  }, [collapsed]);
+  }, [narrow]);
 
   // The room is decided again when what the tabs are drawn from changes, and when the row or a tab
   // changes its size (the window resized, a typeface come late); not at every scroll. A new width of
   // the row is drawn at once, in the frame that shows it. A tab's own is drawn in the next: drawn at
   // once it would resize the very tabs the observer is telling of, which a browser reports as an error.
-  const drawnKey = collapsed ? JSON.stringify([props.activeTabId, entries.map((entry) => [entry.tabId, entry.title.text, entry.glyph, sign === 'dot' && entry.group !== null])]) : '';
+  const drawnKey = narrow ? JSON.stringify([props.activeTabId, entries.map((entry) => [entry.tabId, entry.title.text, entry.glyph, sign === 'dot' && entry.group !== null])]) : '';
   useLayoutEffect(decideRoom, [decideRoom, drawnKey]);
   useEffect(() => {
     const strip = stripRef.current;
@@ -274,10 +276,10 @@ export function TabStrip(props: TabStripProps) {
       if (resized.some((entry) => entry.target === bar)) flushSync(measure);
       else measure();
     });
-    if (collapsed) observer.observe(bar);
+    if (narrow) observer.observe(bar);
     for (const tab of strip.children) observer.observe(tab);
     return () => observer.disconnect();
-  }, [collapsed, decideRoom, measure, props.tabIds.join(' ')]);
+  }, [narrow, decideRoom, measure, props.tabIds.join(' ')]);
 
   // Measured after every render (a tab came, went or was renamed) and whenever the strip resizes;
   // a strip whose width changed (the window resized, its buttons come or gone) shows its tab in
@@ -339,6 +341,14 @@ export function TabStrip(props: TabStripProps) {
     if (wanted === null) return;
     focusNext.current = null;
     tabElement(wanted)?.focus();
+  });
+
+  // The keyboard on a button of a full strip that goes with the last of its use (the window
+  // widened): it goes to the strip's tab in the Tab order.
+  const holding = typeof document === 'undefined' ? null : document.activeElement;
+  const onButton = holding !== null && holding.matches('.dotab-tab-bar__list, .dotab-tab-bar__scroll') && holding.parentElement === stripRef.current?.parentElement;
+  useLayoutEffect(() => {
+    if (onButton && !holding.isConnected && tabbable !== null) tabElement(tabbable)?.focus();
   });
 
   function tabElement(tabId: string): HTMLElement | null {

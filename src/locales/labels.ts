@@ -67,6 +67,12 @@ export interface DotabExtraLabels {
   readonly moveTabRight: string;
   readonly splitTabRight: string;
   readonly splitTabDown: string;
+  /**
+   * The one split of a stacked desk, of a tab into a new window and of a window in two: below for
+   * now, at the right once the desk is wide, so the words name no side.
+   */
+  readonly splitTab: string;
+  readonly splitWindow: string;
   readonly closeOtherTabs: string;
   /**
    * The menu of a window, opened by its move control pressed without a drag, and its entries:
@@ -149,6 +155,8 @@ export const DEFAULT_EXTRA_LABELS: DotabExtraLabels = {
   moveTabRight: 'Move right',
   splitTabRight: 'Split to the right',
   splitTabDown: 'Split downwards',
+  splitTab: 'Split into a new window',
+  splitWindow: 'Split in two',
   closeOtherTabs: 'Close the other tabs',
   windowMenu: 'Menu of {window}',
   swapWindowWith: 'Trade places with {window}',

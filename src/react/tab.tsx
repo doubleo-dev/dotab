@@ -64,7 +64,7 @@ export interface TabHandle<S = unknown, G = unknown> {
    * a tab in this window. The desk measures itself; see `pressListItem` for the rule. `I` is the
    * state of the item's tab, which need not be of this tab's shape.
    */
-  readonly openListItem: <I = S>(args: Omit<OpenListItemArgs<I, G>, 'tabId' | 'plane' | 'collapsed'>) => void;
+  readonly openListItem: <I = S>(args: Omit<OpenListItemArgs<I, G>, 'tabId' | 'plane' | 'collapsed' | 'stacked'>) => void;
 }
 
 const TabContext = createContext<TabHandle | null>(null);

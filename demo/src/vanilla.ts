@@ -1,6 +1,6 @@
 // The same desk in a page that is not a React program: the top bar is markup, the tabs' surfaces
 // are drawn with the DOM, and the theme is two plain functions.
-import { applyTheme, mountDesk, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext, type TabHandle } from 'dotab/vanilla';
+import { STACK_MEDIA_QUERY, applyTheme, mountDesk, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext, type TabHandle } from 'dotab/vanilla';
 import { ko } from 'dotab/locales';
 import 'dotab/styles.css';
 import 'dotab/styles/base.css';
@@ -89,6 +89,10 @@ const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   types: [counter, about],
   categories: [{ id: 'plain', title: 'Plain' }],
   storageKey: 'dotab.demo.plain.v1',
+  // `?narrow=divide`: the desk divides on a narrow screen too, downwards on one taller than wide.
+  // `?narrow=headings`: narrow headings alone.
+  ...(['divide', 'headings'].includes(new URLSearchParams(window.location.search).get('narrow') ?? '') ? { narrowHeadings: true } : {}),
+  ...(new URLSearchParams(window.location.search).get('narrow') === 'divide' ? { collapseQuery: null, stackQuery: STACK_MEDIA_QUERY } : {}),
   settings: (asked === 'plum' ? plum : asked === 'dots' ? dots : asked === 'harbour' ? harbour : undefined) as DotabSettingsFile | undefined,
   locale: search.get('locale') ?? undefined,
   labels: search.get('locale') === 'ko' ? ko : undefined,

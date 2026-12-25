@@ -22,3 +22,4 @@ export type { TabHandle } from '../react/tab.tsx';
 export type { DotabActions } from '../react/useDotabSession.ts';
 export type { LauncherCategory, LauncherEntry, LauncherOptions } from '../react/types.ts';
 export type { HeadingLinkControl } from '../react/Desk.tsx';
+export { COLLAPSE_MEDIA_QUERY, STACK_MEDIA_QUERY } from '../react/useViewportCollapsed.ts';

@@ -118,6 +118,19 @@ describe('besidePlaceIn', () => {
     assert.deepEqual(besidePlaceIn(split, LIST, { width: 1000, height: 300 }, [{ from: 500, share: 0.3 }]), { direction: 'row', share: 0.3 });
   });
 
+  test('on a stacked desk the place is by the height the list\'s window has there, and kept as one across', () => {
+    const steps = [{ from: 700, share: 1 / 3 }, { from: 400, share: 1 / 2 }];
+    const alone = withList();
+    const split = splitWindowWithTab(alone, { windowId: listWindows(alone.tree)[0]!.id, direction: 'row', typeId: 'notes' }, TYPES);
+    const place = (session: Desk, width: number, height: number) => besidePlaceIn(session, LIST, { width, height }, steps, true);
+    assert.deepEqual(place(alone, 460, 800), { direction: 'row', share: 1 / 3 });
+    assert.deepEqual(place(alone, 576, 560), { direction: 'row', share: 1 / 2 }, 'drawn down there, side by side on a wide desk');
+    assert.equal(place(alone, 576, 390), null, 'the width does not count');
+    assert.deepEqual(place(split, 460, 800), { direction: 'row', share: 1 / 2 }, 'half of the height, though across in the session');
+    assert.equal(place(split, 460, 700), null);
+    assert.equal(besidePlaceIn(alone, LIST, { width: 460, height: 800 }, undefined, true), null, 'the steps unless given reach no narrow screen');
+  });
+
   test('a tab no window holds has no place', () => {
     assert.equal(besidePlaceIn(withList(), 'tab-404', { width: 5000, height: 900 }), null);
   });
@@ -637,6 +650,20 @@ describe('openListItem', () => {
     assert.deepEqual(windowHoldingTab(next.tree, LIST)!.tabIds, [LIST, next.focusedTabId!], 'not the focused window');
     assert.deepEqual(findTab(next, next.focusedTabId!)!.state, { item: 4 });
     assert.deepEqual(next.linkGroups, []);
+  });
+
+  test('a stacked desk opens it below, and the next press finds it there', () => {
+    const narrow = { plane: { width: 460, height: 800 }, steps: [{ from: 400, share: 0.4 }], stacked: true };
+    const desk = open(withList(), 1, 0, narrow);
+    const { split, side } = parentSplit(desk.tree, windowHoldingTab(desk.tree, desk.focusedTabId!)!.id)!;
+    assert.deepEqual([split.direction, split.ratio, side], ['row', 0.6, 'second']);
+    const again = open(focusTab(desk, { tabId: LIST }), 2, 0, narrow);
+    assert.equal(listWindows(again.tree).length, 2);
+    assert.deepEqual([again.linkGroups[0]!.shared, again.focusedTabId], [{ item: 2, page: null }, LIST]);
+    // Another kind of the list's items stands in that window, which needs no room of its own.
+    const other = open(focusTab(again, { tabId: LIST }), 3, 0, { ...narrow, plane: { width: 460, height: 500 }, typeId: 'notes', alongside: ['viewer'] });
+    assert.deepEqual([listWindows(other.tree).length, windowHoldingTab(other.tree, other.focusedTabId!)!.tabIds.length], [2, 2]);
+    assert.equal(listWindows(open(withList(), 1, 0, { ...narrow, plane: { width: 460, height: 390 } }).tree).length, 1, 'under the floor: a tab');
   });
 
   test('a list that is not open is a no-op', () => {

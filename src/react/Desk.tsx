@@ -7,7 +7,9 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type ComponentType,
@@ -16,6 +18,7 @@ import {
   type LazyExoticComponent,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 
 import type { OpenListItemArgs } from '../core/beside.ts';
 import { collapsedDropTarget, projectSession, sessionWindowId } from '../core/collapse.ts';
@@ -30,12 +33,14 @@ import {
   parentSplit,
   retainLaidOutWindows,
   type SplitAround,
+  type SplitDirection,
   type SplitSlot,
   type WindowLeaf,
   type WindowNode,
+  type WindowSlot,
 } from '../core/windowTree.ts';
 import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
-import { useDotab, useDotabEnvironment } from './context.tsx';
+import { NarrowHeadingsContext, useDotab, useDotabEnvironment } from './context.tsx';
 import type { DeskMenuItem } from './DeskMenu.tsx';
 import { DeskWindow } from './DeskWindow.tsx';
 import { LinkGroupControl } from './LinkGroupControl.tsx';
@@ -77,6 +82,21 @@ export interface DeskProps {
    */
   readonly collapseQuery?: string | null;
   /**
+   * The media query under which a desk that is not collapsed draws every division down, windows
+   * side by side in the session standing one below the other; none unless given. With
+   * `collapseQuery: null` and `STACK_MEDIA_QUERY` a desk divides on the narrowest screen too, and on
+   * one wider than tall, or widened, its windows stand side by side again.
+   */
+  readonly stackQuery?: string | null;
+  /**
+   * Gives a window's heading a narrow form where it has little room: in every window under 600
+   * pixels (`NARROW_HEADING`), and in every window on a screen under the stylesheet's own breakpoint.
+   * The strip draws names alone while the tabs do not fit with their glyphs, the link control is one
+   * button, and the window's actions stand in the menu of its one control; under a finger what is
+   * pressed is 40 pixels high. Off unless given. A program with `stackQuery` wants it.
+   */
+  readonly narrowHeadings?: boolean;
+  /**
    * A launcher of the program's own entries in place of the tab types, on every window's "+" and in
    * an empty window: listed under their groups, and handed back with the window whose launcher was
    * used when one is chosen. With it, `categories` and `offers` are not used.
@@ -109,7 +129,11 @@ export interface HeadingLinkControl<G = unknown> {
  * `DeskWindow`) and the tab bodies (`TabBodyLayer`).
  *
  * Under the collapse breakpoint the projection gathers every window into one strip: collapse,
- * never feature removal. Every tab stays reachable and nothing here filters one out.
+ * never feature removal. Every tab stays reachable and nothing here filters one out. A program may
+ * have its desk divide on a narrow screen instead (`collapseQuery: null`, with `stackQuery`).
+ *
+ * With `narrowHeadings` a window's heading goes by its own room, whether the screen is narrow or a
+ * division made the window so.
  *
  * The desk fills its parent, which must have a definite height (`AppFrame` gives it one).
  *
@@ -126,8 +150,41 @@ export function Desk(props: DeskProps) {
   // Ids of the desk's own, so that a tab and its body can name each other with two desks on a page.
   const idPrefix = `dotab${useId().replace(/[^A-Za-z0-9_-]/g, '')}-`;
   const collapsed = useViewportCollapsed(props.collapseQuery === undefined ? COLLAPSE_MEDIA_QUERY : props.collapseQuery);
-  const plan = projectSession(handle.session, { collapsed });
+  const stacked = useViewportCollapsed(props.stackQuery ?? null);
+  const plan = projectSession(handle.session, { collapsed, stacked });
   const layout = useMemo(() => layoutWindowTree(plan.tree), [plan.tree]);
+  const deskRef = useRef<HTMLDivElement | null>(null);
+
+  // Which headings are narrow: the one strip of a collapsed desk, and, where the program has them
+  // (`narrowHeadings`), every one on a narrow screen, and on a wider one those of windows
+  // under `NARROW_HEADING`. By the model (the plane's width times the window's fraction), so that a
+  // window made by a division is drawn right at once; the plane is measured before the first paint,
+  // and drawn from again only where its new width changes the answer.
+  const narrowHeadings = props.narrowHeadings === true;
+  const narrowScreen = useViewportCollapsed(COLLAPSE_MEDIA_QUERY);
+  const planeWidth = useRef(Infinity);
+  const [, drawAgain] = useReducer((count: number) => count + 1, 0);
+  const narrowIn = (width: number) => (slot: WindowSlot) => plan.collapsed || (narrowHeadings && (narrowScreen || width * slot.rect.width < NARROW_HEADING));
+  const narrowWindows = new Set(layout.windows.filter(narrowIn(planeWidth.current)).map((slot) => slot.id));
+  const readPlane = useRef((_width: number): boolean => false);
+  useLayoutEffect(() => {
+    readPlane.current = (width) => {
+      planeWidth.current = width;
+      return layout.windows.some((slot) => narrowIn(width)(slot) !== narrowWindows.has(slot.id));
+    };
+  });
+  useLayoutEffect(() => {
+    const plane = deskRef.current?.querySelector('.dotab-plane') ?? null;
+    if (plane === null) return;
+    if (readPlane.current(plane.getBoundingClientRect().width)) drawAgain();
+    if (typeof ResizeObserver === 'undefined') return;
+    // Drawn in the frame that shows the new width, not in the one after it.
+    const observer = new ResizeObserver(() => {
+      if (readPlane.current(plane.getBoundingClientRect().width)) flushSync(drawAgain);
+    });
+    observer.observe(plane);
+    return () => observer.disconnect();
+  }, []);
 
   const { types } = handle;
   const typeOf = useMemo(() => {
@@ -251,7 +308,6 @@ export function Desk(props: DeskProps) {
   // program's sheet, say) to the desk itself, focusable for that moment.
   const [focusAsked, setFocusAsked] = useState<{ readonly count: number; readonly tabId: string | null }>({ count: 0, tabId: null });
   const focusedTabId = handle.session.focusedTabId;
-  const deskRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (focusAsked.count === 0) return;
     const wanted = focusAsked.tabId ?? focusedTabId;
@@ -274,15 +330,16 @@ export function Desk(props: DeskProps) {
     }
     // Asked for alone: a focus that moves for any other reason leaves the keyboard be.
   }, [focusAsked]);
-  // What an item opened beside its list goes by, read when it is pressed: the plane's size and
-  // whether one strip stands for the windows. One function for the desk's life: it renders no surface.
-  const collapsedNow = useRef(collapsed);
+  // What an item opened beside its list goes by, read when it is pressed: the plane's size, whether
+  // one strip stands for the windows and whether they stand one below the other. One function for
+  // the desk's life: it renders no surface.
+  const planNow = useRef(plan);
   useEffect(() => {
-    collapsedNow.current = collapsed;
+    planNow.current = plan;
   });
   const measure = useCallback((): DeskRoom => {
     const box = deskRef.current?.querySelector('.dotab-plane')?.getBoundingClientRect();
-    return { plane: { width: box?.width ?? 0, height: box?.height ?? 0 }, collapsed: collapsedNow.current };
+    return { plane: { width: box?.width ?? 0, height: box?.height ?? 0 }, collapsed: planNow.current.collapsed, stacked: planNow.current.stacked };
   }, []);
   const askFocus = useCallback((tabId: string | null = null) => {
     setFocusAsked((asked) => ({ count: asked.count + 1, tabId }));
@@ -304,8 +361,8 @@ export function Desk(props: DeskProps) {
   /**
    * A tab's menu: to another window, each named; one place left or right along its strip, as a
    * drag along it does; into a new window to the right or below; closed, or the only tab of its
-   * window. The collapsed strip, which stands for every window and shows none, offers moving along
-   * the strip and closing alone.
+   * window. A stacked desk offers one split, which is below there and at the right on a wide desk. The collapsed strip,
+   * which stands for every window and shows none, offers moving along the strip and closing alone.
    */
   function tabMenuFor(window: WindowLeaf) {
     return (tabId: string): readonly DeskMenuItem[] => {
@@ -329,14 +386,21 @@ export function Desk(props: DeskProps) {
           });
         }
         items.push({ ...along[0]!, separated: items.length > 0 }, along[1]!);
-        items.push({
-          id: 'split-right', label: labels.splitTabRight, disabled: alone,
-          onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'row', placement: 'after' })),
-        });
-        items.push({
-          id: 'split-down', label: labels.splitTabDown, disabled: alone,
-          onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'column', placement: 'after' })),
-        });
+        if (plan.stacked) {
+          items.push({
+            id: 'split', label: labels.splitTab, disabled: alone,
+            onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'row', placement: 'after' })),
+          });
+        } else {
+          items.push({
+            id: 'split-right', label: labels.splitTabRight, disabled: alone,
+            onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'row', placement: 'after' })),
+          });
+          items.push({
+            id: 'split-down', label: labels.splitTabDown, disabled: alone,
+            onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'column', placement: 'after' })),
+          });
+        }
       } else {
         items.push(...along);
       }
@@ -358,12 +422,16 @@ export function Desk(props: DeskProps) {
    * sides of its split equal, widen and narrow it, make it taller and shorter, each by a step of
    * its split. What does not apply is listed disabled. A window whose menu would offer nothing to
    * choose (the lone window of a desk) has none, and its move control is a drag handle alone, as
-   * the collapsed strip's is.
+   * the collapsed strip's is. The menu of a narrow heading stands in for its other controls too:
+   * divide the window (one entry on a stacked desk, `splitWindow`), and close it; longer for that, it leaves
+   * out what does not apply.
    */
   function windowMenuFor(window: WindowLeaf): (() => readonly DeskMenuItem[]) | undefined {
     if (plan.collapsed) return undefined;
+    const narrow = narrowWindows.has(window.id);
     const entries = (() => {
-      const { tree } = handle.session;
+      // The tree as it is drawn: on a stacked desk a window is made taller where it was made wider.
+      const { tree } = plan;
       const items: DeskMenuItem[] = [];
       for (const slot of layout.windows) {
         if (slot.id === window.id) continue;
@@ -400,7 +468,17 @@ export function Desk(props: DeskProps) {
       items.push(step(down, -WINDOW_STEP, 'shorter', labels.shortenWindow));
       return items;
     })();
-    return entries.some((entry) => entry.disabled !== true) ? () => entries : undefined;
+    const enabled = entries.filter((entry) => entry.disabled !== true);
+    if (!narrow) return enabled.length > 0 ? () => entries : undefined;
+    const split = (direction: SplitDirection, id: string, label: string): DeskMenuItem => ({ id, label, onSelect: () => handle.splitWindow(window.id, direction) });
+    const all: readonly DeskMenuItem[] = [
+      ...(plan.stacked
+        ? [split('row', 'split', labels.splitWindow)]
+        : [split('row', 'split-right', labels.splitRight), split('column', 'split-down', labels.splitDown)]),
+      ...enabled.map((entry, index) => (index === 0 ? { ...entry, separated: true } : entry)),
+      { id: 'close', label: labels.closeWindow, separated: true, onSelect: thenFocus(() => handle.closeWindow(window.id)) },
+    ];
+    return () => all;
   }
 
   /** A divider's name: the size of the first window of the split's first side. */
@@ -459,7 +537,7 @@ export function Desk(props: DeskProps) {
     return (
       <LinkGroupControl
         inHeading
-        compact={plan.collapsed}
+        compact={narrowWindows.has(window.id)}
         linkGroups={handle.session.linkGroups.filter((group) => group.id === current?.id || canJoinLinkGroup(group, scope))}
         currentGroupId={current?.id ?? null}
         onSetGroup={(groupId) => handle.setTabLinkGroup(tab.id, groupId)}
@@ -482,7 +560,7 @@ export function Desk(props: DeskProps) {
         windowMenu={windowMenuFor(window)}
         onKeyboardLeft={askFocus}
         linkControl={linkControlFor(window)}
-        linkPlace={plan.collapsed && props.linkControl !== undefined}
+        linkPlace={narrowWindows.has(window.id) && props.linkControl !== undefined}
         tabs={handle.session.tabs}
         linkGroups={handle.session.linkGroups}
         typeOf={typeOf}
@@ -492,14 +570,21 @@ export function Desk(props: DeskProps) {
         onDropTab={(tabId, _fromWindowId, index) => placeTab(window, tabId, index)}
         onDropTabZone={(tabId, _fromWindowId, zone) => {
           // The collapsed strip offers the centre alone (`offeredDropZone`); asked again here, so no edge splits it whatever was lit.
-          const split = splitForZone(offeredDropZone(zone, plan.collapsed));
+          const split = splitForZone(offeredDropZone(zone, plan.collapsed, plan.stacked), plan.stacked);
           if (split === null) handle.moveTab({ tabId, toWindowId: own(window.id) });
           else handle.moveTabIntoSplit({ tabId, windowId: own(window.id), ...split });
         }}
         onSplit={(direction) => handle.splitWindow(own(window.id), direction)}
-        onCloseWindow={() => handle.closeWindow(own(window.id))}
+        onCloseWindow={() => {
+          // The button goes with its window: the keyboard, if it was there, goes on as after a menu's action.
+          const held = document.activeElement?.closest<HTMLElement>('.dotab-window')?.dataset.windowId === window.id;
+          handle.closeWindow(own(window.id));
+          if (held) askFocus();
+        }}
         onSwapWindows={(sourceWindowId) => handle.swapWindows(own(sourceWindowId), own(window.id))}
         collapsed={plan.collapsed}
+        narrow={narrowWindows.has(window.id)}
+        stacked={plan.stacked}
         launcher={launcherFor(window.id, false)}
         inlineLauncher={launcherFor(window.id, true)}
         onHeaderHeight={reportHeaderHeight}
@@ -510,7 +595,8 @@ export function Desk(props: DeskProps) {
   }
 
   return (
-    <div ref={deskRef} className={`dotab-desk${props.className ? ` ${props.className}` : ''}`} onKeyDown={onDeskKeyDown}>
+   <NarrowHeadingsContext.Provider value={narrowHeadings}>
+    <div ref={deskRef} className={`dotab-desk${plan.stacked ? ' dotab-desk--stacked' : ''}${narrowHeadings ? ' dotab-desk--narrow-headings' : ''}${props.className ? ` ${props.className}` : ''}`} onKeyDown={onDeskKeyDown}>
       {/* The tab bodies come after ALL the window chrome in document order, so the keyboard (Tab)
           and a screen reader reach every window's strip and controls before any body, whatever
           the windows' visual arrangement. Interleaving them would move a body among its siblings
@@ -542,8 +628,15 @@ export function Desk(props: DeskProps) {
        </LoadingContext.Provider>
       </WindowPlane>
     </div>
+   </NarrowHeadingsContext.Provider>
   );
 }
+
+/**
+ * The width under which a window's heading is narrow, in pixels, on a screen of any width. (On a
+ * screen under the stylesheet's own breakpoint every heading is.)
+ */
+export const NARROW_HEADING = 600;
 
 /** No entry: what the launchers of empty windows are handed when there is none of them to draw. */
 const NO_ENTRIES: readonly LauncherEntry[] = [];
@@ -600,7 +693,7 @@ function Loading({ label }: { readonly label: string }) {
 }
 
 /** The desk's plane in pixels, and whether it shows one strip in place of its windows. */
-type DeskRoom = Required<Pick<OpenListItemArgs, 'plane' | 'collapsed'>>;
+type DeskRoom = Required<Pick<OpenListItemArgs, 'plane' | 'collapsed' | 'stacked'>>;
 
 interface TabBodyProps {
   readonly tab: TabRecord;

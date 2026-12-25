@@ -34,14 +34,25 @@ export function dropZoneAt(x: number, y: number, width: number, height: number):
 /**
  * The zone a window's body offers under a point. The collapsed strip, which stands for every
  * window at once and shows none of them, offers the centre everywhere: a tab dropped on its body
- * goes to the strip, and no edge makes a window nobody would see until the viewport is widened.
+ * goes to the strip, and no edge makes a window nobody would see until the viewport is widened. A
+ * stacked desk divides downwards alone: its left edge offers the upper half and its right edge the
+ * lower one, which is where the tab then stands.
  */
-export function offeredDropZone(zone: DropZone, collapsed: boolean): DropZone {
-  return collapsed ? 'centre' : zone;
+export function offeredDropZone(zone: DropZone, collapsed: boolean, stacked = false): DropZone {
+  if (collapsed) return 'centre';
+  if (stacked && zone === 'left') return 'top';
+  if (stacked && zone === 'right') return 'bottom';
+  return zone;
 }
 
-/** The split an edge zone asks for; `null` for the centre, which is a move, not a split. */
-export function splitForZone(zone: DropZone): { readonly direction: SplitDirection; readonly placement: SplitPlacement } | null {
+/**
+ * The split an edge zone asks for; `null` for the centre, which is a move, not a split. A stacked
+ * desk's halves are kept as a division across (the upper half the left one), which it draws down and
+ * a wide desk side by side.
+ */
+export function splitForZone(zone: DropZone, stacked = false): { readonly direction: SplitDirection; readonly placement: SplitPlacement } | null {
+  if (stacked && zone === 'top') return { direction: 'row', placement: 'before' };
+  if (stacked && zone === 'bottom') return { direction: 'row', placement: 'after' };
   switch (zone) {
     case 'left':
       return { direction: 'row', placement: 'before' };
