@@ -773,6 +773,17 @@ const suites = {
     }
     const moreTabs = await stopsBetween();
     await page.viewport(1440, 900);
+    const fullStrip = [];
+    for (let opened = 0; opened <= 3; opened += 1) {
+      const full = await page.evaluate(`!!document.querySelector('.dotab-window[data-window-id="${left.id}"] .dotab-tab-bar__list')`);
+      fullStrip.push({ full, stops: await stopsBetween() });
+      await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+      await page.waitFor('the menu', 'dt.menu() !== null');
+      await page.evaluate(`dt.choose('pulse')`);
+      await page.frames();
+    }
+    rec.check('keyboard.tab-order-full', 'nor do they in a full strip, whose list button is one stop more whatever the number of its tabs',
+      fullStrip.every((seen) => seen.full && seen.stops === fewTabs + 1), { fewTabs, fullStrip });
     rec.check('keyboard.tab-order', 'the presses of Tab from one strip to the next do not grow with the tabs of the first', fewTabs !== null && fewTabs === moreTabs && fewTabs <= 6, { fewTabs, moreTabs });
     for (const tabId of (await windows(page))[0].tabs.slice(2)) {
       await page.evaluate(`dt.close(${JSON.stringify(tabId)})`);
