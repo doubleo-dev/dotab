@@ -33,6 +33,25 @@ async function act(page, windowId, title) {
 }
 const inTab = (tabId, selector) => `dt.body(${JSON.stringify(tabId)}).querySelector(${JSON.stringify(selector)})`;
 
+// The strip as it stands, and whether its tabs would fit with their glyphs with each of them in
+// front in turn, laid out beside it in a copy of the row that has no button of a full strip.
+const readStrip = (page, windowId = null) => page.evaluate(`(() => {
+  const s = document.querySelector('${windowId === null ? '' : `.dotab-window[data-window-id="${windowId}"] `}.dotab-tab-strip'), bar = s.parentElement, copy = bar.cloneNode(true), twin = copy.querySelector('.dotab-tab-strip');
+  copy.querySelectorAll('.dotab-tab-bar__scroll, .dotab-tab-bar__list').forEach((button) => button.remove());
+  twin.classList.remove('dotab-tab-strip--names-alone');
+  copy.style.cssText = 'position: fixed; top: 0; left: 0; visibility: hidden; width: ' + bar.getBoundingClientRect().width + 'px';
+  s.closest('.dotab-desk').append(copy);
+  const fits = [...twin.children].every((front) => {
+    for (const tab of twin.children) tab.classList.toggle('dotab-tab-strip__tab--active', tab === front);
+    return [...twin.children].reduce((sum, tab) => sum + tab.getBoundingClientRect().width, 0) <= twin.getBoundingClientRect().width + 0.25;
+  });
+  copy.remove();
+  const glyphs = dt.all('.dotab-tab-strip__glyph', s).filter((glyph) => glyph.getClientRects().length > 0).length;
+  return { alone: s.classList.contains('dotab-tab-strip--names-alone'), glyphs, tabs: s.children.length, fits, scrolls: s.scrollWidth > s.clientWidth + 1, buttons: !!bar.querySelector('.dotab-tab-bar__list'), windows: dt.windows().length };
+})()`);
+/** Whether a narrow heading's strip is as it should be: glyphs where there is room for them, else names alone. */
+const stripHolds = (seen) => (seen.fits ? !seen.alone && seen.glyphs === seen.tabs && !seen.buttons : seen.alone && seen.glyphs === 0) && seen.scrolls === seen.buttons;
+
 /** Ends a suite: nothing may have thrown, warned or failed to load while it ran. */
 function quiet(page, id) {
   rec.check(`${id}.quiet`, 'nothing threw, warned or failed to load', page.problems.length === 0, page.problems);
@@ -411,6 +430,268 @@ const suites = {
     await page.close();
   },
 
+  /* ── A desk that divides on a narrow screen, and a narrow window of a wide one ─────────── */
+  async narrow() {
+    const PLAIN = 'dotab.demo.plain.v1';
+    const leaf = (id, tabIds, activeTabId = tabIds[0]) => ({ type: 'leaf', id, tabIds, activeTabId });
+    const split = (id, direction, ratio, first, second) => ({ type: 'split', id, direction, ratio, first, second });
+    const NAMES = { 'tab-1': 'Notes', 'tab-2': 'Count aisle 5, then every shelf', 'tab-3': 'Inbox', 'tab-4': 'Warehouse handbook', 'tab-5': 'Receiving and inspection', 'tab-6': 'Stocktake' };
+    // One, two and three windows; the third tree has divisions both ways.
+    const TREES = {
+      one: leaf('win-1', ['tab-1', 'tab-2', 'tab-3', 'tab-4', 'tab-5', 'tab-6']),
+      two: split('split-1', 'row', 0.4, leaf('win-1', ['tab-1', 'tab-2', 'tab-3']), leaf('win-2', ['tab-4', 'tab-5', 'tab-6'])),
+      three: split('split-1', 'row', 0.4, leaf('win-1', ['tab-1', 'tab-2']), split('split-2', 'column', 0.5, leaf('win-2', ['tab-3', 'tab-4']), leaf('win-3', ['tab-5', 'tab-6']))),
+    };
+    /** The demo's desk with this tree; `control`: the page whose headings draw the link control. */
+    const desk = async (tree, size, { control: linked = false, path = '?narrow=divide', only = Object.keys(NAMES), groups = linked } = {}) => {
+      const page = await open(`${linked ? '/vanilla.html' : '/'}${path}`, size);
+      const tabs = Object.entries(NAMES).filter(([id]) => only.includes(id)).map(([id, title], at) => ({ id, typeId: linked ? 'counter' : 'pulse', title, state: linked ? { kind: 'counter', count: at } : null }));
+      const linkGroups = groups ? [{ id: 'lg-1', name: 'Amber', paletteIndex: 0, scope: null, members: ['tab-1', 'tab-4'], shared: { count: 0 } }] : [];
+      await page.evaluate(`localStorage.setItem('${linked ? PLAIN : DESK_KEY}', ${JSON.stringify(JSON.stringify({ version: 1, tree, tabs, focusedTabId: 'tab-1', linkGroups }))})`);
+      await page.reload();
+      return page;
+    };
+    const treeOf = (page, key = DESK_KEY) => page.evaluate(`dt.stored('${key}').tree`);
+    /** What the page and every heading show. */
+    const look = (page) => page.evaluate(`(() => {
+      const root = document.documentElement, plane = dt.box(document.querySelector('.dotab-plane'));
+      return {
+        page: [root.scrollWidth <= innerWidth, root.scrollHeight <= innerHeight, Math.round(document.querySelector('.dotab-frame').getBoundingClientRect().height) === innerHeight],
+        stacked: document.querySelector('.dotab-desk').classList.contains('dotab-desk--stacked'), plane,
+        windows: dt.all('.dotab-window').map((w) => {
+          const box = dt.box(w), title = w.querySelector('.dotab-tab-strip__tab--active .dotab-tab-strip__title'), tab = title?.closest('.dotab-tab-strip__tab').getBoundingClientRect(), strip = w.querySelector('.dotab-tab-strip').getBoundingClientRect();
+          const controls = dt.all('.dotab-window__control', w).map((c) => dt.box(c)), head = dt.box(w.querySelector('.dotab-window__header'));
+          const link = w.querySelector('.dotab-window__link');
+          return { id: w.dataset.windowId, ...box, narrow: w.classList.contains('dotab-window--narrow'), head: head.h, controls: controls.map((c) => [c.w, c.h]), inside: controls.every((c) => c.x >= box.x && c.x + c.w <= box.x + box.w + 1),
+            ...(title ? { name: title.getBoundingClientRect().width, cut: title.scrollWidth > title.clientWidth, front: [tab.left - strip.left, strip.right - tab.right] } : {}), strip: strip.width,
+            link: link === null ? null : [Math.round(link.getBoundingClientRect().width), link.querySelectorAll('select, input').length], bodySideways: w.querySelector('.dotab-window__body').scrollWidth <= w.querySelector('.dotab-window__body').clientWidth };
+        }),
+      };
+    })()`);
+    const middle = (page, expression) => page.evaluate(`(() => { const r = ${expression}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    const handleOf = (windowId) => `document.querySelector('.dotab-window[data-window-id="${windowId}"] .dotab-window__drag-handle')`;
+    const menuItems = (page) => page.evaluate(`dt.all('.dotab-menu[data-menu="window"] .dotab-menu__item').map((e) => ({ id: e.dataset.menuItem, label: e.textContent, h: Math.round(e.getBoundingClientRect().height), in: e.getBoundingClientRect().left >= 0 && e.getBoundingClientRect().right <= innerWidth }))`);
+    const openMenu = async (page, windowId) => {
+      await page.tap(...await middle(page, handleOf(windowId)));
+      await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="window"]')`);
+      await page.frames();
+    };
+    const tapItem = async (page, id) => {
+      await page.evaluate(`document.querySelector('.dotab-menu [data-menu-item="${id}"]').scrollIntoView({ block: 'nearest' })`);
+      await page.tap(...await middle(page, `document.querySelector('.dotab-menu [data-menu-item="${id}"]')`));
+    };
+
+    /* Every size, with one, two and three windows, under a finger. */
+    for (const [width, height] of [[360, 800], [485, 900], [485, 650], [600, 900], [767, 1000], [600, 360], [650, 485], [767, 485], [767, 650]]) {
+      const tall = height > width;
+      const seen = [];
+      for (const [many, tree] of Object.entries(TREES)) {
+        const page = await desk(tree, { width, height, touch: true });
+        const shown = await look(page);
+        const ids = ['win-1', 'win-2', 'win-3'].slice(0, Object.keys(TREES).indexOf(many) + 1);
+        const { plane } = shown;
+        const down = shown.windows.every((w, at) => near(w.x, plane.x) && near(w.w, plane.w) && (at === 0 || w.y > shown.windows[at - 1].y));
+        const across = many === 'one' || (near(shown.windows[0].h, plane.h) && shown.windows[1].x > shown.windows[0].x && near(shown.windows[0].w, plane.w * 0.4 - 3, 2));
+        const strips = [];
+        for (const id of ids) strips.push(await readStrip(page, id));
+        const holds = shown.page.every(Boolean) && shown.stacked === tall && same(shown.windows.map((w) => w.id), ids) && (tall ? down : across)
+          && shown.windows.every((w) => w.narrow && w.head >= 40 && w.controls.length === 1 && w.controls[0].every((side) => side >= 40) && w.inside && w.front.every((room) => room >= -1) && w.name > 30)
+          && strips.every(stripHolds) && same(await treeOf(page), tree);
+        seen.push([many, holds, holds ? null : { shown, strips }]);
+        quiet(page, `narrow.${width}x${height}-${many}`);
+        if (many === 'two') await page.shot(`narrow-${width}x${height}`);
+        await page.close();
+      }
+      rec.check(`narrow.${width}x${height}`, `at ${width} by ${height} one, two and three windows stand ${tall ? 'one below the other, each the whole width' : 'as they were divided'}; the page does not scroll, every heading has its front tab in view and its one control of 40 pixels, and the session is as it was`,
+        seen.every(([, holds]) => holds), seen.filter(([, holds]) => !holds));
+    }
+
+    /* Made wide, narrowed, and wide again; a divider dragged by a finger meanwhile. */
+    const folding = await desk(TREES.three, { width: 1100, height: 800, touch: true });
+    const wide = await look(folding);
+    await folding.viewport(485, 900);
+    const folded = await look(folding);
+    const [x, y] = await middle(folding, `dt.all('.dotab-divider')[0]`);
+    // Taken nine pixels above its middle, where a finger may land, and moved by 120.
+    const reached = await folding.evaluate(`[-9, 0, 5].map((by) => document.elementFromPoint(${x}, ${y} + by)?.className ?? null)`);
+    await folding.swipe([x, y - 9], [x, y + 60], [x, y + 120]);
+    const dragged = await look(folding);
+    const ratio = (await treeOf(folding)).ratio;
+    await folding.viewport(1100, 800);
+    const unfolded = await look(folding);
+    rec.check('narrow.folds', 'windows side by side stand one below the other on a narrow screen, a divider dragged there by a finger changes its own division, and wide again they stand side by side by that ratio',
+      reached.every((name) => name === 'dotab-divider dotab-divider--column') && !wide.stacked && folded.stacked && folded.windows.every((w) => near(w.w, folded.plane.w)) && near(dragged.windows[0].h, folded.windows[0].h + 120, 3) && near(ratio, 0.4 + 120 / folded.plane.h, 0.01)
+        && !unfolded.stacked && near(unfolded.windows[0].w, unfolded.plane.w * ratio - 3, 2) && near(unfolded.windows[0].h, unfolded.plane.h) && near(unfolded.windows[1].h, wide.windows[1].h), { reached, wide, folded, dragged, ratio, unfolded });
+    quiet(folding, 'narrow.folds');
+    await folding.close();
+
+    /* Every action of a heading, by a finger and by the keyboard. */
+    const actions = await desk(TREES.two, { width: 485, height: 900, touch: true });
+    await openMenu(actions, 'win-1');
+    const offered = await menuItems(actions);
+    const named = await actions.accessibleName(handleOf('win-1'));
+    rec.check('narrow.menu', 'a tap on the control opens the window\'s menu, named after the window: divide it downwards, trade places, even, taller, shorter, close; each entry 40 pixels high, none that does not apply',
+      same(offered.map((item) => item.id), ['split-down', 'swap:win-2', 'even', 'taller', 'shorter', 'close']) && offered.every((item) => item.h >= 40 && item.in) && named === 'Menu of Window 1', { offered, named });
+    await actions.shot('narrow-menu');
+    await tapItem(actions, 'taller');
+    const taller = (await treeOf(actions)).ratio;
+    await openMenu(actions, 'win-1');
+    await tapItem(actions, 'swap:win-2');
+    const swapped = (await windows(actions)).map((w) => w.titles[0]);
+    await openMenu(actions, 'win-1');
+    await tapItem(actions, 'split-down');
+    const three = await look(actions);
+    const divided = await treeOf(actions);
+    const empty = three.windows.length === 3 ? null : three;
+    rec.check('narrow.actions', 'each does what it says: taller by a step, the places traded, the window divided downwards, in the session too',
+      near(taller, 0.45, 0.001) && same(swapped, ['Warehouse handbook', 'Notes']) && empty === null && JSON.stringify(divided).split('"column"').length === 2 && divided.direction === 'row', { taller, swapped, divided, empty });
+    const fresh = (await windows(actions)).find((w) => w.empty);
+    await openMenu(actions, fresh.id);
+    await tapItem(actions, 'close');
+    const closed = await windows(actions);
+    rec.check('narrow.close', 'and closed by the menu, the keyboard then on the tab in front of the desk', closed.length === 2 && await actions.evaluate(`document.activeElement?.getAttribute('role') === 'tab'`), closed);
+    await actions.evaluate(`${handleOf('win-1')}.focus()`);
+    await actions.press('Enter');
+    await actions.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="window"]')`);
+    await actions.frames();
+    const first = await actions.evaluate('document.activeElement.dataset.menuItem');
+    await actions.press('Enter');
+    await actions.frames();
+    const byKey = { windows: (await windows(actions)).length, back: await actions.evaluate(`document.activeElement === ${handleOf('win-1')}`) };
+    rec.check('narrow.keyboard', 'by the keyboard Enter opens the menu on its first entry, Enter divides the window, and the control has the keyboard again', first === 'split-down' && byKey.windows === 3 && byKey.back, { first, byKey });
+    await actions.evaluate(`dt.tab('tab-1').focus()`);
+    await actions.press('F10', { shift: true });
+    await actions.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="tab"]')`);
+    const tabItems = await actions.evaluate(`dt.all('.dotab-menu[data-menu="tab"] .dotab-menu__item').map((e) => e.dataset.menuItem)`);
+    rec.check('narrow.tab-menu', 'a tab\'s menu splits it off downwards alone', tabItems.includes('split-down') && !tabItems.includes('split-right'), tabItems);
+    await actions.press('Escape');
+    const drop = await actions.evaluate(`dt.drag(dt.tab('tab-2'), document.querySelector('.dotab-window[data-window-id="win-2"] .dotab-window__body'), 'right')`);
+    rec.check('narrow.drop', 'a tab dragged to the right edge of a body is offered the lower half', drop.zone === 'Split down', drop);
+    quiet(actions, 'narrow.actions');
+    await actions.close();
+    const landscape = await desk(TREES.one, { width: 767, height: 485, touch: true });
+    await openMenu(landscape, 'win-1');
+    const both = (await menuItems(landscape)).map((item) => item.id);
+    await tapItem(landscape, 'split-right');
+    const beside = await look(landscape);
+    rec.check('narrow.split-right', 'on a narrow screen wider than tall a window divides both ways, and to the right by a tap', same(both, ['split-right', 'split-down', 'close']) && beside.windows.length === 2 && near(beside.windows[0].h, beside.plane.h), { both, beside });
+    await landscape.close();
+
+    /* Two windows of 240 pixels, the link control in their headings. */
+    for (const linked of [false, true]) {
+      const page = await desk(split('split-1', 'row', 0.5, leaf('win-1', ['tab-1', 'tab-2', 'tab-3']), leaf('win-2', ['tab-4', 'tab-5'])), { width: 512, height: 400, touch: true }, { control: linked });
+      const tiny = await look(page);
+      const reached = await page.evaluate(`dt.all('.dotab-window').map((w) => ['.dotab-launcher__toggle', '.dotab-window__drag-handle', ...(${linked} ? ['.dotab-link-control__button'] : []), '.dotab-tab-bar__list'].map((selector) => { const b = w.querySelector(selector); if (!b) return selector; const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }))`);
+      rec.check(`narrow.tiny${linked ? '-linked' : ''}`, `two windows of 240 pixels${linked ? ', the link control in each,' : ''} show the name of their tab in front and every button of the heading, each reached at its middle`,
+        tiny.windows.length === 2 && tiny.windows.every((w) => w.w <= 245 && w.inside && (w.name >= 60 || !w.cut) && w.front.every((room) => room >= -1)) && !tiny.windows[0].cut && tiny.page.every(Boolean) && reached.flat().every((one) => one === true)
+          && (!linked || tiny.windows.every((w) => same(w.link, [33, 0]))), { tiny, reached });
+      await page.shot(`narrow-tiny${linked ? '-linked' : ''}`);
+      quiet(page, 'narrow.tiny');
+      await page.close();
+    }
+    const blank = await desk(split('split-1', 'row', 0.5, leaf('win-1', Object.keys(NAMES)), { type: 'leaf', id: 'win-2', tabIds: [], activeTabId: null }), { width: 512, height: 400, touch: true });
+    rec.check('narrow.empty', 'an empty window of 240 pixels lists what it opens without a sideways scroll', await blank.evaluate(`(() => { const e = document.querySelector('.dotab-window__empty'); return e.scrollWidth <= e.clientWidth; })()`), null);
+    await blank.close();
+
+    /* An item opened beside its list. */
+    const list = async (size) => {
+      const page = await open('/?narrow=divide', size);
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify({ version: 1, tree: leaf('win-1', ['tab-1']), tabs: [{ id: 'tab-1', typeId: 'tasks', title: null, state: null }], linkGroups: [], focusedTabId: 'tab-1' }))})`);
+      await page.reload();
+      return page;
+    };
+    const show = async (page, task) => {
+      const button = `dt.body('tab-1').querySelector('[data-testid="task-show-${task}"]')`;
+      await page.waitFor('the list', `!!${button}`);
+      await page.evaluate(`${button}.scrollIntoView({ block: 'nearest' })`);
+      await page.tap(...await middle(page, button));
+      await page.frames();
+      return look(page);
+    };
+    for (const [width, height, below] of [[485, 900, true], [485, 650, true], [360, 800, true], [640, 660, true], [767, 650, false], [650, 485, false]]) {
+      const page = await list({ width, height, touch: true });
+      const once = await show(page, 't1');
+      const focused = await page.evaluate(`dt.windows().map((w) => w.focused)`);
+      const twice = await show(page, 't2');
+      const session = await stored(page);
+      const direction = below ? 'column' : 'row';
+      rec.check(`narrow.beside-${width}x${height}`, `at ${width} by ${height} an item tapped opens ${below ? 'below' : 'beside'} its list, half of it, focused and linked, and the next one shows there`,
+        once.windows.length === 2 && twice.windows.length === 2 && session.tree.direction === direction && session.tree.ratio === 0.5 && same(focused, [false, true]) && session.tabs.length === 2
+          && (below ? twice.windows[1].y > twice.windows[0].y && near(twice.windows[1].w, twice.plane.w) : twice.windows[1].x > twice.windows[0].x)
+          && session.linkGroups[0].id === 'beside-1' && session.linkGroups[0].shared.taskId === 't2', { once, twice, session, focused });
+      quiet(page, 'narrow.beside');
+      if (width === 485 && height === 900) await page.shot('narrow-beside');
+      await page.close();
+    }
+    const small = await list({ width: 767, height: 390, touch: true });
+    await small.viewport(390, 420);
+    const under = await show(small, 't1');
+    rec.check('narrow.beside-floor', 'under the least size the program names nothing opens beside: the item is a tab', under.windows.length === 1 && (await windows(small))[0].tabs.length === 2, under);
+    await small.close();
+    // The second kind of a list's items stands where the first does.
+    const kinds = await desk(leaf('win-1', ['tab-1']), { width: 485, height: 900, touch: true }, { control: true, only: ['tab-1'], groups: false });
+    const pressKind = async (typeId, alongside) => {
+      await kinds.evaluate(`plainDemo.tabs['tab-1'].openListItem({ typeId: '${typeId}', alongside: ['${alongside}'], shared: () => ({ count: 1 }), name: 'Counters', steps: [{ from: 400, share: 0.5 }] })`);
+      await kinds.frames();
+      return windows(kinds);
+    };
+    const kindOne = await pressKind('counter', 'about');
+    const kindTwo = await pressKind('about', 'counter');
+    rec.check('narrow.alongside', 'an item of a second kind opens in the window below, where the first stands, and nothing divides again', kindOne.length === 2 && kindTwo.length === 2 && kindTwo[1].tabs.length === 2 && kindTwo[1].y > kindTwo[0].y && kindTwo[1].focused, { kindOne, kindTwo });
+    await kinds.close();
+
+    /* A narrow window of a wide desk, with a mouse: the same heading, by its own width. */
+    for (const linked of [false, true]) {
+      const page = await desk(TREES.two, { width: 1440, height: 900 }, { control: linked, path: '' });
+      const wrong = [], states = new Set();
+      await page.evaluate(`window.__errors = []; window.addEventListener('error', (event) => __errors.push(event.message))`);
+      for (let share = 0.16; share <= 0.55; share += 0.03) {
+        const plane = await page.evaluate(`dt.box(document.querySelector('.dotab-plane'))`);
+        const [fromX, fromY] = await middle(page, `document.querySelector('.dotab-divider')`);
+        await page.mouse('mousePressed', fromX, fromY);
+        await page.mouse('mouseMoved', plane.x + plane.w * share, fromY);
+        await page.mouse('mouseReleased', plane.x + plane.w * share, fromY);
+        await page.frames();
+        const [one] = (await look(page)).windows;
+        const fronts = [];
+        for (const tab of ['tab-1', 'tab-2', 'tab-3', 'tab-1']) {
+          await page.evaluate(`dt.select('${tab}')`);
+          await page.frames();
+          fronts.push(await readStrip(page, 'win-1'));
+        }
+        const model = plane.w * await page.evaluate(`dt.stored('${linked ? PLAIN : DESK_KEY}').tree.ratio`);
+        const right = one.narrow === (model < 600) && one.controls.length === (one.narrow ? 1 : 4) && (!linked || same(one.link?.[1], one.narrow ? 0 : 2) && (!one.narrow || one.link[0] === 33))
+          && fronts.every((seen) => (one.narrow ? stripHolds(seen) : !seen.alone && seen.glyphs === 3)) && new Set(fronts.map((seen) => seen.alone)).size === 1;
+        states.add(`${one.narrow} ${fronts[0].alone}`);
+        if (!right) wrong.push({ share, model, one, fronts });
+      }
+      const errors = await page.evaluate('__errors');
+      rec.check(`narrow.wide-desk${linked ? '-linked' : ''}`, `on a desk of 1,440 pixels a window under 600 has the narrow heading${linked ? ', its link control one button,' : ''} and names alone exactly while its tabs would not fit with their glyphs, whichever is in front; a wider one has every control and its glyphs`,
+        wrong.length === 0 && errors.length === 0 && ['true true', ...(linked ? [] : ['true false']), 'false false'].every((state) => states.has(state)), { wrong: wrong.slice(0, 2), states: [...states], errors });
+      quiet(page, 'narrow.wide-desk');
+      await page.close();
+    }
+
+    /* The window resized across the width: one state is painted, never the one before it. */
+    const painted = await desk(TREES.two, { width: 1600, height: 800 }, { control: true, path: '' });
+    await painted.evaluate(`(() => {
+      window.__errors = []; window.addEventListener('error', (event) => __errors.push(event.message));
+      window.__painted = {};
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        const state = dt.all('.dotab-window').map((w) => (w.classList.contains('dotab-window--narrow') ? 'narrow' : 'wide') + w.querySelectorAll('.dotab-window__control').length + (w.querySelector('.dotab-link-control__button') ? 'button' : 'whole')).join(' ');
+        (__painted[innerWidth] ??= []).includes(state) || __painted[innerWidth].push(state);
+      };
+      const frame = () => { channel.port2.postMessage(null); requestAnimationFrame(frame); };
+      frame();
+    })()`);
+    for (let width = 1560; width >= 980; width -= 20) await painted.viewport(width, 800);
+    const frames = await painted.evaluate(`({ stale: Object.entries(__painted).filter(([, states]) => states.length > 1), states: [...new Set(Object.values(__painted).flat())], errors: __errors })`);
+    rec.check('narrow.painted', 'as the browser\'s window narrows each heading is painted in its form at every width, never in the one before for a frame', frames.stale.length === 0 && frames.errors.length === 0 && frames.states.length === 3, frames);
+    quiet(painted, 'narrow.painted');
+    await painted.close();
+  },
+
   /* ── A strip whose tabs do not fit ─────────────────────────────────────────────────────── */
   async overflow() {
     const page = await open();
@@ -712,23 +993,8 @@ const suites = {
   async names() {
     const all = ['Notes', 'Count aisle 5, then every shelf', '일', '초격차 스타트업 육성 사업', 'Inbox', 'Warehouse handbook', '인박스', 'Receiving and inspection'];
     const strip = `document.querySelector('.dotab-tab-strip')`;
-    // The strip as it stands, and whether its tabs would fit with their glyphs with each of them in
-    // front in turn, laid out beside it in a copy of the row that has no button of a full strip.
-    const read = (page) => page.evaluate(`(() => {
-      const s = ${strip}, bar = s.parentElement, copy = bar.cloneNode(true), twin = copy.querySelector('.dotab-tab-strip');
-      copy.querySelectorAll('.dotab-tab-bar__scroll, .dotab-tab-bar__list').forEach((button) => button.remove());
-      twin.classList.remove('dotab-tab-strip--names-alone');
-      copy.style.cssText = 'position: fixed; top: 0; left: 0; visibility: hidden; width: ' + bar.getBoundingClientRect().width + 'px';
-      s.closest('.dotab-desk').append(copy);
-      const fits = [...twin.children].every((front) => {
-        for (const tab of twin.children) tab.classList.toggle('dotab-tab-strip__tab--active', tab === front);
-        return [...twin.children].reduce((sum, tab) => sum + tab.getBoundingClientRect().width, 0) <= twin.getBoundingClientRect().width + 0.25;
-      });
-      copy.remove();
-      const glyphs = dt.all('.dotab-tab-strip__glyph', s).filter((glyph) => glyph.getClientRects().length > 0).length;
-      return { alone: s.classList.contains('dotab-tab-strip--names-alone'), glyphs, tabs: s.children.length, fits, scrolls: s.scrollWidth > s.clientWidth + 1, buttons: !!bar.querySelector('.dotab-tab-bar__list'), windows: dt.windows().length };
-    })()`);
-    const holds = (seen) => (seen.fits ? !seen.alone && seen.glyphs === seen.tabs && !seen.buttons : seen.alone && seen.glyphs === 0) && seen.scrolls === seen.buttons;
+    const read = readStrip;
+    const holds = stripHolds;
     // `heading`: the desk whose heading draws the link control of the tab in front; 'mixed': the first
     // tab is of a type that has none.
     const desk = async (count, size, path = '/', linked = false, names = all, heading = false) => {

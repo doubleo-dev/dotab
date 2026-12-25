@@ -307,6 +307,21 @@ a.dotab-topbar__identity {
 .dotab-divider:focus-visible::after {
   background: var(--dotab-on-accent);
 }
+/* A finger takes the divider from a little beside it: more above one that lies across, where a body
+   ends, than below it, where a heading begins; no more, or it takes the taps of what stands there. */
+@media (pointer: coarse) {
+  .dotab-divider {
+    z-index: 1;
+  }
+  .dotab-divider::before {
+    content: '';
+    position: absolute;
+    inset: 0 -6px;
+  }
+  .dotab-divider--column::before {
+    inset: -8px 0 -4px;
+  }
+}
 
 /* ── A window ─────────────────────────────────────────────────────────────────────────────── */
 
@@ -361,19 +376,26 @@ a.dotab-topbar__identity {
 }
 /* A narrow heading (`dotab-window--narrow`): its actions stand in the menu of the one control. A row
    with little room gives up the buttons that scroll the strip, so that the tab in front keeps its
-   name: the list of its tabs, a swipe and the wheel reach the others. */
+   name, and the others some of their padding: the list of its tabs, a swipe and the wheel reach the
+   other tabs. */
 .dotab-window--narrow .dotab-tab-bar {
   container: dotab-tab-bar / inline-size;
 }
 @container dotab-tab-bar (max-width: 239.98px) {
-  .dotab-tab-bar__scroll {
+  .dotab-tab-bar > .dotab-tab-bar__scroll {
     display: none;
   }
+  .dotab-tab-bar > .dotab-tab-bar__list {
+    padding: 0 3px;
+  }
+  .dotab-tab-bar .dotab-launcher__toggle {
+    padding: 4px 6px;
+  }
 }
-/* Under a finger the heading is 40 pixels high, its control as wide. */
+/* Under a finger the heading is 40 pixels high above its rule, its control as wide. */
 @media (pointer: coarse) {
   .dotab-window--narrow .dotab-window__header {
-    min-height: 40px;
+    min-height: 41px;
   }
   .dotab-window--narrow .dotab-window__controls {
     align-items: stretch;

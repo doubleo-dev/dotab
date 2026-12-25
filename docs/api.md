@@ -426,6 +426,11 @@ The desk for a page that is not a React program, and the theme as plain function
 
 - **`DotabActions`** (interface): Everything a program does to its desk. The functions keep their identity for the life of the provider, so they can be handed down, kept in effects and compared without a second thought; `DotabHandle` adds the session they act on.
 
+### `src/react/useViewportCollapsed.ts`
+
+- **`COLLAPSE_MEDIA_QUERY`** (constant): The desk's collapse breakpoint: the SAME 767px threshold as the `@media (max-width: 767px)` block of the stylesheet, restated here as a `matchMedia` query so the desk's collapse and the top bar's own narrow layout cannot drift apart.
+- **`STACK_MEDIA_QUERY`** (constant): A screen no wider than the collapse breakpoint and taller than wide (or square): the query a program hands `Desk` as `stackQuery` to have its windows one below the other there.
+
 ### `src/settings.ts`
 
 - **`applySettings(settings, root)`** (function): Draws the page with `settings` (of `readSettings`) and returns the way to take them away again. The desk does this itself with the settings it is handed; call it for a page that has no desk, or before the first paint, as with `applyTheme`. Applied more than once, the latest is drawn, and the one before it again when that is taken away. The properties stand on the document element, where the tokens are computed: on an element inside the page they would change nothing. `root` names that of another document (a frame's). Both themes are set at once, so a change of theme, and paper, need nothing more. A token a program's own sheet sets (`--dotab-accent`) wins over the settings, as it does over the sheet's default.
