@@ -5,6 +5,25 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.1.0 (2026-12-25)
+
+A list with more than one kind of item opens each of them at its side.
+
+Added or changed:
+
+- `alongside`, on `pressListItem`, `openLinkedBeside`, `openListItem` (the pure one, the action
+  and the tab's own) and `standingBesideLink`: the types of the tabs a list's other kinds of
+  item open in. Where the list's link has a tab of one of them in another window than the
+  list's, an item opens in that window, in front, focused and linked, with nothing split and no
+  room asked; a list opened again joins the link that still holds a tab of either kind (one
+  found by another kind's tab only where the item then opens beside the list)
+
+For a program built on dotab:
+
+- nothing to follow: a call that names no `alongside` does what it did
+- a program that names it: the tabs of a link read one `shared`, so hold each kind of item
+  under a key of its own; and `'beside'` may answer a press for which `place` was `null`
+
 ## 4.0.0 (2026-12-25)
 
 A program keeps one settings file for dotab's look: the theme's colour, the link groups, dot or
