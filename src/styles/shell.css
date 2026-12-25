@@ -569,6 +569,27 @@ a.dotab-topbar__identity {
   outline: 1px dashed var(--dotab-accent);
   outline-offset: -1px;
 }
+/* A tab in a link group wears the group's colour: a tint for its ground and a line in the full
+   colour along its foot. In front, the tint is laid twice (the second as a shadow) under the line
+   along the top that every tab in front has. */
+.dotab-tab-strip__tab--linked {
+  background: var(--dotab-tab-link-soft);
+  box-shadow: inset 0 -2px 0 var(--dotab-tab-link);
+}
+.dotab-tab-strip__tab--linked.dotab-tab-strip__tab--active {
+  box-shadow: inset 0 2px 0 var(--dotab-accent-strong), inset 0 -2px 0 var(--dotab-tab-link), inset 0 0 0 100vmax var(--dotab-tab-link-soft);
+}
+.dotab-tab-strip__tab--linked.dotab-tab-strip__tab--drop-target {
+  outline-color: var(--dotab-accent-strong);
+}
+.dotab-tab-strip__tab--linked[data-link-slot="0"] { --dotab-tab-link: var(--dotab-link-0); --dotab-tab-link-soft: var(--dotab-link-0-soft); }
+.dotab-tab-strip__tab--linked[data-link-slot="1"] { --dotab-tab-link: var(--dotab-link-1); --dotab-tab-link-soft: var(--dotab-link-1-soft); }
+.dotab-tab-strip__tab--linked[data-link-slot="2"] { --dotab-tab-link: var(--dotab-link-2); --dotab-tab-link-soft: var(--dotab-link-2-soft); }
+.dotab-tab-strip__tab--linked[data-link-slot="3"] { --dotab-tab-link: var(--dotab-link-3); --dotab-tab-link-soft: var(--dotab-link-3-soft); }
+.dotab-tab-strip__tab--linked[data-link-slot="4"] { --dotab-tab-link: var(--dotab-link-4); --dotab-tab-link-soft: var(--dotab-link-4-soft); }
+.dotab-tab-strip__tab--linked[data-link-slot="5"] { --dotab-tab-link: var(--dotab-link-5); --dotab-tab-link-soft: var(--dotab-link-5-soft); }
+.dotab-tab-strip__tab--linked[data-link-slot="6"] { --dotab-tab-link: var(--dotab-link-6); --dotab-tab-link-soft: var(--dotab-link-6-soft); }
+.dotab-tab-strip__tab--linked[data-link-slot="7"] { --dotab-tab-link: var(--dotab-link-7); --dotab-tab-link-soft: var(--dotab-link-7-soft); }
 .dotab-tab-strip__select {
   display: flex;
   align-items: center;
@@ -606,8 +627,7 @@ a.dotab-topbar__identity {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.dotab-tab-strip__glyph,
-.dotab-tab-strip__select .dotab-link-badge {
+.dotab-tab-strip__glyph {
   flex: none;
 }
 /* A tab named after what it shows (a file): a long name is shortened on the strip, and whole in the tooltip. */
@@ -644,6 +664,10 @@ a.dotab-topbar__identity {
   cursor: pointer;
   padding: 0 4px;
 }
+/* On a group's tint the faint ink falls under 4.5:1: a linked tab's close mark takes the muted one. */
+.dotab-tab-strip__tab--linked .dotab-tab-strip__close {
+  color: var(--dotab-text-muted);
+}
 /* On the tab in front, whose tinted ground the faint ink does not read on at 4.5:1, the close mark
    takes the label's ink (the muted ink falls short on the dark theme's focused window). */
 .dotab-tab-strip__tab--active .dotab-tab-strip__close {
@@ -653,9 +677,38 @@ a.dotab-topbar__identity {
   color: var(--dotab-danger);
 }
 
+/* Forced colours drop a ground and a shadow but draw a border: there the line along a linked tab's
+   foot, and the one along the top of the tab in front, are borders in the system's colours. They
+   stand behind what the tab holds and under its outline, so that they hide no part of the
+   keyboard's ring, and take no room. */
+@media (forced-colors: active) {
+  .dotab-tab-strip__tab {
+    position: relative;
+    isolation: isolate;
+  }
+  .dotab-tab-strip__tab:focus-visible {
+    z-index: 1;
+  }
+  .dotab-tab-strip__tab--active::before,
+  .dotab-tab-strip__tab--linked::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .dotab-tab-strip__tab--active::before {
+    inset: 0 0 auto;
+    border-top: 3px solid Highlight;
+  }
+  .dotab-tab-strip__tab--linked::after {
+    inset: auto 0 0;
+    border-bottom: 3px solid CanvasText;
+  }
+}
+
 /* ── Link groups ──────────────────────────────────────────────────────────────────────────── */
 
-/* The link-group tint a person reads without reading: the fixed eight-entry palette. */
+/* A link group's colour as a mark beside its name (the link control): the fixed eight-entry palette. */
 .dotab-link-badge {
   width: 10px;
   height: 10px;

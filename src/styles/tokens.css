@@ -82,6 +82,18 @@
   --dotab-link-5: #64748b;
   --dotab-link-6: #0d9488;
   --dotab-link-7: #f97316;
+  /* The ground of a tab in each of the eight groups, laid over its window's heading once behind and
+     twice in front. Not the plain colours thinned: at a strength the inks read on, amber and coral,
+     and cyan and teal, would then be one ground. Each is chosen, per theme, to stand apart from
+     the other seven and from a tab in no group. */
+  --dotab-link-0-soft: rgba(98, 67, 3, 0.45);
+  --dotab-link-1-soft: rgba(0, 84, 122, 0.45);
+  --dotab-link-2-soft: rgba(96, 33, 167, 0.45);
+  --dotab-link-3-soft: rgba(34, 89, 0, 0.45);
+  --dotab-link-4-soft: rgba(171, 11, 57, 0.45);
+  --dotab-link-5-soft: rgba(66, 66, 88, 0.45);
+  --dotab-link-6-soft: rgba(0, 90, 63, 0.45);
+  --dotab-link-7-soft: rgba(110, 42, 6, 0.45);
 }
 
 :root[data-theme="light"] {
@@ -106,6 +118,14 @@
   --dotab-danger: #b91c1c;
   --dotab-info: #2563c9;
   --dotab-on-danger: #ffffff;
+  --dotab-link-0-soft: rgba(234, 185, 37, 0.36);
+  --dotab-link-1-soft: rgba(53, 204, 229, 0.36);
+  --dotab-link-2-soft: rgba(204, 162, 254, 0.36);
+  --dotab-link-3-soft: rgba(136, 222, 56, 0.36);
+  --dotab-link-4-soft: rgba(252, 180, 198, 0.36);
+  --dotab-link-5-soft: rgba(163, 180, 196, 0.36);
+  --dotab-link-6-soft: rgba(119, 242, 198, 0.36);
+  --dotab-link-7-soft: rgba(255, 162, 100, 0.36);
 }
 
 /* On paper: the light theme's colours, on white, whatever the theme on screen. The same tokens
@@ -135,5 +155,13 @@
     --dotab-danger: #b91c1c;
     --dotab-info: #2563c9;
     --dotab-on-danger: #ffffff;
+    --dotab-link-0-soft: rgba(234, 185, 37, 0.36);
+    --dotab-link-1-soft: rgba(53, 204, 229, 0.36);
+    --dotab-link-2-soft: rgba(204, 162, 254, 0.36);
+    --dotab-link-3-soft: rgba(136, 222, 56, 0.36);
+    --dotab-link-4-soft: rgba(252, 180, 198, 0.36);
+    --dotab-link-5-soft: rgba(163, 180, 196, 0.36);
+    --dotab-link-6-soft: rgba(119, 242, 198, 0.36);
+    --dotab-link-7-soft: rgba(255, 162, 100, 0.36);
   }
 }

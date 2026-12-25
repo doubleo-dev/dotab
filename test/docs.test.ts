@@ -136,8 +136,8 @@ describe("the look's document", () => {
       if (!line.startsWith('| `--dotab-')) continue;
       for (const match of (line.split('|')[1] ?? '').matchAll(/`(--dotab-[a-z0-9-]+)`/g)) named.add(match[1]!);
     }
-    // The table writes the eight link tints as a run from the first to the last.
-    for (let index = 0; index < 8; index += 1) named.add(`--dotab-link-${index}`);
+    // The table writes the eight link colours, and their eight grounds, as runs from the first to the last.
+    for (let index = 0; index < 8; index += 1) named.add(`--dotab-link-${index}`).add(`--dotab-link-${index}-soft`);
     assert.deepEqual([...defined].filter((token) => !named.has(token)).sort(), [], 'defined and not in the table');
     assert.deepEqual([...named].filter((token) => !defined.has(token)).sort(), [], 'in the table and not defined');
   });

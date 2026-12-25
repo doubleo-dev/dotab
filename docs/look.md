@@ -62,7 +62,8 @@ programs on one origin that keep the default share the choice.
 | `--dotab-topbar-height` | `48px` | | the top bar |
 | `--dotab-divider-thickness` | `6px` | | the divider, and so the gap, between two windows |
 | `--dotab-window-header-height` | `29px` | | a window's header until it is measured |
-| `--dotab-link-0` … `--dotab-link-7` | amber, cyan, violet, lime, rose, slate, teal, coral | the same | link-group tints |
+| `--dotab-link-0` … `--dotab-link-7` | amber, cyan, violet, lime, rose, slate, teal, coral | the same | link-group colours: the line along the foot of a linked tab, the mark in the link control |
+| `--dotab-link-0-soft` … `--dotab-link-7-soft` | 45 % of a deep shade of each | 36 % of a bright one | the ground of a tab in the group: laid once behind, twice in front |
 | `--dotab-shadow-menu`, `--dotab-shadow-dialog` | | | what floats |
 
 A state is never shown by colour alone: a word or a shape says it too.
@@ -70,12 +71,18 @@ A state is never shown by colour alone: a word or a shape says it too.
 Every colour is held to its contrast, in both themes, by `test/contrast.test.ts`, which computes
 the ratios from the tokens themselves. Text reads at 4.5:1 or more on every surface it is drawn on
 (the four `--dotab-bg…` tokens, a window's heading, focused or not, and a state's ink on its own
-soft ground); the label on the accent and on the danger colour (a primary button, a destructive
+soft ground, a linked tab's name and close mark on each of the eight grounds, behind and in front);
+the label on the accent and on the danger colour (a primary button, a destructive
 confirmation) does too, and the label of a toggle of the bar that is on. What is not text but
 must be seen (a close mark, at rest and under the pointer, the "+", a window control, the
 divider's grip, a field's edge, the focus rings of a menu's entry and of a divider, the lines that
 mark the focused window and the tab in front) stands at 3:1 or more. A program that sets tokens
 again takes that care over.
+
+The eight grounds of linked tabs are also held apart from each other and from a tab in no group.
+They are not the eight colours thinned, which would leave amber and coral, and cyan and teal, all
+but one: a program that sets a colour of the palette (`--dotab-link-3`) sets its ground
+(`--dotab-link-3-soft`) with it, in both themes.
 
 To change the look, set tokens after the sheet:
 
@@ -215,12 +222,12 @@ A program rarely writes these, but its own styles and its tests may name them.
 | `dotab-window`, `--focused`, `__header`, `__link`, `__controls`, `__control`, `__drag-handle`, `__body`, `__empty`, `__empty-hint` | A window and its parts; the hint is what an empty window says when it has no launcher to show. The focused window's heading is tinted and carries a 2-pixel line. The drag handle, pressed rather than dragged, opens the window's menu. `__link` holds the link-group control a program asks the heading to draw for the tab in front (`linkControl`). Its element carries `data-window-id`. |
 | `dotab-window__drop-zone`, `--left`, `--right`, `--top`, `--bottom`, `--centre`, `__drop-zone-label` | The zone a dragged tab is over. |
 | `dotab-tab-bar`, `__scroll`, `__scroll--start`, `__scroll--end`, `__list`, `__count` | The row of a window's heading that holds its strip: when the tabs do not fit, a button at each end that scrolls the strip, and a button that lists every tab of the window with their count; then the "+", outside the scrolling part. The tab in front is kept wholly in view whenever the strip's width changes, and a strip that scrolls is no Tab stop of its own (`tabindex="-1"`), its roving tab being the one. |
-| `dotab-tab-strip`, `__tab`, `__tab--active`, `__tab--drop-target`, `__select`, `__glyph`, `__title`, `__title--name`, `__close` | A tab strip and a tab on it. A tab gives up room down to its least width (96 pixels) before the strip scrolls, but for the tab in front, which keeps its own width (its name up to 28 characters' width, never wider than the strip), a title is cut with an ellipsis past 28 characters' width or sooner, and every tab has its whole name as its tooltip (`tabFullName`: a tab named after what it shows says its kind first, once, so a name that already begins with it, "사업: 초격차26-1", is not given it again). The tab in front has a tinted ground, a weightier label and a line along its top, its label and its close mark in the main ink (the faint ink of a close mark behind falls under 4.5:1 on that ground); its title keeps the width of the weightier label, so in a strip with room no tab moves as another comes to the front (in a full strip the tab coming to the front takes its own width and the one leaving gives it up, so the tabs after them move). A tab's element carries `data-tab-id`. |
+| `dotab-tab-strip`, `__tab`, `__tab--active`, `__tab--linked`, `__tab--drop-target`, `__select`, `__glyph`, `__title`, `__title--name`, `__close` | A tab strip and a tab on it. A tab gives up room down to its least width (96 pixels) before the strip scrolls, but for the tab in front, which keeps its own width (its name up to 28 characters' width, never wider than the strip), a title is cut with an ellipsis past 28 characters' width or sooner, and every tab has its whole name as its tooltip (`tabFullName`: a tab named after what it shows says its kind first, once, so a name that already begins with it, "사업: 초격차26-1", is not given it again). The tab in front has a tinted ground, a weightier label and a line along its top, its label and its close mark in the main ink (the faint ink of a close mark behind falls under 4.5:1 on that ground); its title keeps the width of the weightier label, so in a strip with room no tab moves as another comes to the front (in a full strip the tab coming to the front takes its own width and the one leaving gives it up, so the tabs after them move). A tab in a link group carries `__tab--linked` and `data-link-slot` (0 to 7, its palette entry): its ground is the group's (`--dotab-link-N-soft`) and a line in the group's colour runs along its foot; in front the ground is deeper, under the line along the top, the weight and the ink of every tab in front. Its tooltip and its name for a screen reader end with the group's name ("Notes (Link group: Amber)"). In forced colours, which drop the grounds, the line along the foot is drawn in the system's ink and the one of the tab in front in its highlight. A tab's element carries `data-tab-id`. |
 | `dotab-tab-body`, `--focused`, `__pane` | A tab's body, mounted whether shown or not (`hidden` when not). It carries `data-tab-id`. The body in front of the focused window carries `--focused`: the one printed. |
 | `dotab-tab-loading`, `dotab-tab-unknown`, `dotab-tab-failed`, `__title`, `__detail`, `__retry` | What a tab shows while its surface arrives, for a type nobody registered, and after a failure. |
 | `dotab-launcher`, `--inline`, `__toggle`, `__menu`, `__menu--entries`, `__category`, `__category-title`, `__list`, `__entry`, `__glyph`, `__label`, `__text`, `__detail`, `__empty` | The "+" and its menu, which opens inside the viewport, towards the side that has room, and scrolls when it is taller than the room. Each heading's entries are a `group` named by the heading, and the lists between the menu and its entries carry `role="none"`. An entry carries `data-tab-type`. A launcher of a program's own entries (`launcher` of the desk) is `__menu--entries`: each entry carries `data-entry-id`, its label and its muted second line (`__detail`) in `__text`, cut with an ellipsis, and an empty list shows `__empty`, a disabled entry. |
 | `dotab-menu`, `__item`, `__item--separated`, `__glyph`, `__label` | A menu of the desk (the list of a window's tabs, a tab's, a window's): drawn over the page inside the viewport, its element carrying `data-menu` (`tabs`, `tab`, `window`) and each entry `data-menu-item`. In a menu of choices the one in force is ticked and set at the house weight. |
-| `dotab-link-badge`, `--0`, `--1`, `--2`, `--3`, `--4`, `--5`, `--6`, `--7` | A link group's tint on a tab, by its palette entry. |
+| `dotab-link-badge`, `--0`, `--1`, `--2`, `--3`, `--4`, `--5`, `--6`, `--7` | A link group's colour as a round mark, by its palette entry: beside the group's name in the link control. A tab holds none: it wears the colour itself (`dotab-tab-strip__tab--linked`). |
 | `dotab-link-control`, `--heading`, `__current`, `__rename` | The control a surface joins, leaves, makes and renames groups with; `--heading`, compact, its label for a screen reader alone, when the window's heading draws it. |
 | `dotab-surface` | The element a surface drawn without React is given. |
 

@@ -50,12 +50,12 @@ const suites = {
     rec.check('first.focus', 'the viewer is in front of its window and its window is the focused one',
       left.focused && !top.focused && !bottom.focused && left.active === left.tabs[0], seen.map((w) => [w.focused, w.active]));
 
-    const badges = await page.evaluate(`[...document.querySelectorAll('.dotab-tab-strip__tab')].map((t) => dt.badge(t.dataset.tabId))`);
-    rec.check('first.badges', 'the viewer and the outline carry the badge of one link group, named Amber, and the other tabs none',
-      same(badges, [{ slot: 0, name: 'Amber' }, null, { slot: 0, name: 'Amber' }, null]), badges);
+    const links = await page.evaluate(`[...document.querySelectorAll('.dotab-tab-strip__tab')].map((t) => dt.link(t.dataset.tabId))`);
+    rec.check('first.links', 'the viewer and the outline show one link group, named Amber, and the other tabs none',
+      same(links, [{ slot: 0, name: 'Amber' }, null, { slot: 0, name: 'Amber' }, null]), links);
     const tips = await page.evaluate(`dt.all('.dotab-tab-strip__tab').map((t) => [t.querySelector('.dotab-tab-strip__title').textContent, t.querySelector('.dotab-tab-strip__select').getAttribute('title')])`);
-    rec.check('first.tooltip', "every tab has its whole name for a tooltip, which a full strip may cut, and a tab named after what it shows its kind before it",
-      same(tips, [['Warehouse handbook', 'Viewer: Warehouse handbook'], ['Notes', 'Notes'], ['Outline', 'Outline'], ['Tasks', 'Tasks']]), tips);
+    rec.check('first.tooltip', "every tab has its whole name for a tooltip, which a full strip may cut, and a tab named after what it shows its kind before it; a linked tab names its group after",
+      same(tips, [['Warehouse handbook', 'Viewer: Warehouse handbook (Link group: Amber)'], ['Notes', 'Notes'], ['Outline', 'Outline (Link group: Amber)'], ['Tasks', 'Tasks']]), tips);
 
     const strips = await page.evaluate(`dt.windows().map((w) => { const strip = document.querySelector('.dotab-window[data-window-id="' + w.id + '"] .dotab-tab-strip'); return { role: strip.getAttribute('role'), tabs: dt.all('.dotab-tab-strip__tab', strip).map((t) => ({ role: t.getAttribute('role'), child: t.parentElement === strip, selected: t.getAttribute('aria-selected'), front: t.dataset.tabId === w.active })) }; })`);
     rec.check('first.strip-roles', 'every strip is a tab list holding its tabs, and the tab in front of its window is the one selected',
@@ -1329,11 +1329,31 @@ const suites = {
     rec.check('links.control-offers', 'the link control offers no group, the groups over the same document, and a new group', same(offered, ['No link group', 'Amber', 'New group']), offered);
 
     const groupId = session.linkGroups[0].id;
+    // What a linked tab shows on the strip, read before it joins, while it is in the group and once it has left.
+    const worn = (tabId) => page.evaluate(`(() => { const t = dt.tab(${JSON.stringify(tabId)}); const s = getComputedStyle(t); return { linked: t.classList.contains('dotab-tab-strip__tab--linked'), slot: t.getAttribute('data-link-slot'), ground: s.backgroundColor, shadow: s.boxShadow, circles: t.querySelectorAll('.dotab-link-badge').length, width: t.getBoundingClientRect().width, title: t.querySelector('.dotab-tab-strip__select').title, label: t.getAttribute('aria-label') }; })()`);
+    const alone = await worn(secondId);
     await page.evaluate(`dt.setValue(${inTab(secondId, '.dotab-link-control select')}, ${JSON.stringify(`g:${groupId}`)})`);
     await page.frames();
     await page.frames();
-    rec.check('links.join', 'a viewer that joins the group takes up its cursor and its badge',
-      await lineOf(secondId) === 'line 101' && same(await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`), { slot: 0, name: 'Amber' }), [await lineOf(secondId), await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`)]);
+    const joined = await worn(secondId);
+    const spoken = await page.accessibleName(`dt.tab(${JSON.stringify(secondId)})`);
+    rec.check('links.tab-hooks', 'a tab that joins a group is marked as linked, with its palette slot',
+      !alone.linked && alone.slot === null && joined.linked && joined.slot === '0', { alone, joined });
+    rec.check('links.tab-ground', "its ground and its lines are not an unlinked tab's", joined.ground !== alone.ground && joined.shadow !== alone.shadow, { alone, joined });
+    rec.check('links.tab-no-circle', 'it holds no circle, and is as wide as it was', joined.circles === 0 && near(joined.width, alone.width, 0.5), { alone, joined });
+    rec.check('links.tab-named', "its tooltip gives its whole name, then the group's; so does its name for a screen reader",
+      joined.title === `${alone.title} (Link group: Amber)` && spoken === 'Warehouse handbook (Link group: Amber)' && alone.label === null, { alone, joined, spoken });
+    const drawn = (tabId) => page.evaluate(`(() => { const t = dt.tab(${JSON.stringify(tabId)}); const line = (part, edge) => { const s = getComputedStyle(t, part); return s.content === 'none' ? 0 : parseFloat(s[edge]); }; return { top: line('::before', 'borderTopWidth'), foot: line('::after', 'borderBottomWidth') }; })()`);
+    const own = await drawn(secondId);
+    await page.forcedColours(true);
+    const forced = { linkedFront: await drawn(secondId), linkedBehind: null, plainBehind: await drawn(bottom.tabs[0]) };
+    await page.evaluate(`dt.select(${JSON.stringify(left.tabs[1])})`);
+    await page.frames();
+    Object.assign(forced, { linkedBehind: await drawn(viewerId), plainFront: await drawn(left.tabs[1]) });
+    await page.evaluate(`dt.select(${JSON.stringify(viewerId)})`);
+    await page.forcedColours(false);
+    rec.check('links.tab-forced-colours', 'in forced colours, which drop a ground, a linked tab has a line along its foot and the tab in front one along its top; a tab that is neither has none, nor has any tab in its own colours',
+      same(own, { top: 0, foot: 0 }) && same(forced, { linkedFront: { top: 3, foot: 3 }, linkedBehind: { top: 0, foot: 3 }, plainBehind: { top: 0, foot: 0 }, plainFront: { top: 3, foot: 0 } }), { own, forced });
 
     await page.evaluate(`${inTab(viewerId, '[data-testid="viewer-lines"]')}.scrollTop = 900`);
     const scrolled = await page.settles(`Math.abs(${inTab(secondId, '[data-testid="viewer-lines"]')}.scrollTop - 900) <= 1`, 2000);
@@ -1346,10 +1366,12 @@ const suites = {
     await page.frames();
     await page.frames();
     const leftAlone = await lineOf(secondId);
+    const parted = await worn(secondId);
+    rec.check('links.tab-leave', "a tab that leaves its group has its own ground again, and neither the mark nor the group's name", same(parted, alone), { alone, parted });
     await page.evaluate(`${inTab(viewerId, '[data-line="104"]')}.click()`);
     await page.frames();
     rec.check('links.leave', 'a viewer that leaves the group keeps its place and follows no more',
-      leftAlone === 'line 101' && await lineOf(secondId) === 'line 101' && await lineOf(viewerId) === 'line 105' && await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`) === null, [leftAlone, await lineOf(secondId), await lineOf(viewerId)]);
+      leftAlone === 'line 101' && await lineOf(secondId) === 'line 101' && await lineOf(viewerId) === 'line 105' && await page.evaluate(`dt.link(${JSON.stringify(secondId)})`) === null, [leftAlone, await lineOf(secondId), await lineOf(viewerId)]);
 
     // The viewer that left stands where the group last scrolled it (900) and has not been scrolled
     // since. Its cursor is put on a line in view from there, so nothing has a reason to scroll.
@@ -1359,13 +1381,13 @@ const suites = {
     await page.frames();
     await page.frames();
     rec.check('links.new-group', 'a new group takes the next colour and name of the palette',
-      same(await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`), { slot: 1, name: 'Cyan' }), await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`));
+      same(await page.evaluate(`dt.link(${JSON.stringify(secondId)})`), { slot: 1, name: 'Cyan' }), await page.evaluate(`dt.link(${JSON.stringify(secondId)})`));
     const afterNew = await page.evaluate(`[${inTab(secondId, '[data-testid="viewer-lines"]')}.scrollTop, ${inTab(viewerId, '[data-testid="viewer-lines"]')}.scrollTop]`);
     rec.check('links.new-group-still', 'making a group moves nothing: the tab that left a group kept the place it last showed, and gives it to the group it makes',
       Math.abs(afterNew[0] - 900) <= 1 && Math.abs(afterNew[1] - 900) > 1, afterNew);
-    const tints = await page.evaluate(`(() => { const tint = (badge) => (badge ? getComputedStyle(badge).backgroundColor : null); return { control: tint(${inTab(secondId, '.dotab-link-control__current .dotab-link-badge')}), strip: tint(dt.tab(${JSON.stringify(secondId)}).querySelector('.dotab-link-badge')), amber: tint(dt.tab(${JSON.stringify(viewerId)}).querySelector('.dotab-link-badge')) }; })()`);
-    rec.check('links.control-badge', "the link control wears its group's tint beside the name: the strip badge's, not another group's",
-      tints.control !== null && tints.control === tints.strip && tints.control !== tints.amber, tints);
+    const tints = await page.evaluate(`(() => { const line = (tabId) => getComputedStyle(dt.tab(tabId)).boxShadow; const badge = ${inTab(secondId, '.dotab-link-control__current .dotab-link-badge')}; return { control: badge ? getComputedStyle(badge).backgroundColor : null, strip: line(${JSON.stringify(secondId)}), amber: line(${JSON.stringify(viewerId)}) }; })()`);
+    rec.check('links.control-badge', "the link control wears its group's colour beside the name: that of the line along the tab's foot, not another group's",
+      tints.control !== null && tints.strip.includes(tints.control) && !tints.amber.includes(tints.control), tints);
 
     // A name typed in the control and Enter pressed: the field keeps the focus, nothing blurs it.
     const rename = inTab(secondId, '.dotab-link-control__rename');
@@ -1373,15 +1395,15 @@ const suites = {
     await page.type('Second glance');
     await page.press('Enter');
     await page.frames();
-    const entered = { badge: await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`), focused: await page.evaluate(`document.activeElement === ${rename}`), stored: (await stored(page)).linkGroups.map((group) => group.name) };
+    const entered = { link: await page.evaluate(`dt.link(${JSON.stringify(secondId)})`), focused: await page.evaluate(`document.activeElement === ${rename}`), stored: (await stored(page)).linkGroups.map((group) => group.name) };
     rec.check('links.rename-enter', 'Enter commits the name typed in the control, with the field still in hand',
-      entered.badge?.name === 'Second glance' && entered.focused && entered.stored.includes('Second glance'), entered);
+      entered.link?.name === 'Second glance' && entered.focused && entered.stored.includes('Second glance'), entered);
 
     await page.evaluate(`(() => { const input = ${inTab(secondId, '.dotab-link-control__rename')}; input.focus(); dt.setValue(input, 'Second look'); input.blur(); return true; })()`);
     await page.frames();
     session = await stored(page);
     rec.check('links.rename', 'a group renamed in the control is renamed on the strip and in the stored desk',
-      (await page.evaluate(`dt.badge(${JSON.stringify(secondId)})`)).name === 'Second look' && session.linkGroups.some((group) => group.name === 'Second look'), session.linkGroups.map((group) => group.name));
+      (await page.evaluate(`dt.link(${JSON.stringify(secondId)})`)).name === 'Second look' && session.linkGroups.some((group) => group.name === 'Second look'), session.linkGroups.map((group) => group.name));
 
     // A third viewer joins the second's group, which nobody has scrolled since it was made: it is
     // taken to the place the group's first tab gave the group.
@@ -1806,7 +1828,7 @@ const suites = {
     await page.evaluate(`dt.setValue(${inTab(viewerId, '.dotab-link-control select')}, '+new')`);
     await page.frames();
     const firstViewer = (await windows(page))[0].tabs[0];
-    const named = { fresh: await page.evaluate(`dt.badge(${JSON.stringify(viewerId)})`), kept: await page.evaluate(`dt.badge(${JSON.stringify(firstViewer)})`) };
+    const named = { fresh: await page.evaluate(`dt.link(${JSON.stringify(viewerId)})`), kept: await page.evaluate(`dt.link(${JSON.stringify(firstViewer)})`) };
     rec.check('chrome.group-names', 'a link group made while the desk speaks Korean takes a Korean name and the next tint, and the group made before keeps its English name',
       same(named.fresh, { slot: 1, name: '하늘' }) && same(named.kept, { slot: 0, name: 'Amber' }), named);
 
@@ -2051,7 +2073,7 @@ const suites = {
     const offered = await heading();
     await page.evaluate(`dt.setValue(document.querySelector('.dotab-window__link select'), '+new')`);
     await page.frames();
-    const linked = { badge: await page.evaluate(`dt.badge(${JSON.stringify(first)})`), stored: (await page.evaluate(`dt.stored('dotab.demo.plain.v1')`)).linkGroups.map((group) => [group.name, group.members, group.shared]) };
+    const linked = { link: await page.evaluate(`dt.link(${JSON.stringify(first)})`), stored: (await page.evaluate(`dt.stored('dotab.demo.plain.v1')`)).linkGroups.map((group) => [group.name, group.members, group.shared]) };
     await page.evaluate(`document.querySelector('.dotab-window__empty .dotab-launcher__entry[data-tab-type="about"], .dotab-launcher__toggle').click()`);
     await page.waitFor('the menu', 'dt.menu() !== null');
     await page.evaluate(`dt.choose('about')`);
@@ -2061,7 +2083,7 @@ const suites = {
     await page.frames();
     rec.check('plain.link-heading', "asked for, the link control is drawn in the window's heading for the tab in front, named for a screen reader, within the heading's height; it makes a group as the surface's own control does, and a tab it is not asked for has none",
       offered !== null && same(offered.options, ['No link group', 'New group']) && offered.name.includes('Link group') && offered.height <= 34
-        && same(linked.badge, { slot: 0, name: 'Amber' }) && same(linked.stored, [['Amber', [first], { count: 2 }]]) && forAbout === null && (await heading()) !== null,
+        && same(linked.link, { slot: 0, name: 'Amber' }) && same(linked.stored, [['Amber', [first], { count: 2 }]]) && forAbout === null && (await heading()) !== null,
       { offered, linked, forAbout });
 
     await page.evaluate(`document.querySelector('#theme').click()`);

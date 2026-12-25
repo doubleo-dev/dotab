@@ -94,8 +94,9 @@ function preventMiddleDefault(event: ReactMouseEvent) {
 const SCROLL_STEP = 0.8;
 
 /**
- * One window's tab strip: a tab per id carrying the type glyph, the title, the link-group colour
- * badge and a close control; HTML5 drag-and-drop to reorder within the strip and to move between
+ * One window's tab strip: a tab per id carrying the type glyph, the title and a close control, on
+ * its link group's colour when it is in one (the group's name is in its tooltip and its name for a
+ * screen reader); HTML5 drag-and-drop to reorder within the strip and to move between
  * windows; and the trailing launcher slot.
  *
  * Tabs keep a least and a greatest width: a title past 28 characters' width, or squeezed by a
@@ -363,6 +364,8 @@ export function TabStrip(props: TabStripProps) {
         onDrop={(event) => handleDrop(event, props.tabIds.length)}
       >
         {entries.map(({ tabId, title, tooltip, glyph, group }, index) => {
+          // Said after the tab's name, in the words of the link control: the colour is never alone.
+          const groupSaid = group === null ? '' : ` (${labels.linkGroup}: ${group.name})`;
           const active = tabId === props.activeTabId;
           const ids = props.idPrefix === undefined ? null : tabElementIds(props.idPrefix, tabId);
           return (
@@ -370,10 +373,12 @@ export function TabStrip(props: TabStripProps) {
               key={tabId}
               role="tab"
               aria-selected={active}
+              aria-label={group === null ? undefined : `${title.text}${groupSaid}`}
               id={ids?.tab}
               aria-controls={ids?.body}
               tabIndex={tabId === tabbable ? 0 : -1}
               data-tab-id={tabId}
+              data-link-slot={group === null ? undefined : paletteSlot(group.paletteIndex)}
               onKeyDown={(event) => handleTabKeyDown(event, tabId)}
               // The tab the keyboard is on is the strip's stop, however it came there (a menu, a move).
               onFocus={() => {
@@ -396,6 +401,7 @@ export function TabStrip(props: TabStripProps) {
               className={[
                 'dotab-tab-strip__tab',
                 active ? 'dotab-tab-strip__tab--active' : '',
+                group === null ? '' : 'dotab-tab-strip__tab--linked',
                 dropIndex === index ? 'dotab-tab-strip__tab--drop-target' : '',
               ].filter(Boolean).join(' ')}
               draggable
@@ -409,7 +415,7 @@ export function TabStrip(props: TabStripProps) {
                 type="button"
                 className="dotab-tab-strip__select"
                 tabIndex={-1}
-                title={tooltip}
+                title={`${tooltip}${groupSaid}`}
                 onClick={(event) => {
                   props.onFocusTab(tabId);
                   (event.currentTarget.parentElement as HTMLElement).focus();
@@ -420,13 +426,6 @@ export function TabStrip(props: TabStripProps) {
                 <span className={`dotab-tab-strip__title${title.named ? ' dotab-tab-strip__title--name' : ''}`} data-text={title.text}>
                   {title.text}
                 </span>
-                {group && (
-                  <span
-                    className={`dotab-link-badge dotab-link-badge--${paletteSlot(group.paletteIndex)}`}
-                    title={group.name}
-                    aria-label={group.name}
-                  />
-                )}
               </button>
               <button
                 type="button"
