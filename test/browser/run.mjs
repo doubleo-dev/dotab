@@ -671,7 +671,7 @@ const suites = {
       copy.querySelectorAll('.dotab-tab-bar__scroll, .dotab-tab-bar__list').forEach((button) => button.remove());
       twin.classList.remove('dotab-tab-strip--names-alone');
       copy.style.cssText = 'position: fixed; top: 0; left: 0; visibility: hidden; width: ' + bar.getBoundingClientRect().width + 'px';
-      document.querySelector('.dotab-frame').append(copy);
+      s.closest('.dotab-desk').append(copy);
       const fits = [...twin.children].every((front) => {
         for (const tab of twin.children) tab.classList.toggle('dotab-tab-strip__tab--active', tab === front);
         return [...twin.children].reduce((sum, tab) => sum + tab.getBoundingClientRect().width, 0) <= twin.getBoundingClientRect().width + 0.25;
@@ -681,11 +681,12 @@ const suites = {
       return { alone: s.classList.contains('dotab-tab-strip--names-alone'), glyphs, tabs: s.children.length, fits, scrolls: s.scrollWidth > s.clientWidth + 1, buttons: !!bar.querySelector('.dotab-tab-bar__list'), windows: dt.windows().length };
     })()`);
     const holds = (seen) => (seen.fits ? !seen.alone && seen.glyphs === seen.tabs && !seen.buttons : seen.alone && seen.glyphs === 0) && seen.scrolls === seen.buttons;
-    const desk = async (count, size, path = '/', linked = false, names = all) => {
-      const page = await open(path, size);
-      const tabs = names.slice(0, count).map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'pulse', title, state: null }));
-      const session = { version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: tabs.map((tab) => tab.id), activeTabId: 'tab-1' }, tabs, focusedTabId: 'tab-1', linkGroups: linked ? [{ id: 'lg-1', name: 'Amber', paletteIndex: 0, scope: null, members: ['tab-1', 'tab-2', 'tab-3'].slice(0, count), shared: { line: 0 } }] : [] };
-      await page.evaluate(`localStorage.setItem(${JSON.stringify(DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
+    // `heading`: the desk whose heading draws the link control of the tab in front.
+    const desk = async (count, size, path = '/', linked = false, names = all, heading = false) => {
+      const page = await open(heading ? '/vanilla.html' : path, size);
+      const tabs = names.slice(0, count).map((title, at) => ({ id: `tab-${at + 1}`, typeId: heading ? 'counter' : 'pulse', title, state: heading ? { kind: 'counter', count: at } : null }));
+      const session = { version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: tabs.map((tab) => tab.id), activeTabId: 'tab-1' }, tabs, focusedTabId: 'tab-1', linkGroups: linked ? [{ id: 'lg-1', name: 'Amber', paletteIndex: 0, scope: null, members: ['tab-1', 'tab-2', 'tab-3'].slice(0, count), shared: heading ? { count: 0 } : { line: 0 } }] : [] };
+      await page.evaluate(`localStorage.setItem(${JSON.stringify(heading ? 'dotab.demo.plain.v1' : DESK_KEY)}, ${JSON.stringify(JSON.stringify(session))})`);
       await page.reload();
       return page;
     };
@@ -693,11 +694,13 @@ const suites = {
     const seenStates = new Set();
     // Each number of tabs on a page of its own, all at once: one after the other takes minutes.
     // Then with the first three linked: a group's colour takes no room, so every state is the same.
+    // Both again with the link control in the heading, which takes its room from the strip's row.
     const plain = new Map();
-    for (const linked of [false, true]) await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(async (count) => {
-      const id = `names.sweep-${count}${linked ? '-linked' : ''}`;
-      const page = await desk(count, { width: 320, height: 800 }, '/', linked);
+    for (const [heading, linked] of [[false, false], [false, true], [true, false], [true, true]]) await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(async (count) => {
+      const id = `names.sweep-${count}${heading ? '-control' : ''}${linked ? '-linked' : ''}`;
+      const page = await desk(count, { width: 320, height: 800 }, '/', linked, all, heading);
       const worn = await page.evaluate(`dt.all('.dotab-tab-strip__tab--linked').length`);
+      const controls = await page.evaluate(`dt.all('.dotab-link-control__button').length`);
       const wrong = [];
       const narrowing = new Map();
       const at = async (width, way) => {
@@ -721,10 +724,11 @@ const suites = {
         if (width <= 767 && !same(seen, narrowing.get(width))) wrong.push({ way: 'the two ways differ', width, seen, before: narrowing.get(width) });
       }
       if (linked) {
-        for (const [width, seen] of narrowing) if (!same(seen, plain.get(count).get(width))) wrong.push({ way: 'not as unlinked', width, seen, unlinked: plain.get(count).get(width) });
+        // On a desk that is not collapsed the whole control is wider for a linked tab: it holds the name's field.
+        for (const [width, seen] of narrowing) if ((!heading || width <= 767) && !same(seen, plain.get(count).get(width))) wrong.push({ way: 'not as unlinked', width, seen, unlinked: plain.get(count).get(width) });
       } else plain.set(count, narrowing);
-      rec.check(id, `${count} ${linked ? 'tabs, linked' : 'tabs'}, 320 to 800 pixels and back: names alone exactly while the tabs would not fit with their glyphs, whichever is in front, and the desk is collapsed, settled at once and the same both ways${linked ? ', as with none linked' : ''}`,
-        wrong.length === 0 && worn === (linked ? Math.min(count, 3) : 0), wrong.slice(0, 4));
+      rec.check(id, `${count} ${linked ? 'tabs, linked' : 'tabs'}${heading ? ', the link control in the heading' : ''}, 320 to 800 pixels and back: names alone exactly while the tabs would not fit with their glyphs, whichever is in front, and the desk is collapsed, settled at once and the same both ways${linked ? ', as with none linked' : ''}`,
+        wrong.length === 0 && worn === (linked ? Math.min(count, 3) : 0) && controls === (heading ? 1 : 0), wrong.slice(0, 4));
       quiet(page, id);
       await page.close();
     }));
