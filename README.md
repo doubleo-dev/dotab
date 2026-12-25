@@ -53,6 +53,9 @@ other programs can share it. It is a library with no run-time dependency but Rea
 - **One look.** Dark and light themes from one set of tokens, the desk's chrome, and the controls
   a surface is built from (panels, forms, buttons, tables, badges, banners, a dialog), held to
   their contrast and to a least size, and a print sheet that puts the tab in front on paper.
+- **A settings file.** A program gives its theme's colour, the names and colours of its link groups,
+  and whether a linked tab wears the colour or carries a dot of it, in one JSON file; dotab derives
+  every shade from the colours given and keeps each readable.
 - **Five languages** for the desk's own words: English, Korean, Vietnamese, Uzbek and Kazakh.
 
 ## Getting started
@@ -161,7 +164,8 @@ npm run demo          # the demo at http://127.0.0.1:5290, reading the library's
 
 The demo (`demo/`) shows every part: a viewer and an outline that move together, a task list
 that follows the task tabs, tabs that rest while hidden, fail alone and load on demand, a
-launcher that offers by role, a URL that opens a tab, and every control of the look. A second
+launcher that offers by role, a URL that opens a tab, every control of the look, and other settings
+files to draw it all with (the About tab, or `?settings=plum`). A second
 page, `/vanilla.html`, is the same desk in a page with no React of its own.
 
 ## How it is put together
@@ -234,7 +238,8 @@ function Viewer() {
   same thing are offered.
 - Groups are named from a palette (Amber, Cyan, Violet, Lime, Rose, Slate, Teal, Coral, or the
   same eight in the interface's language) whose tint marks the members' tabs, renamed by a
-  person, and gone when their last member closes.
+  person, and gone when their last member closes. A settings file gives a palette of the program's
+  own.
 
 ### Tabs that read again
 
@@ -328,6 +333,18 @@ colour scheme by itself. A program changes the look in one place by setting toke
 :root { --dotab-accent: #7aa2f7; --dotab-accent-strong: #9bb8ff; --dotab-accent-soft: rgba(122, 162, 247, 0.18); }
 ```
 
+The accent and the link groups' colours are better given in a settings file, from which dotab derives
+the whole family for both themes and keeps every ink readable on it:
+
+```tsx
+import settings from './dotab.config.json'; // { "theme": { "accent": "#1d4ed8" }, "linkGroups": { "sign": "dot" } }
+
+<DotabProvider types={TYPES} settings={settings as DotabSettingsFile}>   {/* or mountDesk(element, { types, settings }) */}
+```
+
+`dotab.config.example.json` holds dotab's own look in full, and `dotab.config.schema.json` the shape.
+Without settings nothing changes.
+
 Every text colour reads at 4.5:1 or more on every surface in both themes, and what must be seen
 without being text (a close mark, a field's edge, the line of the tab in front) at 3:1, a test
 computing the ratios from the tokens. Nothing is drawn smaller than 12 pixels, a table's cells
@@ -335,7 +352,7 @@ are 13, Korean faces are named after the system's own, and every small target of
 offers the pointer 24 by 24 pixels. On paper the desk prints the tab in front of the focused
 window, whole and in the light theme, and nothing of the chrome.
 
-`docs/look.md` lists the tokens and the classes, the sizes, and the print rules.
+`docs/look.md` lists the tokens, the settings and the classes, the sizes, and the print rules.
 
 | Dark | Light | At 767 pixels and narrower |
 |---|---|---|
@@ -361,7 +378,8 @@ npm run check          # the type check, the unit tests, the build and the refer
 | `src/vanilla/` | The desk for a page without React. |
 | `src/locales/` | The label sets. |
 | `src/styles/` | The stylesheets. |
-| `src/theme.ts` | The theme as plain functions. |
+| `src/theme.ts`, `src/settings.ts` | The theme as plain functions; the settings put on the page. |
+| `dotab.config.schema.json`, `dotab.config.example.json` | The shape of a program's settings file, and dotab's own look written as one. |
 | `test/` | Unit tests (`*.test.ts`), and `test/browser/`, the browser checks. |
 | `demo/` | The demo program, in both forms. |
 | `examples/` | The README's example, type-checked. |

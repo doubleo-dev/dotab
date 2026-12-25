@@ -50,6 +50,51 @@ Three things are easy to get wrong:
   stop a stored tab, a URL or another tab from opening it. What a person may not see must be
   refused where the data is.
 
+### The program's settings file
+
+The theme's colour, the names and colours of link groups and the sign of a linked tab are kept in a
+file of the program's own, `dotab.config.json`. Start from `dotab.config.example.json`, which is
+dotab's own look written out, or write only what differs; `docs/look.md` ("Settings") describes every
+entry. dotab reads no file: the program hands it the parsed object.
+
+With a build, import the file and hand it to the provider:
+
+```tsx
+import settings from './dotab.config.json';
+
+<DotabProvider types={TYPES} settings={settings as DotabSettingsFile} locale={locale} labels={labelsFor(locale)}>
+```
+
+(TypeScript reads the word of `sign` in a JSON file as any string, hence the `as`; the reader checks
+it.) `locale` picks a new group's name where the file gives one per language, and may be left out
+where the document's `lang` is kept right. Another object may be handed in while the desk is up.
+
+Without a build, the server writes the file's content into the page as data, and the script parses
+it:
+
+```html
+<script type="application/json" id="dotab-settings">{ "theme": { "accent": "#1d4ed8" } }</script>
+```
+
+```js
+const settings = JSON.parse(document.getElementById('dotab-settings').textContent);
+const desk = mountDesk(element, { types, settings });
+```
+
+A server that writes JSON into a page escapes `<` in it (`\u003c`). A page with the bar and the controls
+but no desk, or one that must not show dotab's own colour before the desk is up, applies them itself,
+as early as it applies the theme:
+
+```js
+applySettings(readSettings(settings).settings);
+```
+
+A page that runs no script sets the tokens in its own sheet; `settingsProperties` gives the names and
+values to write into a `:root` block when the program is built.
+
+A program that set `--dotab-accent` or `--dotab-link-N` in a sheet of its own takes those rules out when
+it takes up a file: a token set there wins over the settings.
+
 ### Values of the program's own beside the session's
 
 The operations spread the session they are given, so a field a program adds beside `tree`, `tabs`,

@@ -164,7 +164,8 @@ palette entry colours the members' tabs on the strip, so a person sees which tab
 without reading; the group's name is in each tab's tooltip and in its name for a screen reader. A new group is named in the interface's language: each label set holds the eight names
 (`linkGroupNames`; 호박, 하늘, 보라 … in Korean), and the desk's link control hands them to
 `createLinkGroupWithTab` as `names`. A group keeps the name it was given when the language changes,
-and a tint already held under its English name is passed over. A group may be scoped to one thing (a document, a dataset); a tab's link control offers
+and a tint already held under its English name is passed over. A program's settings (`docs/look.md`,
+"Settings") may give a palette of its own, of one to eight names and colours, in place of the eight. A group may be scoped to one thing (a document, a dataset); a tab's link control offers
 only groups over the same thing, and two groups over the same thing are permitted, because a
 person comparing two regions of one document wants two independent cursors. `rescopeLinkGroup`
 turns a whole group to another thing at once.
