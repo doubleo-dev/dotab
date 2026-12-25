@@ -237,6 +237,13 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       const { nodes } = await send('Accessibility.getPartialAXTree', { objectId: result.objectId, fetchRelatives: false });
       return nodes[0]?.name?.value ?? null;
     },
+    /** What a screen reader says of an element after its name: its description in the same tree, or null. */
+    async accessibleDescription(expression) {
+      const { result } = await send('Runtime.evaluate', { expression });
+      if (result.objectId === undefined) return null;
+      const { nodes } = await send('Accessibility.getPartialAXTree', { objectId: result.objectId, fetchRelatives: false });
+      return nodes[0]?.description?.value || null;
+    },
     /**
      * The browser's own tab hidden, or shown again, as the page is told of it:
      * `document.visibilityState` answers so and `visibilitychange` is fired. Headless Chrome

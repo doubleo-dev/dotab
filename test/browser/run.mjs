@@ -1662,20 +1662,23 @@ const suites = {
 
     const groupId = session.linkGroups[0].id;
     // What a linked tab shows on the strip, read before it joins, while it is in the group and once it has left.
-    const worn = (tabId) => page.evaluate(`(() => { const t = dt.tab(${JSON.stringify(tabId)}); const s = getComputedStyle(t); return { linked: t.classList.contains('dotab-tab-strip__tab--linked'), slot: t.getAttribute('data-link-slot'), ground: s.backgroundColor, shadow: s.boxShadow, circles: t.querySelectorAll('.dotab-link-badge').length, width: t.getBoundingClientRect().width, title: t.querySelector('.dotab-tab-strip__select').title, label: t.getAttribute('aria-label') }; })()`);
+    const worn = (tabId) => page.evaluate(`(() => { const t = dt.tab(${JSON.stringify(tabId)}); const s = getComputedStyle(t); return { linked: t.classList.contains('dotab-tab-strip__tab--linked'), slot: t.getAttribute('data-link-slot'), ground: s.backgroundColor, shadow: s.boxShadow, circles: t.querySelectorAll('.dotab-link-badge').length, width: t.getBoundingClientRect().width, title: t.querySelector('.dotab-tab-strip__select').title, described: t.getAttribute('aria-describedby'), text: t.textContent }; })()`);
     const alone = await worn(secondId);
     await page.evaluate(`dt.setValue(${inTab(secondId, '.dotab-link-control select')}, ${JSON.stringify(`g:${groupId}`)})`);
     await page.frames();
     await page.frames();
     const joined = await worn(secondId);
-    const spoken = await page.accessibleName(`dt.tab(${JSON.stringify(secondId)})`);
+    const said = async (tabId) => ({ tab: await page.accessibleName(`dt.tab(${JSON.stringify(tabId)})`), group: await page.accessibleDescription(`dt.tab(${JSON.stringify(tabId)})`), body: await page.accessibleName(`dt.body(${JSON.stringify(tabId)})`) });
+    const spoken = { linked: await said(secondId), plain: await said(bottom.tabs[0]) };
     rec.check('links.tab-hooks', 'a tab that joins a group is marked as linked, with its palette slot',
       !alone.linked && alone.slot === null && joined.linked && joined.slot === '0', { alone, joined });
     rec.check('links.tab-ground', "its ground and its lines are not an unlinked tab's", joined.ground !== alone.ground && joined.shadow !== alone.shadow, { alone, joined });
     rec.check('links.tab-no-circle', 'it holds no circle, and is as wide as it was', joined.circles === 0 && near(joined.width, alone.width, 0.5), { alone, joined });
-    rec.check('links.tab-named', "its tooltip gives its whole name, then the group's; so does its name for a screen reader",
-      joined.title === `${alone.title} (Link group: Amber)` && spoken === 'Warehouse handbook (Link group: Amber)' && alone.label === null, { alone, joined, spoken });
-    const drawn = (tabId) => page.evaluate(`(() => { const t = dt.tab(${JSON.stringify(tabId)}); return ['::before', '::after'].map((part) => { const s = getComputedStyle(t, part); return s.content === 'none' ? null : [s.borderTopStyle, s.borderTopWidth, s.top].join(' '); }); })()`);
+    rec.check('links.tab-named', "its tooltip gives its whole name, then the group's; for a screen reader the group is its description, and its name, its body's and its text are its own alone (a body behind has none)",
+      joined.title === `${alone.title} (Link group: Amber)` && joined.text === alone.text && alone.described === null
+        && same(spoken, { linked: { tab: 'Warehouse handbook', group: 'Link group: Amber', body: 'Warehouse handbook' }, plain: { tab: 'Tasks', group: null, body: null } }), { alone, joined, spoken });
+    // The colours are told by the system's names, which must be three on this page for the check to mean anything.
+    const drawn = (tabId) => page.evaluate(`(() => { const probe = document.body.appendChild(document.createElement('i')); const named = ['Highlight', 'CanvasText', 'Canvas'].map((name) => { probe.style.color = name; return [getComputedStyle(probe).color, name]; }); probe.remove(); const systemColour = (seen) => (new Set(named.map(([colour]) => colour)).size === 3 ? named.find(([colour]) => colour === seen)?.[1] ?? seen : 'names not apart'); const t = dt.tab(${JSON.stringify(tabId)}); return ['::before', '::after'].map((part) => { const s = getComputedStyle(t, part); return s.content === 'none' ? null : [s.borderTopStyle, s.borderTopWidth, s.top, systemColour(s.borderTopColor)].join(' '); }); })()`);
     const own = await drawn(secondId);
     await page.forcedColours(true);
     const forced = { linkedFront: await drawn(secondId), linkedBehind: null, plainBehind: await drawn(bottom.tabs[0]) };
@@ -1685,7 +1688,25 @@ const suites = {
     await page.evaluate(`dt.select(${JSON.stringify(viewerId)})`);
     await page.forcedColours(false);
     rec.check('links.tab-forced-colours', 'in forced colours, which drop a ground, a linked tab has a dashed line along its top and the tab in front a solid one, a linked tab in front both, one under the other; a tab that is neither has none, nor has any tab in its own colours',
-      same(own, [null, null]) && same(forced, { linkedFront: ['solid 3px 0px', 'dashed 2px 4px'], linkedBehind: [null, 'dashed 3px 0px'], plainBehind: [null, null], plainFront: ['solid 3px 0px', null] }), { own, forced });
+      same(own, [null, null]) && same(forced, { linkedFront: ['solid 3px 0px Highlight', 'dashed 2px 4px CanvasText'], linkedBehind: [null, 'dashed 3px 0px CanvasText'], plainBehind: [null, null], plainFront: ['solid 3px 0px Highlight', null] }), { own, forced });
+
+    // A tab held over another: the outline, on a linked tab's tint and on a tab of no group.
+    const outlined = (tabId) => page.evaluate(`(async () => {
+      const t = dt.tab(${JSON.stringify(tabId)}), data = new DataTransfer();
+      const fire = (element, type) => element.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+      const drawnNow = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const source = dt.tab(${JSON.stringify(outlineId)});
+      fire(source, 'dragstart'); fire(t, 'dragover'); await drawnNow();
+      const s = getComputedStyle(t), probe = document.body.appendChild(document.createElement('i'));
+      const token = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+      const names = { [token('--dotab-accent')]: 'accent', [token('--dotab-accent-strong')]: 'accent-strong' };
+      const seen = [s.outlineStyle, s.outlineWidth, names[s.outlineColor] ?? s.outlineColor].join(' ');
+      probe.remove(); fire(t, 'dragleave'); fire(source, 'dragend'); await drawnNow();
+      return seen;
+    })()`);
+    const targets = { linked: await outlined(secondId), plain: await outlined(bottom.tabs[0]) };
+    rec.check('links.tab-drop-target', "a tab held over a linked one outlines it in the accent's strong tone, which reads on every tint, and one of no group in the accent",
+      same(targets, { linked: 'dashed 1px accent-strong', plain: 'dashed 1px accent' }), targets);
 
     await page.evaluate(`${inTab(viewerId, '[data-testid="viewer-lines"]')}.scrollTop = 900`);
     const scrolled = await page.settles(`Math.abs(${inTab(secondId, '[data-testid="viewer-lines"]')}.scrollTop - 900) <= 1`, 2000);
@@ -1797,6 +1818,83 @@ const suites = {
       pair !== undefined && holders[0] && holders[1] && holders[0].id !== holders[1].id && holders[0].y === holders[1].y && holders[1].x === holders[0].x + holders[0].w + 6, { pair, holders });
 
     quiet(page, 'links');
+    await page.close();
+  },
+
+  /* ── The link control of a collapsed desk ──────────────────────────────────────────────── */
+  async compact() {
+    const page = await open('/vanilla.html', { width: 900, height: 700 });
+    const key = 'dotab.demo.plain.v1';
+    const names = ['Count of the cold store', 'Second shelf', 'Third'];
+    const tabs = names.map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'counter', title, state: { kind: 'counter', count: at } }));
+    const group = (id, name, paletteIndex, members) => ({ id, name, paletteIndex, scope: null, members, shared: { count: 0 } });
+    const session = { version: 1, tree: { type: 'leaf', id: 'win-1', tabIds: tabs.map((tab) => tab.id), activeTabId: 'tab-1' }, tabs, focusedTabId: 'tab-1', linkGroups: [group('lg-1', 'Amber', 0, ['tab-1', 'tab-2']), group('lg-2', 'Cyan', 1, ['tab-3'])] };
+    await page.evaluate(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(session))})`);
+    await page.reload();
+    const button = `document.querySelector('.dotab-link-control__button')`;
+    const read = () => page.evaluate(`(() => {
+      const wide = (selector) => document.querySelector(selector)?.getBoundingClientRect().width ?? null, b = ${button};
+      return {
+        link: wide('.dotab-window__link'), bar: wide('.dotab-tab-bar'), heading: wide('.dotab-window__header'), high: document.querySelector('.dotab-window__header').getBoundingClientRect().height,
+        whole: document.querySelectorAll('.dotab-window__link select, .dotab-window__link input').length,
+        button: b ? dt.box(b) : null, mark: !!b?.querySelector('svg'), swatch: b?.querySelector('.dotab-link-badge')?.className ?? null, title: b?.title ?? null,
+      };
+    })()`);
+    const inGroup = async () => (await page.evaluate(`dt.stored(${JSON.stringify(key)})`)).linkGroups.map((each) => [each.name, each.members]);
+
+    const wide = await read();
+    rec.check('compact.whole-when-wide', 'in a desk that is not collapsed the heading draws the whole control: the select and the field of the name', wide.whole === 2 && wide.button === null, wide);
+    await page.viewport(485, 700);
+    const narrow = await read();
+    rec.check('compact.one-button', "in a collapsed desk it is one button of at least 24 pixels each way, with the group's mark, no select and no field",
+      narrow.whole === 0 && narrow.button?.w >= 24 && narrow.button.h >= 24 && narrow.link <= 40 && !narrow.mark && /--0$/.test(narrow.swatch ?? '') && narrow.high <= 34, narrow);
+    // The room the whole control would take in this heading, laid out in it for the measure alone.
+    const strip = await page.evaluate(`(() => {
+      const bar = document.querySelector('.dotab-tab-bar'), link = document.querySelector('.dotab-window__link'), now = bar.getBoundingClientRect().width;
+      link.style.width = '${wide.link}px'; const before = bar.getBoundingClientRect().width; link.style.width = '';
+      return { now, before, again: bar.getBoundingClientRect().width };
+    })()`);
+    rec.check('compact.room', 'the strip takes the room this frees: all that the whole control took but the button',
+      near(strip.now - strip.before, wide.link - narrow.link) && strip.now - strip.before > 180 && strip.again === strip.now, { wide: wide.link, narrow: narrow.link, strip });
+    const named = [await page.accessibleName(button), narrow.title];
+
+    // From the keyboard: Enter opens the menu on the choice in force, an arrow and Enter choose.
+    const menu = () => page.evaluate(`(() => { const m = document.querySelector('.dotab-menu[data-menu="link"]'); return m ? { name: m.getAttribute('aria-label'), entries: dt.all('.dotab-menu__item', m).map((e) => [e.dataset.menuItem, e.textContent, e.getAttribute('aria-checked'), e.querySelector('.dotab-link-badge')?.className.split('--')[1] ?? null]), on: document.activeElement.dataset.menuItem, inside: m.getBoundingClientRect().right <= innerWidth } : null; })()`);
+    await page.evaluate(`${button}.focus()`);
+    await page.press('Enter');
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="link"]')`);
+    await page.frames();
+    const opened = await menu();
+    rec.check('compact.menu', 'it opens the same choices, each group by its mark and its name, on the one in force',
+      same(opened, { name: 'Link group', entries: [['none', 'No link group', 'false', 'none'], ['g:lg-1', 'Amber', 'true', '0'], ['g:lg-2', 'Cyan', 'false', '1'], ['+new', 'New group', null, null]], on: 'g:lg-1', inside: true }), opened);
+    await page.press('Escape');
+    await page.frames();
+    rec.check('compact.escape', 'Escape closes the menu and gives the keyboard back to the button, with nothing changed',
+      await menu() === null && await page.evaluate(`document.activeElement === ${button}`) && same(await inGroup(), [['Amber', ['tab-1', 'tab-2']], ['Cyan', ['tab-3']]]), await inGroup());
+    const choose = async (id) => {
+      await page.evaluate(`${button}.click()`);
+      await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="link"]')`);
+      await page.evaluate(`document.querySelector('.dotab-menu[data-menu="link"] [data-menu-item="${id}"]').click()`);
+      await page.frames();
+      return { groups: await inGroup(), ...(await read()), name: await page.accessibleName(button), focused: await page.evaluate(`document.activeElement === ${button}`) };
+    };
+    const joined = await choose('g:lg-2');
+    rec.check('compact.join', 'a group chosen is joined, its mark on the button and the keyboard there', /--1$/.test(joined.swatch ?? '') && joined.focused && same(joined.groups, [['Amber', ['tab-2']], ['Cyan', ['tab-3', 'tab-1']]]), joined);
+    const none = await choose('none');
+    rec.check('compact.leave', 'no group chosen, the tab leaves it: the button shows a link, and is as wide as before',
+      none.mark && none.swatch === null && none.link === narrow.link && same(none.groups, [['Amber', ['tab-2']], ['Cyan', ['tab-3']]]), none);
+    const made = await choose('+new');
+    rec.check('compact.new', 'and a new group is made from there', made.groups.length === 3 && same(made.groups[2][1], ['tab-1']) && /--2$/.test(made.swatch ?? ''), made);
+    rec.check('compact.named', "the button's name and its tooltip say the group, and that there is none",
+      same([...named, joined.name, none.name, none.title, made.name], ['Link group: Amber', 'Link group: Amber', 'Link group: Cyan', 'No link group', 'No link group', 'Link group: Violet']), [...named, joined.name, none.name, made.name]);
+    await page.forcedColours(true);
+    const forced = await page.evaluate(`(() => { const s = getComputedStyle(${button}.querySelector('.dotab-link-badge')), probe = document.body.appendChild(document.createElement('i')); const token = (value) => { probe.style.cssText = 'forced-color-adjust: none; color: ' + value; return getComputedStyle(probe).color; }; const seen = [s.backgroundColor === token('var(--dotab-link-2)'), s.borderTopStyle, s.borderTopWidth, s.borderTopColor === token('CanvasText')]; probe.remove(); return seen; })()`);
+    await page.forcedColours(false);
+    rec.check('compact.forced-colours', "in forced colours the mark keeps its group's colour, inside a ring of the system's ink", same(forced, [true, 'solid', '1px', true]), forced);
+    await page.viewport(900, 700);
+    const back = await read();
+    rec.check('compact.back', 'the desk wide again, the whole control is back', back.whole === 2 && back.button === null, back);
+    quiet(page, 'compact');
     await page.close();
   },
 

@@ -446,6 +446,7 @@ export function Desk(props: DeskProps) {
     return (
       <LinkGroupControl
         inHeading
+        compact={plan.collapsed}
         linkGroups={handle.session.linkGroups.filter((group) => group.id === current?.id || canJoinLinkGroup(group, scope))}
         currentGroupId={current?.id ?? null}
         onSetGroup={(groupId) => handle.setTabLinkGroup(tab.id, groupId)}
