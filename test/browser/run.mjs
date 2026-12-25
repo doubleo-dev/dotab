@@ -1535,20 +1535,23 @@ const suites = {
 
     const groupId = session.linkGroups[0].id;
     // What a linked tab shows on the strip, read before it joins, while it is in the group and once it has left.
-    const worn = (tabId) => page.evaluate(`(() => { const t = dt.tab(${JSON.stringify(tabId)}); const s = getComputedStyle(t); return { linked: t.classList.contains('dotab-tab-strip__tab--linked'), slot: t.getAttribute('data-link-slot'), ground: s.backgroundColor, shadow: s.boxShadow, circles: t.querySelectorAll('.dotab-link-badge').length, width: t.getBoundingClientRect().width, title: t.querySelector('.dotab-tab-strip__select').title, label: t.getAttribute('aria-label') }; })()`);
+    const worn = (tabId) => page.evaluate(`(() => { const t = dt.tab(${JSON.stringify(tabId)}); const s = getComputedStyle(t); return { linked: t.classList.contains('dotab-tab-strip__tab--linked'), slot: t.getAttribute('data-link-slot'), ground: s.backgroundColor, shadow: s.boxShadow, circles: t.querySelectorAll('.dotab-link-badge').length, width: t.getBoundingClientRect().width, title: t.querySelector('.dotab-tab-strip__select').title, described: t.getAttribute('aria-describedby'), text: t.textContent }; })()`);
     const alone = await worn(secondId);
     await page.evaluate(`dt.setValue(${inTab(secondId, '.dotab-link-control select')}, ${JSON.stringify(`g:${groupId}`)})`);
     await page.frames();
     await page.frames();
     const joined = await worn(secondId);
-    const spoken = await page.accessibleName(`dt.tab(${JSON.stringify(secondId)})`);
+    const said = async (tabId) => ({ tab: await page.accessibleName(`dt.tab(${JSON.stringify(tabId)})`), group: await page.accessibleDescription(`dt.tab(${JSON.stringify(tabId)})`), body: await page.accessibleName(`dt.body(${JSON.stringify(tabId)})`) });
+    const spoken = { linked: await said(secondId), plain: await said(bottom.tabs[0]) };
     rec.check('links.tab-hooks', 'a tab that joins a group is marked as linked, with its palette slot',
       !alone.linked && alone.slot === null && joined.linked && joined.slot === '0', { alone, joined });
     rec.check('links.tab-ground', "its ground and its lines are not an unlinked tab's", joined.ground !== alone.ground && joined.shadow !== alone.shadow, { alone, joined });
     rec.check('links.tab-no-circle', 'it holds no circle, and is as wide as it was', joined.circles === 0 && near(joined.width, alone.width, 0.5), { alone, joined });
-    rec.check('links.tab-named', "its tooltip gives its whole name, then the group's; so does its name for a screen reader",
-      joined.title === `${alone.title} (Link group: Amber)` && spoken === 'Warehouse handbook (Link group: Amber)' && alone.label === null, { alone, joined, spoken });
-    const drawn = (tabId) => page.evaluate(`(() => { const t = dt.tab(${JSON.stringify(tabId)}); return ['::before', '::after'].map((part) => { const s = getComputedStyle(t, part); return s.content === 'none' ? null : [s.borderTopStyle, s.borderTopWidth, s.top].join(' '); }); })()`);
+    rec.check('links.tab-named', "its tooltip gives its whole name, then the group's; for a screen reader the group is its description, and its name, its body's and its text are its own alone (a body behind has none)",
+      joined.title === `${alone.title} (Link group: Amber)` && joined.text === alone.text && alone.described === null
+        && same(spoken, { linked: { tab: 'Warehouse handbook', group: 'Link group: Amber', body: 'Warehouse handbook' }, plain: { tab: 'Tasks', group: null, body: null } }), { alone, joined, spoken });
+    // The colours are told by the system's names, which must be three on this page for the check to mean anything.
+    const drawn = (tabId) => page.evaluate(`(() => { const probe = document.body.appendChild(document.createElement('i')); const named = ['Highlight', 'CanvasText', 'Canvas'].map((name) => { probe.style.color = name; return [getComputedStyle(probe).color, name]; }); probe.remove(); const systemColour = (seen) => (new Set(named.map(([colour]) => colour)).size === 3 ? named.find(([colour]) => colour === seen)?.[1] ?? seen : 'names not apart'); const t = dt.tab(${JSON.stringify(tabId)}); return ['::before', '::after'].map((part) => { const s = getComputedStyle(t, part); return s.content === 'none' ? null : [s.borderTopStyle, s.borderTopWidth, s.top, systemColour(s.borderTopColor)].join(' '); }); })()`);
     const own = await drawn(secondId);
     await page.forcedColours(true);
     const forced = { linkedFront: await drawn(secondId), linkedBehind: null, plainBehind: await drawn(bottom.tabs[0]) };

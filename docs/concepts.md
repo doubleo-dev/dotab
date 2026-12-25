@@ -161,7 +161,7 @@ the group's while it is linked, its own state otherwise.
 Groups are made on demand, named from an ordered palette (Amber, Cyan, Violet, Lime, Rose, Slate,
 Teal, Coral, then "Amber 2" …), renamed by a person and pruned when their last member leaves. The
 palette entry colours the members' tabs on the strip, so a person sees which tabs move together
-without reading; the group's name is in each tab's tooltip and in its name for a screen reader. A new group is named in the interface's language: each label set holds the eight names
+without reading; the group's name is in each tab's tooltip and in its description for a screen reader. A new group is named in the interface's language: each label set holds the eight names
 (`linkGroupNames`; 호박, 하늘, 보라 … in Korean), and the desk's link control hands them to
 `createLinkGroupWithTab` as `names`. A group keeps the name it was given when the language changes,
 and a tint already held under its English name is passed over. A group may be scoped to one thing (a document, a dataset); a tab's link control offers
