@@ -3,6 +3,7 @@ import { createContext } from 'react';
 import type { DotabSettingsFile } from 'dotab';
 
 import broken from '../settings/broken.json';
+import dots from '../settings/dots.json';
 import harbour from '../settings/harbour.json';
 import plum from '../settings/plum.json';
 
@@ -12,6 +13,7 @@ import plum from '../settings/plum.json';
  */
 export const SETTINGS_FILES: Readonly<Record<string, DotabSettingsFile>> = {
   plum: plum as DotabSettingsFile,
+  dots: dots as DotabSettingsFile,
   harbour: harbour as DotabSettingsFile,
   broken: broken as unknown as DotabSettingsFile,
 };

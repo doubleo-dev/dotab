@@ -2360,13 +2360,15 @@ const suites = {
     const front = async (id) => { await page.evaluate(`dt.select(${JSON.stringify(id)})`); await page.frames(); };
     const TOKENS = ['accent', 'accent-strong', 'accent-soft', 'accent-wash', 'on-accent', 'link-0', 'link-0-soft', 'link-7', 'link-7-soft'];
     const look = () => page.evaluate(`(() => { const r = document.documentElement; const s = getComputedStyle(r); const tab = (id) => { const t = dt.tab(id); const c = getComputedStyle(t); const dot = t.querySelector('.dotab-link-badge'); return { classes: t.className, slot: t.dataset.linkSlot ?? null, ground: c.backgroundColor, shadow: c.boxShadow, dot: dot === null ? null : getComputedStyle(dot).backgroundColor, width: t.getBoundingClientRect().width, title: t.querySelector('.dotab-tab-strip__select').title }; }; return { style: r.getAttribute('style'), tokens: Object.fromEntries(${JSON.stringify(TOKENS)}.map((n) => [n, s.getPropertyValue('--dotab-' + n)])), linked: tab(${JSON.stringify(viewerId)}), plain: tab(${JSON.stringify(behindId)}), swatch: getComputedStyle(${inTab(viewerId, '.dotab-link-control__current .dotab-link-badge')}).backgroundColor }; })()`);
+    const contrastOf = (one, other) => {
+      const [a, b] = [one, other].map((rgb) => { const [r, g, blue] = rgb.map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * blue; });
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
     /** The least contrast of a tab's name and of its close mark against the ground as painted, read from the picture of the page. */
     const painted = async (ids) => {
       const spots = await page.evaluate(`${JSON.stringify(ids)}.map((id) => { const t = dt.tab(id); const select = t.querySelector('.dotab-tab-strip__select').getBoundingClientRect(); const r = t.getBoundingClientRect(); const ink = (part) => getComputedStyle(t.querySelector(part)).color.match(/\\d+/g).slice(0, 3).map(Number); return { x: select.left + 3, y: r.top + r.height / 2, inks: [ink('.dotab-tab-strip__select'), ink('.dotab-tab-strip__close')] }; })`);
       const grounds = await page.pixels(spots);
-      const light = (rgb) => { const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-      const ratio = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
-      return { grounds, least: Math.min(...spots.flatMap(({ inks }, at) => inks.map((ink) => ratio(ink, grounds[at])))) };
+      return { grounds, least: Math.min(...spots.flatMap(({ inks }, at) => inks.map((ink) => contrastOf(ink, grounds[at])))) };
     };
 
     const none = await look();
@@ -2399,6 +2401,27 @@ const suites = {
     const linkedGround = (at) => JSON.stringify(contrasts[at].behind.grounds[0]);
     rec.check('settings.painted-sign', "the group's ground is painted under the sign of the tab, and a tab behind has the heading's own under the dot",
       linkedGround('harbour dark') !== linkedGround('plum dark') && contrasts['plum light'].behind.grounds[0].every((channel) => channel > 235), contrasts);
+
+    // The simplest file with a dot: dotab's own colours, on the tab in front, which is the least they stand on.
+    const dotted = {};
+    await take('dots');
+    for (const shade of ['dark', 'light']) {
+      const [ground, dot] = await page.pixels(await page.evaluate(`(() => { const t = dt.tab(${JSON.stringify(viewerId)}); const s = t.querySelector('.dotab-tab-strip__select').getBoundingClientRect(), d = t.querySelector('.dotab-link-badge').getBoundingClientRect(); return [{ x: s.left + 3, y: s.top + s.height / 2 }, { x: d.left + d.width / 2, y: d.top + d.height / 2 }]; })()`));
+      dotted[shade] = { ground, dot, ratio: contrastOf(ground, dot) };
+      await theme();
+    }
+    rec.check('settings.dots-own', "with the sign alone given dotab's own dot stands at 3:1 as painted, on the tab in front of the focused window, in both themes",
+      Object.values(dotted).every(({ ratio }) => ratio >= 3), dotted);
+
+    // The colours are set as the page is drawn anew, not a moment after it, when the browser may have
+    // painted. Asked with the desk off the screen: its strips measure themselves, which would hurry the rest.
+    await take('');
+    await page.evaluate('(demoAway(true), true)');
+    await page.frames();
+    const together = await page.evaluate(`new Promise((done) => { const p = document.querySelector('#demo-away'); new MutationObserver(() => done([p.dataset.settings, document.documentElement.style.getPropertyValue('--dotab-dark-accent')])).observe(p, { attributes: true }); demoSettings('plum'); })`);
+    rec.check('settings.together', 'the colours stand on the document element by the time what is drawn with them is in the page', same(together, ['plum', '#7c3aed']), together);
+    await page.evaluate('(demoAway(false), true)');
+    await page.frames();
 
     await take('plum');
     const plum = await look();
@@ -2471,6 +2494,26 @@ const suites = {
     rec.check('settings.narrow', 'in the one strip of a narrow screen each dot is whole and beside its name, and the strip is the same however it came by the dots',
       same(first.dots, [10, 10]) && !first.cut && same(await strip(), first) && without.dots.length === 0, { first, without });
     await narrow.shot('settings-narrow');
+    // At each width the strip with dots, come by from one without, and the other way, is the strip laid out there afresh.
+    const dots = (name) => narrow.evaluate(`(demoSettings(${JSON.stringify(name)}), new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector('.dotab-tab-strip').classList.contains('dotab-tab-strip--names-alone')))))))`);
+    const fresh = { plum: {}, '': {} };
+    const widths = Array.from({ length: 56 }, (_, step) => 320 + step * 8);
+    for (const name of ['plum', '']) {
+      await dots(name);
+      for (const width of widths) {
+        await narrow.viewport(width, 800);
+        fresh[name][width] = await dots(name);
+      }
+    }
+    const swung = [];
+    for (const width of widths) {
+      await narrow.viewport(width, 800);
+      for (const name of ['plum', '']) if (await dots(name) !== fresh[name][width]) swung.push([width, name]);
+    }
+    const differ = widths.filter((width) => fresh.plum[width] !== fresh[''][width]).length;
+    rec.check('settings.narrow-sweep', 'from 320 to 760 pixels the strip decides anew whether its glyphs fit when the dots come and go, and some widths fit them without the dots alone', swung.length === 0 && differ > 0, { swung, differ });
+    await narrow.viewport(420, 800);
+    await dots('plum');
     await narrow.evaluate(`(() => { const kept = dt.stored(${JSON.stringify(DESK_KEY)}); kept.linkGroups[0].paletteIndex = 5; localStorage.setItem(${JSON.stringify(DESK_KEY)}, JSON.stringify(kept)); return true; })()`);
     await narrow.reload();
     const longer = await narrow.evaluate(`({ slots: dt.all('.dotab-tab-strip__tab[data-link-slot]').map((t) => t.dataset.linkSlot), badges: [...new Set(dt.all('.dotab-link-badge').map((b) => b.className))] })`);
@@ -2481,6 +2524,8 @@ const suites = {
 
     const broken = await open('/?settings=broken');
     const fallen = await broken.evaluate(`({ accent: getComputedStyle(document.documentElement).getPropertyValue('--dotab-accent'), linked: dt.all('.dotab-tab-strip__tab--linked').length })`);
+    // Drawn again whole, and handed another object of the same content.
+    await broken.evaluate(`dt.setValue(document.querySelector('.dotab-topbar select'), 'visitor')`);
     await broken.evaluate(`dt.select(${JSON.stringify(behindId)})`);
     await broken.frames();
     rec.check('settings.problems', "entries that cannot be used are told once on the console, each by its place, and dotab's own stand in for them",

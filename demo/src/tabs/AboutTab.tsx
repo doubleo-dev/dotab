@@ -38,6 +38,7 @@ export default function AboutTab() {
           <select value={name} onChange={(event) => choose(event.target.value)} data-testid="about-settings">
             <option value="">none: dotab's own look</option>
             <option value="plum">plum.json: violet, dots, three groups</option>
+            <option value="dots">dots.json: dotab's own look, with dots</option>
             <option value="harbour">harbour.json: blue, four groups</option>
           </select>
         </label>

@@ -160,6 +160,8 @@ function readLocale(): DotabLocale {
 export default function App() {
   const [locale, setLocale] = useState<DotabLocale>(readLocale);
   const [role, setRole] = useState<'engineer' | 'visitor'>('engineer');
+  // The desk off the screen, as behind another page of the program, while its provider stays (for the checks).
+  const [away, setAway] = useState(false);
   const [settingsName, setSettingsName] = useState(askedSettings);
   const words = wordsFor(locale);
   const types = useMemo(() => makeTypes(words), [words]);
@@ -183,7 +185,7 @@ export default function App() {
   // The file chosen in the About tab, and by the demo's checks.
   const demoSettings = useMemo(() => ({ name: settingsName, choose: setSettingsName }), [settingsName]);
   useEffect(() => {
-    Object.assign(window, { demoSettings: setSettingsName });
+    Object.assign(window, { demoSettings: setSettingsName, demoAway: setAway });
   }, []);
 
   return (
@@ -195,13 +197,14 @@ export default function App() {
       initialSession={() => firstVisit<DemoState>(lookup)}
       reconcile={followAbout}
       labels={labelsFor(locale)}
-      settings={SETTINGS_FILES[settingsName]}
+      // A new object at every render, as a program that parses its file in place hands over.
+      settings={structuredClone(SETTINGS_FILES[settingsName])}
     >
       <OpenIntents />
       <AppFrame
         topBar={<DemoTopBar words={words} locale={locale} onLocale={setLocale} role={role} onRole={setRole} />}
       >
-        <DemoDesk categories={categories} offers={offers} />
+        {away ? <p id="demo-away" data-settings={settingsName}>Another page of the program</p> : <DemoDesk categories={categories} offers={offers} />}
       </AppFrame>
     </DotabProvider>
     </DemoSettings.Provider>
