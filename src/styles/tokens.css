@@ -71,6 +71,10 @@
      reports its rendered header. */
   --dotab-divider-thickness: 6px;
   --dotab-window-header-height: 29px;
+  /* What a tab's name keeps of itself in a full strip: a name shorter than this stays whole, a
+     longer one is cut no shorter, and the strip scrolls instead. Measured in the tab's own type
+     (eight Hangul letters, about twelve Latin ones). */
+  --dotab-tab-name-floor: 8em;
 
   /* The link-group tints a person reads without reading: eight, in the order of the palette's
      names (Amber, Cyan, Violet, Lime, Rose, Slate, Teal, Coral). The same in both themes. */

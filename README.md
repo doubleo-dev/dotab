@@ -20,7 +20,8 @@ other programs can share it. It is a library with no run-time dependency but Rea
   floating-window manager.
 - **Tabs.** Each window has a tab strip ending in a "+" launcher that lists the surfaces on offer.
   Tabs reorder within a strip, move between windows, and split a window when dropped on one of its
-  edges. A strip whose tabs do not fit scrolls, with a button at each end and a list of every tab
+  edges. In a full strip a tab keeps enough of its name to be read (`--dotab-tab-name-floor`), and
+  a strip whose tabs do not fit so scrolls, with a button at each end and a list of every tab
   of the window, and its "+" stays in view. A menu on each tab (the pointer's other button,
   Shift+F10 or the Menu key) moves it to another window, one place left or right along its strip,
   splits it off into a new window to the right or below, closes it, or closes the other tabs of
@@ -41,8 +42,9 @@ other programs can share it. It is a library with no run-time dependency but Rea
   long as the page (a scroll position, a zoom), so scrolling one scrolls the others immediately.
   Tabs that are not linked at all, but show the same data, read it again when another tab
   announces that it changed.
-- **A top bar.** A frame that fills the viewport, a 48-pixel bar with the brand, the program's own
-  items, a theme toggle, a language switch and a refresh that makes every tab read again.
+- **A top bar.** A frame that fills the viewport (on a phone, what the browser's bar leaves of
+  it), a 48-pixel bar with the brand, the program's own items, a theme toggle, a language switch
+  and a refresh that makes every tab read again.
 - **The whole arrangement is kept.** The window tree with its ratios, every tab with its state,
   the link groups and the focus come back after a reload.
 - **A narrow viewport collapses, never removes.** At 767 pixels and narrower every tab gathers into one
