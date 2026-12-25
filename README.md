@@ -35,7 +35,7 @@ other programs can share it. It is a library with no run-time dependency but Rea
   or Space bring a tab to the front and Delete closes it, and Shift+F10 or the Menu key opens its
   menu; a tab names its body, a tab panel. A divider is a focusable separator moved by the arrow
   keys, and F6 and Shift+F6 take the keyboard from window to window.
-- **Linked tabs.** Tabs join named, colour-coded link groups. The members of a group share one
+- **Linked tabs.** Tabs join named link groups, and a linked tab wears its group's colour. The members of a group share one
   state (a cursor, a selection): any member drives it and the others follow. The group and what it
   shares survive a reload.
 - **Tabs that follow each other at once.** Members of a group can also share state that lasts as

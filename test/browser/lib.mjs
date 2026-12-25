@@ -193,6 +193,11 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       await send('Emulation.setEmulatedMedia', { media: name });
       await page.frames();
     },
+    /** The page drawn in the system's forced colours, or in its own again. */
+    async forcedColours(on) {
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: on ? 'active' : 'none' }] });
+      await page.frames();
+    },
     async viewport(w, h) {
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
       await sleep(120);
@@ -299,8 +304,8 @@ export const TOOLKIT = `(() => {
     windowOf: (tabId) => dt.tab(tabId)?.closest('.dotab-window') ?? null,
     select: (tabId) => { dt.tab(tabId).querySelector('.dotab-tab-strip__select').click(); return true; },
     close: (tabId) => { dt.tab(tabId).querySelector('.dotab-tab-strip__close').click(); return true; },
-    /** The link badge of a tab: its palette slot and its group's name, or null. */
-    badge: (tabId) => { const b = dt.tab(tabId)?.querySelector('.dotab-link-badge'); return b ? { slot: Number(/--(\\d)/.exec(b.className)[1]), name: b.title } : null; },
+    /** The link group a tab shows: its palette slot and the group's name, as its tooltip ends with it, or null. */
+    link: (tabId) => { const t = dt.tab(tabId); return t?.classList.contains('dotab-tab-strip__tab--linked') ? { slot: Number(t.dataset.linkSlot), name: / \\([^:]+: (.*)\\)$/.exec(t.querySelector('.dotab-tab-strip__select').title)?.[1] ?? null } : null; },
     /** Opens the launcher of a window and answers its menu's groups. */
     openLauncher: (windowId) => { document.querySelector('.dotab-window[data-window-id="' + windowId + '"] .dotab-launcher__toggle').click(); return true; },
     menu: () => { const m = document.querySelector('body > .dotab-launcher__menu'); return m ? { ...box(m), groups: all('.dotab-launcher__category', m).map((c) => ({ title: c.querySelector('.dotab-launcher__category-title')?.textContent ?? null, entries: all('.dotab-launcher__entry', c).map((e) => e.dataset.tabType) })) } : null; },

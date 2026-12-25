@@ -98,6 +98,28 @@ const STRIP = (() => {
     },
   };
 })();
+/** The inks of a tab in a link group, as the sheet gives them; what a linked tab's rule leaves out is every tab's. */
+const LINKED = {
+  behind: { label: STRIP.behind.label, close: colourOf('.dotab-tab-strip__tab--linked .dotab-tab-strip__close') ?? STRIP.behind.close },
+  front: STRIP.front,
+};
+const SLOTS = ['amber', 'cyan', 'violet', 'lime', 'rose', 'slate', 'teal', 'coral'];
+
+/** How far apart two opaque colours look: a hundred times their distance in OKLab. */
+function apart(a: Colour, b: Colour): number {
+  const lab = ({ rgb }: Colour): [number, number, number] => {
+    const [r, g, b] = rgb.map((channel) => {
+      const c = channel / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  };
+  const [one, other] = [lab(a), lab(b)];
+  return 100 * Math.hypot(one[0] - other[0], one[1] - other[1], one[2] - other[2]);
+}
 const TEXT = ['--dotab-text', '--dotab-text-muted', '--dotab-text-faint', '--dotab-accent-strong'];
 const STATES = ['ok', 'warn', 'danger', 'info'];
 
@@ -116,6 +138,13 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
     'the tab in front of the focused window': over(colour('--dotab-accent-soft'), over(colour('--dotab-accent-wash'), raised)),
   };
   const fronts = ['the tab in front', 'the tab in front of the focused window'];
+
+  /** A linked tab's grounds: its group's tint over the heading, focused or not, once behind and twice in front. */
+  const linked = SLOTS.flatMap((slot, index) => ['a heading', "the focused window's heading"].map((under) => {
+    const tint = colour(`--dotab-link-${index}-soft`);
+    const behind = over(tint, headings[under]!);
+    return { slot, under, behind, front: over(tint, behind) };
+  }));
 
   const holds = (ink: string, groundName: string, ground: Colour, least: number) => {
     const seen = ratio(colour(ink), ground);
@@ -154,6 +183,59 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
         const inks = fronts.includes(name) ? STRIP.front : STRIP.behind;
         holds(inks.label, `${name} (the label and the glyph)`, ground, 4.5);
         holds(inks.close, `${name} (the close mark)`, ground, 4.5);
+      }
+    });
+
+    test("a linked tab's text reads at 4.5:1 in the inks the sheet draws it in, on each of the eight tints: behind and in front, its window focused or not", () => {
+      assert.equal(linked.length, 16);
+      for (const { slot, under, behind, front } of linked) {
+        for (const [place, ground, inks] of [['behind', behind, LINKED.behind], ['in front', front, LINKED.front]] as const) {
+          holds(inks.label, `a ${slot} tab ${place}, ${under} (the label)`, ground, 4.5);
+          holds(inks.close, `a ${slot} tab ${place}, ${under} (the close mark)`, ground, 4.5);
+        }
+      }
+    });
+
+    test("the glyph's letters read at 4.5:1 on the box they stand in, which is opaque on any tab", () => {
+      for (const ink of [STRIP.behind.label, STRIP.front.label]) holds(ink, "the glyph's box", colour('--dotab-bg-panel-muted'), 4.5);
+    });
+
+    test("on each of the eight tints a close mark under the pointer, the front tab's line and a drop target's outline stand at 3:1", () => {
+      for (const { slot, under, behind, front } of linked) {
+        for (const [place, ground] of [['behind', behind], ['in front', front]] as const) {
+          holds('--dotab-danger', `a ${slot} tab ${place}, ${under}`, ground, 3);
+          holds('--dotab-accent-strong', `a ${slot} tab ${place}, ${under}`, ground, 3);
+        }
+      }
+    });
+
+    test("the eight groups' mid tones, the line along a linked tab's foot, are told apart at a glance", () => {
+      const tones = SLOTS.map((slot, index) => ({ slot, tone: colour(`--dotab-link-${index}`) }));
+      for (const [at, one] of tones.entries()) {
+        for (const other of tones.slice(at + 1)) {
+          const seen = apart(one.tone, other.tone);
+          assert.ok(seen >= 6, `${one.slot} and ${other.slot}: ${seen.toFixed(1)} apart, under 6`);
+        }
+      }
+    });
+
+    test('the eight tints are pastels, and still told apart: from each other, from a tab in no group, and in front from behind', () => {
+      const differ = (a: Colour, b: Colour, what: string) => assert.ok(apart(a, b) >= 1.8, `${what}: ${apart(a, b).toFixed(1)} apart, under 1.8`);
+      const grey = (tint: Colour): Colour => { const channel = 255 * (luminance(tint) <= 0.0031308 ? luminance(tint) * 12.92 : 1.055 * luminance(tint) ** (1 / 2.4) - 0.055); return { rgb: [channel, channel, channel], alpha: 1 }; };
+      for (const { slot, under, front } of linked) {
+        const strength = apart(front, grey(front));
+        assert.ok(strength <= 7, `${slot} in front, ${under}: ${strength.toFixed(1)} from a grey as light, over 7`);
+      }
+      for (const one of linked) {
+        differ(one.behind, headings[one.under]!, `${one.slot} and no group, behind, ${one.under}`);
+        const plainFront = one.under === 'a heading' ? 'the tab in front' : 'the tab in front of the focused window';
+        differ(one.front, headings[plainFront]!, `${one.slot} and no group, in front, ${one.under}`);
+        differ(one.front, one.behind, `${one.slot} in front and behind, ${one.under}`);
+        for (const other of linked) {
+          if (other.under !== one.under || other.slot <= one.slot) continue;
+          differ(one.behind, other.behind, `${one.slot} and ${other.slot}, behind, ${one.under}`);
+          differ(one.front, other.front, `${one.slot} and ${other.slot}, in front, ${one.under}`);
+        }
       }
     });
 
