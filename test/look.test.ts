@@ -160,6 +160,25 @@ describe('faces', () => {
   });
 });
 
+describe('room', () => {
+  test('every height of the viewport is given twice, the dynamic one after the plain: what the browser\'s bar leaves in view', () => {
+    let found = 0;
+    for (const name of ['base.css', 'shell.css', 'controls.css', 'tokens.css']) {
+      for (const [, body = ''] of read(name).matchAll(/\{([^{}]*)\}/g)) {
+        const lines = body.split(';').map((line) => line.trim().replace(/\s+/g, ' '));
+        lines.forEach((line, at) => {
+          if (/\d(vh|vb|vmin|vmax)\b/.test(line)) {
+            found += 1;
+            assert.equal(lines[at + 1], line.replace(/(\d)(vh|vb|vmin|vmax)\b/g, '$1d$2'), `${name}: ${line}`);
+          }
+        });
+      }
+    }
+    assert.ok(found > 0, 'the frame has such a height');
+    assert.equal(declared(shell, '.dotab-frame', 'height'), '100dvh', 'the last word on the frame');
+  });
+});
+
 describe('targets', () => {
   test('a close mark, a window control and the "+" offer the pointer at least 24 by 24 pixels', () => {
     for (const selector of ['.dotab-tab-strip__close', '.dotab-window__control', '.dotab-launcher__toggle']) {

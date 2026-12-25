@@ -40,12 +40,16 @@
 /* ── The frame ────────────────────────────────────────────────────────────────────────────── */
 
 /* One column: a fixed top bar above the content. There is no sidebar and no bottom navigation:
-   surfaces are tabs and the launcher is the navigation. The column is a definite 100vh so the
-   window panes below inherit a real height. */
+   surfaces are tabs and the launcher is the navigation. The column is as high as what is in
+   view, a definite height, so the window panes below inherit a real one. `100dvh` is that height
+   on a phone too, where the browser's bar comes and goes: `100vh` counts the page as if the bar
+   were hidden, and the page would scroll by the bar's height. It stands first for a browser that
+   does not know the unit. */
 .dotab-frame {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   background: var(--dotab-bg);
 }
 
@@ -220,7 +224,7 @@ a.dotab-topbar__identity {
 /* ── The desk ─────────────────────────────────────────────────────────────────────────────── */
 
 /* The window panes need a DEFINITE height: flex panes inside an auto-height container collapse
-   to nothing. In an `AppFrame` the 100vh column hands the content a definite height and the desk
+   to nothing. In an `AppFrame` the frame's column hands the content a definite height and the desk
    flex-fills it; anywhere else, give the desk's parent a height. */
 .dotab-desk {
   flex: 1;

@@ -161,7 +161,7 @@ last, the refresh.
 
 | Class | What it is |
 |---|---|
-| `dotab-frame`, `__skip-link`, `__content` | The column that fills the viewport, its first link, and the content under the bar. |
+| `dotab-frame`, `__skip-link`, `__content` | The column that fills the viewport (what is in view of it: `100dvh`, so on a phone the page does not scroll by the height of the browser's bar), its first link, and the content under the bar. |
 | `dotab-topbar`, `__spacer`, `__item`, `__item--none`, `__label`, `__identity`, `__button` | The bar; what pushes the items to the right; a plain item (fainter with `--none`, when there is nothing to name); a small label before a select; who is signed in; a square button, drawn in the accent while it carries `aria-pressed="true"`. Written as links (`a.dotab-brand`, `a.dotab-topbar__identity`, as a page rendered on a server may), the brand and who is signed in are targets of at least 24 pixels, their words where they were. |
 | `dotab-brand`, `__mark`, `__name`, `__logo` | The program's mark: a short mark in a filled box and its name, or a logo 22 pixels high. |
 | `dotab-locale-switch`, `--compact`, `__label` | The language switch; on the bar the compact form, the select alone. |
