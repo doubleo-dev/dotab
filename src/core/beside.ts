@@ -9,7 +9,9 @@
  * below one taller than wide, and the wider the window the smaller the share the item takes. Under
  * the least step nothing opens beside. The size is the model's, the desk's plane times the
  * window's fractions (`besidePlaceIn`); the window drawn is a little less, by its half of the
- * dividers, so half of a plane of 2,400 pixels would miss its step of 1,200.
+ * dividers, so half of a plane of 2,400 pixels would miss its step of 1,200. On a stacked desk
+ * (`stackTree`) every division is down, so there the window's height alone counts, as it is drawn,
+ * and an item opens below. Steps of a program's own reach down to a narrow screen.
  *
  * ## The link is marked as made, not chosen
  *
@@ -45,6 +47,7 @@ import {
   type Session,
   type TabTypeLookup,
 } from './session.ts';
+import { stackTree } from './collapse.ts';
 import { layoutWindowTree, listWindows, parentSplit, windowHoldingTab, type SplitDirection } from './windowTree.ts';
 
 /** One step of the room a list's window has: from `from` pixels on its longer side, an item beside the list takes `share` of it. */
@@ -86,17 +89,23 @@ export function besidePlace(width: number, height: number, steps: readonly Besid
 
 /**
  * `besidePlace` for the window holding `tabId`, on a desk whose plane is `plane` pixels: the size
- * is the plane's times the window's fractions. `null` for a tab no window holds.
+ * is the plane's times the window's fractions. `null` for a tab no window holds. With `stacked`, for
+ * a desk that draws every division down, the item goes below the list, by the steps the height of
+ * the list's window reaches as that desk draws it: the side the division would halve.
  */
 export function besidePlaceIn(
   session: Session,
   tabId: string,
   plane: { readonly width: number; readonly height: number },
   steps: readonly BesideStep[] = BESIDE_STEPS,
+  stacked = false,
 ): BesidePlace | null {
   const holder = windowHoldingTab(session.tree, tabId);
-  const slot = holder === null ? undefined : layoutWindowTree(session.tree).windows.find((candidate) => candidate.id === holder.id);
-  return slot === undefined ? null : besidePlace(plane.width * slot.rect.width, plane.height * slot.rect.height, steps);
+  const { windows } = layoutWindowTree(stacked ? stackTree(session.tree) : session.tree);
+  const slot = holder === null ? undefined : windows.find((candidate) => candidate.id === holder.id);
+  if (slot === undefined) return null;
+  // Of no width, the height is the longer side.
+  return besidePlace(stacked ? 0 : plane.width * slot.rect.width, plane.height * slot.rect.height, steps);
 }
 
 const BESIDE_ID = /^beside-(\d{1,9})$/;
@@ -387,6 +396,8 @@ export interface OpenListItemArgs<S = unknown, G = unknown> extends Omit<PressLi
   readonly plane: { readonly width: number; readonly height: number };
   /** The steps of the room; `BESIDE_STEPS` unless given. */
   readonly steps?: readonly BesideStep[];
+  /** Whether the desk draws every division down (`besidePlaceIn`): the item then opens below the list. */
+  readonly stacked?: boolean;
 }
 
 /**
@@ -398,7 +409,7 @@ export interface OpenListItemArgs<S = unknown, G = unknown> extends Omit<PressLi
 export function openListItem<S, G>(session: Session<S, G>, args: OpenListItemArgs<S, G>, types: TabTypeLookup): Session<S, G> {
   const holder = windowHoldingTab(session.tree, args.tabId);
   if (holder === null) return session;
-  const press = pressListItem(session, { ...args, place: besidePlaceIn(session, args.tabId, args.plane, args.steps) }, types);
+  const press = pressListItem(session, { ...args, place: besidePlaceIn(session, args.tabId, args.plane, args.steps, args.stacked) }, types);
   if (press.how !== 'tab') return press.session;
   return openTab(session, { typeId: args.typeId, windowId: holder.id, state: args.state, title: args.title }, types);
 }

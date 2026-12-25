@@ -8,7 +8,7 @@ import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  projectSession, collapsedDropTarget, collapsedHomeWindowId, sessionWindowId, COLLAPSED_WINDOW_ID,
+  projectSession, collapsedDropTarget, collapsedHomeWindowId, sessionWindowId, COLLAPSED_WINDOW_ID, stackTree,
 } from '../src/core/collapse.ts';
 import {
   closeWindow,
@@ -17,13 +17,14 @@ import {
   moveTab,
   moveTabIntoSplit,
   openTab,
+  resizeWindow,
   splitWindowEmpty,
   splitWindowWithTab,
   swapWindows,
   resetTabIdCounterForTests,
   type Session,
 } from '../src/core/session.ts';
-import { listWindows, resetWindowIdCounterForTests, windowHoldingTab, type WindowLeaf } from '../src/core/windowTree.ts';
+import { layoutWindowTree, listWindows, resetWindowIdCounterForTests, windowHoldingTab, type WindowLeaf } from '../src/core/windowTree.ts';
 import { TYPES } from './helpers/types.ts';
 
 beforeEach(() => {
@@ -53,6 +54,55 @@ describe('projectSession, uncollapsed', () => {
     assert.equal(plan.collapsed, false);
     assert.equal(plan.tree, session.tree);
     assert.equal(plan.focusedTabId, session.focusedTabId);
+  });
+});
+
+describe('projectSession, stacked', () => {
+  const shape = (session: Session) => layoutWindowTree(projectSession(session, { collapsed: false, stacked: true }).tree);
+
+  test('every window is drawn, each the whole width, the left one above and the right one below', () => {
+    const session = nestedSession();
+    const { windows, splits } = shape(session);
+    assert.deepEqual(windows.map((slot) => slot.id), listWindows(session.tree).map((window) => window.id));
+    assert.ok(windows.every((slot) => slot.rect.left === 0 && slot.rect.width === 1));
+    assert.ok(windows.every((slot, at) => at === 0 || slot.rect.top > windows[at - 1]!.rect.top));
+    assert.deepEqual(splits.map((split) => split.direction), ['column', 'column']);
+  });
+
+  test('the session is not touched: drawn as it is again, it has its divisions across, by reference', () => {
+    const session = nestedSession();
+    const before = structuredClone(session);
+    const plan = projectSession(session, { collapsed: false, stacked: true });
+    assert.deepEqual([plan.stacked, plan.collapsed, plan.focusedTabId], [true, false, session.focusedTabId]);
+    assert.deepEqual(session, before);
+    const wide = projectSession(session, { collapsed: false, stacked: false });
+    assert.equal(wide.tree, session.tree);
+    assert.equal(wide.stacked, false);
+  });
+
+  test('a divider dragged there moves the session\'s own split, whose ratio the wide desk then has', () => {
+    const session = nestedSession();
+    const [outer] = shape(session).splits;
+    const moved = resizeWindow(session, { splitId: outer!.id, ratio: 0.7 });
+    assert.equal(shape(moved).windows[0]!.rect.height, 0.7);
+    const wide = layoutWindowTree(moved.tree);
+    assert.equal(wide.splits.find((split) => split.id === outer!.id)!.direction, 'row');
+    assert.equal(wide.windows[0]!.rect.width, 0.7);
+  });
+
+  test('a tree with no division across is itself, and the same tree has one stacked form', () => {
+    let down = openTab(createDefaultSession(), { typeId: 'notes' }, TYPES);
+    assert.equal(stackTree(down.tree), down.tree);
+    down = splitWindowWithTab(down, { windowId: listWindows(down.tree)[0]!.id, direction: 'column', typeId: 'mail' }, TYPES);
+    assert.equal(stackTree(down.tree), down.tree);
+    const { tree } = nestedSession();
+    assert.notEqual(stackTree(tree), tree);
+    assert.equal(stackTree(tree), stackTree(tree));
+  });
+
+  test('collapsed wins over stacked', () => {
+    const plan = projectSession(nestedSession(), { collapsed: true, stacked: true });
+    assert.deepEqual([plan.collapsed, plan.stacked, listWindows(plan.tree).length], [true, false, 1]);
   });
 });
 
