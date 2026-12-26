@@ -293,7 +293,8 @@ const orderId = tab.linkGroup ? tab.linkGroup.shared.orderId : tab.tab.state.ord
   left. Every tab of the link reads one `shared`, so it holds each kind under a key of its own:
   `shared: (held) => ({ ...held, invoiceId: invoice.id })`.
 - A desk with several lists may keep one side for the items of them all. Each press then names the
-  types those items open in, whichever list they are of: `shareWith: ['order', 'task']`. Where another
+  types those items open in, whichever list they are of: `shareWith: ['order', 'task']`. Name no type
+  of a list there, or an item may open over that list. Where another
   list's item stands beside that list already, this list's item opens in the same window, in front,
   under a link of its own, whatever room is left. Without it each list splits its own window.
 - A program with a logic of its own (one tab a thing, say) calls the pure `pressListItem(session,

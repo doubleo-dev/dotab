@@ -21,6 +21,7 @@
  * gains no field and a build that knows nothing of this module reads it as it is. A list closed
  * and opened again finds the link of its name that still holds an item's tab and joins it
  * (`standingBesideLink`); a link a person made, or gave another name, is theirs and is left alone.
+ * One renamed keeps its id, so its window still counts as a side other lists may share (below).
  *
  * ## A list with several kinds of item
  *
@@ -217,7 +218,9 @@ export interface ListItemArgs<S = unknown, G = unknown> {
    * other lists'. Where a link made here for another list (`isBesideLinkGroup`) has a tab of one of
    * them in another window than this list's, an item that would otherwise split the list's window
    * opens in that window instead, needing no room of its own, so the desk keeps the division it
-   * has. None unless given: the list then splits its own window whatever stands beside it.
+   * has. Name the types of items only: a list is in its link too, so with a list's own type here the
+   * window of that list counts as a side, and an item may open over it. None unless given: the list
+   * then splits its own window whatever stands beside it.
    */
   readonly shareWith?: readonly string[];
   /** What a new tab of the item starts with; its type's `initialState` when left out. */
@@ -303,10 +306,11 @@ function createBesideLink<S, G>(session: Session<S, G>, args: ListItemArgs<S, G>
  * window, splits nothing either: the item's tab opens in that window, in front and focused, and
  * joins the link. Where there is no such window, but one in which a link made here for another list
  * has a tab of a `shareWith` type, the item's tab opens there in the same way, in the link of its
- * own list. A list whose link has no item's tab (it was closed) keeps its link, name and tint; a
- * list in no link over `scope` is given a new one. A single-instance type that is open elsewhere
- * is not opened twice: its tab comes forward where it is, over the list when the two share a
- * window, and joins the list's link, leaving any other. A list that is not open and an unregistered type are no-ops (same reference).
+ * own list. In each case a list whose link has no tab of the item's type keeps that link, its name
+ * and its tint; a list in no link over `scope` is given a new one. A single-instance type that is
+ * open elsewhere is not opened twice: its tab comes forward where it is, over the list when the two
+ * share a window, and joins the list's link, leaving any other. A list that is not open and an
+ * unregistered type are no-ops (same reference).
  */
 export function openLinkedBeside<S, G>(session: Session<S, G>, args: OpenLinkedBesideArgs<S, G>, types: TabTypeLookup): Session<S, G> {
   const { tabId, typeId } = args;
@@ -384,8 +388,9 @@ export interface ListPress<S = unknown, G = unknown> {
  * drives that tab, whoever made the link; a list in no link joins the one made beside it before
  * (`standingBesideLink`); else the item opens beside the list where there is room, or where another
  * kind of the list's items (`alongside`) stands at its side already, or another list's item does
- * (`shareWith`), which needs none. It answers what it did beside the session, and leaves `'tab'` to the program, which knows whether the item is
- * open in a tab already; `openListItem` is this rule for a program that does not mind.
+ * (`shareWith`), which needs none. It answers what it did beside the session, and leaves `'tab'` to
+ * the program, which knows whether the item is open in a tab already; `openListItem` is this rule
+ * for a program that does not mind.
  */
 export function pressListItem<S, G>(session: Session<S, G>, args: PressListItemArgs<S, G>, types: TabTypeLookup): ListPress<S, G> {
   const { tabId, typeId } = args;
