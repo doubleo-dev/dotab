@@ -181,8 +181,9 @@ There are two kinds of shared state, on purpose:
 ### An item beside its list
 
 A press on an item of a list opens the item beside the list and links the two (`src/core/beside.ts`):
-the list's window splits, the item's tab stands alone in the new part, focused, and the group the
-two are in holds the item pressed. From then on the list drives that tab. `pressListItem` is the
+the list's window splits and the item's tab stands alone in the new part, or, where a window for
+items stands at its side already (`alongside`, `shareWith`, below), the tab opens there and nothing
+splits. Either way it is focused, and the group the two are in holds the item pressed. From then on the list drives that tab. `pressListItem` is the
 rule, and answers which of these it did:
 
 | `how` | When | What a person sees |
@@ -190,7 +191,7 @@ rule, and answers which of these it did:
 | `drive` | the list is linked to a tab of the item's type, in front in its window | that tab shows the item; the focus stays on the list |
 | `forward` | that tab is behind another, or the desk is collapsed | it shows the item and comes forward, focused |
 | `join` | the list is in no link, and the one made for it before still holds a tab of the item's type, in front | the list joins it and drives it |
-| `beside` | none of these, and there is room, or another kind of the list's items stands at its side | the item opens at the list's side, linked |
+| `beside` | none of these, and there is room, or another kind of the list's items stands at its side, or another list's item does (`shareWith`) | the item opens at the list's side, linked |
 | `tab` | none of these | nothing yet: the program opens the item as a tab (`openListItem` does so itself) |
 
 **The place comes from the list's own window** (`besidePlace`, `BESIDE_STEPS`): the longer side
@@ -238,6 +239,19 @@ the link. From then on each kind is driven in its own tab, the one behind coming
 opened again joins the link made for it that holds a tab of the item's type, else one that holds a
 tab of another kind (where that tab shares the list's window, only when there is room to split it). The members share one state, so a list with two kinds holds each under a key of
 its own.
+
+**Several lists may share one side.** Two lists as tabs of one window would each split it, though the
+first one's item already stands beside them. A program that wants one side for all names, with every
+press, the types of the tabs in which the lists of its desk open their items (`shareWith`): types of
+items only, since a list is in its link too, and its own type would make its window a side. Where a
+link made for another list (`beside-N`, over any scope) has a tab of one of these types in another
+window than the pressing list's, the item opens in that window, in front and focused, with nothing
+split and no room asked. The list has a link of its own with it, by its own name, so each list goes on
+driving its own tab there and brings it forward from behind the other's. This comes last before a
+split: the list's own tab, the link made for it before and the side of its other kinds come first. Of
+several such windows it is that of a tab in front, the links taken from the one made last. A link a
+person made is no such side, nor is a link the list itself is in; one made here and renamed by a
+person still is, since the mark is its id.
 
 Which press counts, whether a person wants items beside at all (`beside`), what a list is called
 and what its link holds are the program's.

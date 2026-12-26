@@ -606,6 +606,166 @@ describe('alongside: a list with a second kind of item', () => {
   });
 });
 
+describe('shareWith: lists that share one side', () => {
+  const windowOf = (session: Desk, tabId: string) => windowHoldingTab(session.tree, tabId)!;
+  const rects = (session: Desk) => layoutWindowTree(session.tree).windows.map((slot) => slot.rect);
+
+  /** The pair, and a second list as a tab in front of the first list's window. */
+  function twoLists(): { readonly desk: Desk; readonly item: string; readonly second: string } {
+    const { desk, item } = pair();
+    const next = openTab(desk, { typeId: 'mail', windowId: windowOf(desk, LIST).id }, TYPES);
+    return { desk: next, item, second: next.focusedTabId! };
+  }
+  /** What a press on the second list says: its own name, scope and types, and no room for a split. */
+  const ofSecond = (tabId: string, extra: Partial<PressListItemArgs<Item | null, Shared>> = {}) =>
+    ({ tabId, scope: 'mail', name: 'Mail', place: null, shareWith: ['viewer'], ...extra });
+  const pressSecond = (session: Desk, tabId: string, item: number, extra: Partial<PressListItemArgs<Item | null, Shared>> = {}) =>
+    press(session, item, ofSecond(tabId, extra));
+  /** That the press split the second list's window, the item alone in the new part. */
+  function assertSplits(session: Desk, second: string, extra: Partial<PressListItemArgs<Item | null, Shared>> = {}): void {
+    assert.equal(pressSecond(session, second, 9, extra).session, session, 'without room it is left to the program');
+    const split = pressSecond(session, second, 9, { place: HALF, ...extra });
+    assert.deepEqual([split.how, counts(split.session)[0]], ['beside', counts(session)[0]! + 1]);
+    assert.deepEqual(windowOf(split.session, split.session.focusedTabId!).tabIds, [split.session.focusedTabId]);
+  }
+
+  test('the second list\'s item opens in the window of the first list\'s, in front, focused, under a link of its own', () => {
+    const { desk, item, second } = twoLists();
+    for (const place of [null, { direction: 'column', share: 1 / 4 } as const]) {
+      const { how, session, shared } = pressSecond(desk, second, 9, { place, title: 'Nine' });
+      const opened = session.focusedTabId!;
+      assert.deepEqual([how, shared, counts(session)], ['beside', null, [2, 4, 2]]);
+      assert.deepEqual(windowOf(session, item), { ...windowOf(desk, item), tabIds: [item, opened], activeTabId: opened });
+      assert.deepEqual(rects(session), rects(desk), 'nothing is split or resized');
+      const tab = findTab(session, opened)!;
+      assert.deepEqual([tab.typeId, tab.state, tab.title], ['viewer', { item: 9 }, 'Nine']);
+      const [first, own] = session.linkGroups;
+      assert.equal(first, desk.linkGroups[0], 'the first list\'s link is untouched');
+      assert.deepEqual([own!.id, own!.name, own!.scope, own!.members, own!.shared], ['beside-2', 'Mail', 'mail', [second, opened], { item: 9, page: null }]);
+      assert.notEqual(own!.paletteIndex, first!.paletteIndex);
+    }
+  });
+
+  test('openLinkedBeside does the same, and openListItem hands the types on', () => {
+    const { desk, item, second } = twoLists();
+    const opened = openLinkedBeside(desk, args(9, ofSecond(second)), TYPES);
+    assert.deepEqual([windowOf(opened, item).tabIds, counts(opened)], [[item, opened.focusedTabId], [2, 4, 2]]);
+    const { place: _place, ...rest } = args(9, ofSecond(second));
+    for (const width of [600, 4000]) {
+      const handed = openListItem(desk, { ...rest, plane: { width, height: 500 } }, TYPES);
+      assert.deepEqual([windowOf(handed, item).tabIds, handed.linkGroups[1]!.members], [[item, handed.focusedTabId], [second, handed.focusedTabId]]);
+    }
+  });
+
+  test('afterwards each list drives its own tab, the one behind coming forward', () => {
+    const { desk, item, second } = twoLists();
+    const both = pressSecond(desk, second, 9).session;
+    const opened = both.focusedTabId!;
+    const again = pressSecond(focusTab(both, { tabId: second }), second, 8);
+    assert.deepEqual([again.how, counts(again.session), again.session.focusedTabId], ['drive', [2, 4, 2], second]);
+    assert.deepEqual(again.session.linkGroups.map((group) => group.shared.item), [1, 8]);
+    const first = press(focusTab(again.session, { tabId: LIST }), 2, { shareWith: ['viewer'] });
+    assert.deepEqual([first.how, first.session.focusedTabId, front(first.session, opened)], ['forward', item, item]);
+    assert.deepEqual(first.session.linkGroups.map((group) => group.shared.item), [2, 8]);
+    assert.equal(pressSecond(first.session, second, 7).how, 'forward');
+  });
+
+  test('a list whose item was closed opens the next at the shared side, in the link it kept', () => {
+    const { desk, item, second } = twoLists();
+    const both = pressSecond(desk, second, 9).session;
+    const closed = closeTab(both, { tabId: both.focusedTabId! });
+    const { how, session } = pressSecond(closed, second, 8);
+    assert.deepEqual([how, counts(session), windowOf(session, item).tabIds], ['beside', [2, 4, 2], [item, session.focusedTabId]]);
+    assert.deepEqual([session.linkGroups[1]!.id, session.linkGroups[1]!.members], ['beside-2', [second, session.focusedTabId]]);
+  });
+
+  test('without the types named, or with others, the list\'s window splits as it did', () => {
+    const { desk, second } = twoLists();
+    for (const shareWith of [undefined, [], ['editor'], ['nobody']]) assertSplits(desk, second, { shareWith });
+  });
+
+  test('a tab in the list\'s own window, in no link, or in a link a person made is no side', () => {
+    const { desk, item, second } = twoLists();
+    const together = moveTab(desk, { tabId: item, toWindowId: windowOf(desk, second).id });
+    const unlinked = setTabLinkGroup(desk, { tabId: item, groupId: null });
+    const byHand = setTabLinkGroup(
+      createLinkGroupWithTab(desk, { tabId: LIST, scope: 'reports', shared: { item: 1, page: null } }),
+      { tabId: item, groupId: 'lg-1' },
+    );
+    assert.deepEqual(byHand.linkGroups.map((group) => group.id), ['lg-1']);
+    for (const session of [together, unlinked, byHand]) assertSplits(session, second);
+  });
+
+  test('a link the list itself is in is not another list\'s, over whatever it is', () => {
+    const { desk, second } = twoLists();
+    assertSplits(setTabLinkGroup(desk, { tabId: second, groupId: 'beside-1' }), second);
+    const { desk: alone } = pair();
+    assertSplits(alone, LIST, { scope: 'reports', typeId: 'editor' });
+  });
+
+  test('of several windows, that of a tab in front, the link made last before the others; else the first of the link made last', () => {
+    const { desk, item, second } = twoLists();
+    let three = splitWindowWithTab(desk, { windowId: windowOf(desk, item).id, direction: 'row', typeId: 'viewer' }, TYPES);
+    const later = three.focusedTabId!;
+    three = splitWindowWithTab(three, { windowId: windowOf(three, later).id, direction: 'row', typeId: 'viewer' }, TYPES);
+    const last = three.focusedTabId!;
+    three = { ...three, linkGroups: [desk.linkGroups[0]!, { ...desk.linkGroups[0]!, id: 'beside-2', name: 'Notes', members: [later, last] }] };
+    const cover = (session: Desk, tabId: string, typeId: string) => openTab(session, { typeId, windowId: windowOf(session, tabId).id }, TYPES);
+    const sideOf = (session: Desk) => {
+      const after = pressSecond(session, second, 9).session;
+      return [item, later, last].find((id) => windowOf(after, id).tabIds.includes(after.focusedTabId!));
+    };
+    assert.equal(sideOf(three), later, 'all in front');
+    const laterHidden = cover(three, later, 'notes');
+    assert.equal(sideOf(laterHidden), last);
+    const bothHidden = cover(laterHidden, last, 'tasks');
+    assert.equal(sideOf(bothHidden), item, 'the one in front, though its link is older');
+    assert.equal(sideOf(cover(bothHidden, item, 'calendar')), later, 'all hidden');
+  });
+
+  test('the side of the list\'s own other kind comes before another list\'s', () => {
+    const { desk, item, second } = twoLists();
+    const own = pressSecond(desk, second, 9, { shareWith: [], place: HALF }).session;
+    const side = own.focusedTabId!;
+    assert.notEqual(windowOf(own, side), windowOf(own, item));
+    const hidden = openTab(own, { typeId: 'notes', windowId: windowOf(own, side).id }, TYPES);
+    const { how, session } = pressSecond(hidden, second, 7, { typeId: 'editor', alongside: ['viewer'], shareWith: ['viewer', 'editor'] });
+    assert.equal(how, 'beside');
+    assert.ok(windowOf(session, side).tabIds.includes(session.focusedTabId!), 'though it is hidden and the other in front');
+    assert.deepEqual(session.linkGroups[1]!.members, [second, side, session.focusedTabId]);
+  });
+
+  test('a list opened again joins its own link before it looks for another\'s side', () => {
+    const { desk, item, list } = reopened();
+    const joined = press(desk, 5, { tabId: list, shareWith: ['viewer'], place: null });
+    assert.deepEqual([joined.how, joined.session.linkGroups.length, joined.session.linkGroups[0]!.members], ['join', 1, [item, list]]);
+  });
+
+  test('against the person\'s way, or on a collapsed desk, the session is left for the program', () => {
+    const { desk, second } = twoLists();
+    for (const extra of [{ beside: false }, { collapsed: true }]) {
+      for (const place of [null, HALF]) assert.deepEqual(pressSecond(desk, second, 9, { place, ...extra }), { how: 'tab', session: desk, shared: null });
+    }
+  });
+
+  test('a single-instance item open elsewhere comes forward there and joins the list', () => {
+    const { desk, item, second } = twoLists();
+    const third = splitWindowWithTab(desk, { windowId: windowOf(desk, item).id, direction: 'column', typeId: 'calendar' }, TYPES);
+    const calendar = third.focusedTabId!;
+    const { how, session } = pressSecond(focusTab(third, { tabId: second }), second, 9, { typeId: 'calendar' });
+    assert.deepEqual([how, session.focusedTabId, counts(session)], ['beside', calendar, [3, 4, 2]]);
+    assert.deepEqual(windowOf(session, item).tabIds, [item]);
+    assert.deepEqual(session.linkGroups[1]!.members, [second, calendar]);
+  });
+
+  test('the stored session gains no field', () => {
+    const { desk, second } = twoLists();
+    const shape = (value: unknown): readonly string[] => [...new Set([...JSON.stringify(value).matchAll(/"(\w+)":/g)].map((match) => match[1]!))].sort();
+    const split = pressSecond(desk, second, 9, { shareWith: undefined, place: HALF }).session;
+    assert.deepEqual(shape(pressSecond(desk, second, 9).session), shape(split));
+  });
+});
+
 describe('a link over nothing in particular, its scope left out', () => {
   const { scope: _scope, ...unscoped } = args(1);
 
