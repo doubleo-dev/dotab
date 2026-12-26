@@ -249,8 +249,9 @@ window than the pressing list's, the item opens in that window, in front and foc
 split and no room asked. The list has a link of its own with it, by its own name, so each list goes on
 driving its own tab there and brings it forward from behind the other's. This comes last before a
 split: the list's own tab, the link made for it before and the side of its other kinds come first. Of
-several such windows it is that of a tab in front, the links taken from the one made last. A link a
-person made is no such side, nor is a link the list itself is in; one made here and renamed by a
+several such windows it is that of a tab in front, the links taken from the one made last. Where none
+of them is in front, it is the window of the first such tab in the link made last that has one. A link
+a person made is no such side, nor is a link the list itself is in; one made here and renamed by a
 person still is, since the mark is its id.
 
 Which press counts, whether a person wants items beside at all (`beside`), what a list is called
