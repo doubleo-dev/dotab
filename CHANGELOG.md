@@ -5,6 +5,29 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.3.0 (2026-12-26)
+
+An item opens where another list's item already stands: a desk keeps the division it has.
+
+Added or changed:
+
+- `shareWith`, on `pressListItem`, `openLinkedBeside` and `openListItem` (the pure one, the action
+  and the tab's own): the types of the tabs in which the lists of a desk open their items. Where a
+  link made here for another list (`beside-N`) has a tab of one of them in another window than the
+  list's, an item that would split the list's window opens in that window instead, in front,
+  focused and linked to its own list, with nothing split and no room asked. It comes last before a
+  split: the list's own link's tab and its own other kinds (`alongside`) go first. Of several such
+  windows, that of a tab in front, the link made last first; else that of the first such tab in
+  the link made last that has one
+
+For a program built on dotab:
+
+- nothing to follow: a call that names no `shareWith` does what it did
+- a program that names it names the types of items only: a list is a member of its own link, so
+  a list's type would make that list's window a side and an item would open over the list.
+  `'beside'` may answer a press for which `place` was `null`. A link a person made is never a
+  side; one made here and renamed by a person still is
+
 ## 4.2.0 (2026-12-26)
 
 A desk may divide on the narrowest screen, and a window's heading works at any width.
