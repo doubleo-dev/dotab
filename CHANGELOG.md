@@ -5,7 +5,7 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
-## 4.4.0 (unreleased)
+## 4.4.0 (2026-12-27)
 
 A division made for an item beside its list follows the shape of its room and no longer turns
 because the screen changed its size, and the tab strip is as high as its names need.
