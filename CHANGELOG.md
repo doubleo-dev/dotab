@@ -20,6 +20,9 @@ Added or changed:
   said once to a screen reader, and shown on the button for two seconds. A press within half a second of a
   button's coming to stand where it is, as the second of a double press on a tab's name may be, copies nothing.
   From the keyboard the arrows go from tab to tab as before, and Tab from the tab they are on to its button
+- `--dotab-tab-name-size`, `13px`: a tab's name is a little smaller than the page's text (it was 14 pixels), and
+  its floor with it (104 pixels, it was 112). A heading is 24 pixels high above its rule with a mouse and 26
+  under a finger (they were 26 and 28), and a tab holds no room beside its marks that is not theirs to press
 - the labels `copyAddress`, `copyAddressOf`, `addressCopied`, `addressNotCopied` and `address`, in the five languages. The
   Kazakh, Uzbek and Vietnamese ones are translations that no speaker has read yet
 
@@ -29,6 +32,8 @@ For a program built on dotab:
 - with it, `tabAddress` is called while the desk renders and again at the press, so it must be pure and
   cheap; each tab is 24 pixels wider, so a strip is full, and scrolls, sooner; the button of the tab the arrows
   are on is a stop of the Tab key after it
+- a sheet or a test that counts on a heading of 27 or 29 pixels finds 25 or 27; a program that wants the
+  earlier name sets `--dotab-tab-name-size: 14px`, and `--dotab-window-header-height` for its room
 - a full dictionary of a program's own (`DotabAllLabels`) needs the five labels; a partial one is as good as before
 
 ## 4.4.0 (2026-12-27)

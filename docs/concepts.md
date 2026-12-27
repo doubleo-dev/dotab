@@ -204,7 +204,7 @@ A program's own steps may reach down to a narrow screen, where those above give 
 that draws every division down (section 7) the item goes below the list, and the height of the list's
 window as it stands there is what the steps are held against, whatever its width (`stacked`).
 **The least step is the floor**: under it an item opens as a tab. To pick one, think of what must
-still be read in each half: a heading of 28 pixels under a finger, and enough rows of the list to
+still be read in each half: a heading of 26 pixels under a finger, and enough rows of the list to
 press the next one. A half from 400 pixels leaves the list some 200, its heading and four rows;
 with less, a tab serves better. On a screen wider than tall the same number is a width, and half of
 it is what a surface must be readable in.
@@ -364,8 +364,8 @@ The window's own actions stand in one menu, which the move control opens when it
 right and down, trade places with another window, even, wider, narrower, taller, shorter, close, as
 far as each applies. The keyboard on a button that goes as the window narrows is on that control
 afterwards, and back on the button when the window widens. Under a finger the control is 40 pixels
-wide and every entry of the desk's menus 40 pixels high; the heading itself is 28, as in any window
-there (26 with a mouse), and its tabs and buttons answer over the whole of it.
+wide and every entry of the desk's menus 40 pixels high; the heading itself is 26, as in any window
+there (24 with a mouse), and its tabs and buttons answer over the whole of it.
 
 ### A desk that divides on a narrow screen
 

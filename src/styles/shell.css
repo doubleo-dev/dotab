@@ -605,9 +605,6 @@ a.dotab-topbar__identity {
   scrollbar-width: none;
   /* The height of the line along the top of a tab (a pixel more on a linked tab in front). */
   --dotab-tab-line: 2px;
-  /* How wide the two marks of a tab are to press: the least a target has. They stand side by side, and
-     there is no room beside them that is not theirs. */
-  --dotab-tab-mark: 24px;
   font-size: var(--dotab-tab-name-size);
 }
 .dotab-tab-strip::-webkit-scrollbar {
@@ -761,14 +758,15 @@ a.dotab-topbar__identity {
 .dotab-tab-bar--measured .dotab-tab-strip__tab:not(.dotab-tab-strip__tab--active) {
   flex-basis: 0;
 }
-/* At least 24 by 24 pixels for the pointer, beside the tab's own button and never inside it. */
+/* At least 24 by 24 pixels for the pointer, beside the tab's own buttons and never inside one, up to the
+   tab's edge: a tab holds no room that is not one of its targets'. */
 .dotab-tab-strip__close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   align-self: stretch;
   flex: none;
-  width: var(--dotab-tab-mark);
+  min-width: 24px;
   min-height: 24px;
   background: none;
   border: none;
@@ -785,7 +783,7 @@ a.dotab-topbar__identity {
   justify-content: center;
   align-self: stretch;
   flex: none;
-  width: var(--dotab-tab-mark);
+  width: 24px;
   padding: var(--dotab-tab-line) 0 0;
   background: none;
   border: none;

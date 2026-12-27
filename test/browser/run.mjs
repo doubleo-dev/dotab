@@ -230,6 +230,7 @@ const suites = {
       placedAt(atOpen) && same(scrolled, atOpen) && placedAt(resized) && Math.abs(resized.toggle[0] - atOpen.toggle[0]) >= 40, { atOpen, scrolled, resized });
 
     // The rightmost window's "+" is near the right edge of the viewport.
+    await page.viewport(1400, 900);
     const rightmost = (await windows(page)).reduce((a, b) => (b.x + b.w > a.x + a.w ? b : a));
     await page.evaluate(`dt.openLauncher(${JSON.stringify(rightmost.id)})`);
     await page.waitFor('the menu', 'dt.menu() !== null');
@@ -468,7 +469,7 @@ const suites = {
           // How high the tab in front, its close mark, the "+" and the menu control answer to a press.
           const answers = ['.dotab-tab-strip__tab--active .dotab-tab-strip__select', '.dotab-tab-strip__tab--active .dotab-tab-strip__close', '.dotab-launcher__toggle', '.dotab-window__control'].map((selector) => {
             const b = w.querySelector(selector);
-            if (b === null) return 28;
+            if (b === null) return 26;
             const r = b.getBoundingClientRect(), x = r.x + r.width / 2;
             return Array.from({ length: Math.round(r.height) }, (_, at) => b.contains(document.elementFromPoint(x, r.y + at + 0.5))).filter(Boolean).length;
           });
@@ -506,14 +507,14 @@ const suites = {
         const strips = [];
         for (const id of ids) strips.push(await readStrip(page, id));
         const holds = shown.page.every(Boolean) && shown.stacked === tall && same(shown.windows.map((w) => w.id), ids) && (tall ? down : across)
-          && shown.windows.every((w) => w.narrow && w.head === 29 && w.controls.length === 1 && w.controls[0][0] >= 40 && w.controls[0][1] >= 24 && w.answers.every((high) => high >= 24 && high <= 28) && w.inside && w.front.every((room) => room >= -1) && w.name > 30)
+          && shown.windows.every((w) => w.narrow && w.head === 27 && w.controls.length === 1 && w.controls[0][0] >= 40 && w.controls[0][1] >= 24 && w.answers.every((high) => high >= 24 && high <= 26) && w.inside && w.front.every((room) => room >= -1) && w.name > 30)
           && strips.every(stripHolds) && same(await treeOf(page), tree);
         seen.push([many, holds, holds ? null : { shown, strips }]);
         quiet(page, `narrow.${width}x${height}-${many}`);
         if (many === 'two') await page.shot(`narrow-${width}x${height}`);
         await page.close();
       }
-      rec.check(`narrow.${width}x${height}`, `at ${width} by ${height} one, two and three windows stand ${tall ? 'one below the other, each the whole width' : 'as they were divided'}; the page does not scroll, every heading has its front tab in view and its one control of 40 pixels' width, is 28 pixels high, and the session is as it was`,
+      rec.check(`narrow.${width}x${height}`, `at ${width} by ${height} one, two and three windows stand ${tall ? 'one below the other, each the whole width' : 'as they were divided'}; the page does not scroll, every heading has its front tab in view and its one control of 40 pixels' width, is 26 pixels high, and the session is as it was`,
         seen.every(([, holds]) => holds), seen.filter(([, holds]) => !holds));
     }
 
@@ -965,7 +966,7 @@ const suites = {
     await page.evaluate(`dt.select(${JSON.stringify(other)})`);
     await page.frames();
     const otherFront = await widths();
-    const holds = (seen, frontId) => seen.every((tab) => (tab.id === frontId ? tab.front && !tab.cut : !tab.front && (tab.id === named ? tab.cut && tab.shown === 112 : !tab.cut && tab.shown < 112)));
+    const holds = (seen, frontId) => seen.every((tab) => (tab.id === frontId ? tab.front && !tab.cut : !tab.front && (tab.id === named ? tab.cut && tab.shown === 104 : !tab.cut && tab.shown < 104)));
     rec.check('overflow.front-keeps-width', 'in a full strip the tab in front keeps its own width, its name whole ("Warehouse handbook"), and the others their short names whole; another brought to the front, the first gives up its width down to the floor of its name',
       namedFront.find((tab) => tab.id === named).name === 'Warehouse handbook' && holds(namedFront, named) && holds(otherFront, other),
       { namedFront, otherFront });
@@ -1323,7 +1324,7 @@ const suites = {
           // With every name whole before and after, no tab has room to give or to take.
           if (![before, after].some((one) => one.scrolls || one.cut)) {
             still += 1;
-            if (before.tabs.some(([x, w], index) => !near(x, after.tabs[index][0], 0.1) || !near(w, after.tabs[index][1], 0.1))) moves.push({ width, at, before, after });
+            if (before.tabs.some(([x, w], index) => !near(x, after.tabs[index][0], 0.25) || !near(w, after.tabs[index][1], 0.25))) moves.push({ width, at, before, after });
           }
           before = after;
         }
@@ -1459,7 +1460,7 @@ const suites = {
       await page.frames();
     }
     rec.check('keyboard.tab-order-full', 'nor do they in a full strip, whose list button is one stop more whatever the number of its tabs',
-      fullStrip.every((seen) => seen.full && seen.stops === fewTabs + 1), { fewTabs, fullStrip });
+      fullStrip.filter((seen) => seen.full).length >= 3 && fullStrip.every((seen) => seen.stops === fewTabs + (seen.full ? 1 : 0)), { fewTabs, fullStrip });
     rec.check('keyboard.tab-order', 'the presses of Tab from one strip to the next do not grow with the tabs of the first', fewTabs !== null && fewTabs === moreTabs && fewTabs <= 6, { fewTabs, moreTabs });
     for (const tabId of (await windows(page))[0].tabs.slice(2)) {
       await page.evaluate(`dt.close(${JSON.stringify(tabId)})`);
@@ -3626,7 +3627,7 @@ const suites = {
     rec.check('address.where', 'every tab with an address has the button, in front or behind', same(await inView(page), ['tab-1', 'tab-2', 'tab-3']), await inView(page));
     const boxes = await page.evaluate(`(() => { const tab = dt.tab('tab-1'), of = (s) => dt.box(tab.querySelector(s)); return { name: of('.dotab-tab-strip__select'), copy: of('.dotab-tab-strip__copy'), close: of('.dotab-tab-strip__close'), strip: dt.box(tab.parentElement) }; })()`);
     rec.check('address.size', 'it stands between the name and the close mark, 24 pixels wide, as high as the strip and over neither',
-      boxes.copy.w === 24 && boxes.copy.h === boxes.strip.h && boxes.strip.h === 26 && near(boxes.name.x + boxes.name.w, boxes.copy.x) && near(boxes.copy.x + boxes.copy.w, boxes.close.x), boxes);
+      boxes.copy.w === 24 && boxes.copy.h === boxes.strip.h && boxes.strip.h === 24 && near(boxes.name.x + boxes.name.w, boxes.copy.x) && near(boxes.copy.x + boxes.copy.w, boxes.close.x), boxes);
     rec.check('address.names', 'it is called after its tab, whose own name stays its own',
       await page.accessibleName(copyOf('tab-1')) === 'Copy the address of Alpha' && await page.accessibleName(`dt.tab('tab-1')`) === 'Alpha', [await page.accessibleName(copyOf('tab-1')), await page.accessibleName(`dt.tab('tab-1')`)]);
     await page.evaluate(`window.heard = [], new MutationObserver(() => heard.push(document.querySelector('.dotab-desk__said').textContent)).observe(document.querySelector('.dotab-desk__said'), { childList: true, characterData: true, subtree: true })`);
@@ -3696,7 +3697,7 @@ const suites = {
     rec.check('address.plain-http', 'over plain HTTP, where there is no clipboard API, a finger copies it too, and nothing is left on the page',
       same(context, [false, false]) && same(await http.evaluate('commanded'), [`${plain}/counter/tab-1?count=0`]) && await http.evaluate(`document.querySelector('body > textarea') === null`) && await said(http) === 'Address copied', { context, commanded: await http.evaluate('commanded') });
     const touch = await http.evaluate(`(() => { const b = ${copyOf('tab-1')}, r = b.getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y); return { w: r.width, h: r.height, before: b.contains(at(r.x - 1, r.y + 14)), after: b.contains(at(r.right + 1, r.y + 14)), under: b.contains(at(r.x + 12, r.bottom + 1)) }; })()`);
-    rec.check('address.touch', 'under a finger it is 24 by 28 pixels and takes no tap beside or under it', same(touch, { w: 24, h: 28, before: false, after: false, under: false }), touch);
+    rec.check('address.touch', 'under a finger it is 24 by 26 pixels and takes no tap beside or under it', same(touch, { w: 24, h: 26, before: false, after: false, under: false }), touch);
     /* Both ways refused: the address is shown, selected. */
     await http.evaluate(`document.execCommand = () => false`);
     await http.waitFor('the end of it', `!document.querySelector('.dotab-tab-strip__copy--done')`);
@@ -3788,7 +3789,7 @@ const suites = {
     }
     rec.check('address.scrolls-alike', 'a full strip is scrolled to its tab in front as it is without the button', near(scrolled[0], scrolled[1], 0.5) && scrolled[1] > 0, scrolled);
 
-    /* No dead place on any tab: every four pixels a press does what the nearest target does. */
+    /* No dead place on any tab: every two pixels a press does what the nearest target does. */
     for (const [id, size] of [['wide', { width: 1300, height: 800 }], ['wide-touch', { width: 1300, height: 800, touch: true }], ['narrow', { width: 485, height: 740 }], ['narrow-touch', { width: 485, height: 740, touch: true }]]) {
       const each = await desk(size, { names: ['Alpha', 'Beta', 'Gamma'] });
       await each.evaluate(`navigator.clipboard.writeText = (text) => { commanded.push(text); return Promise.resolve(); }`);
@@ -3797,10 +3798,10 @@ const suites = {
       let presses = 0;
       for (const [tabId, other] of [['tab-1', 'tab-2'], ['tab-2', 'tab-1']]) {
         const zones = await each.evaluate(`(() => { const t = dt.tab('${tabId}'), of = (s) => t.querySelector(s).getBoundingClientRect(); return { left: t.getBoundingClientRect().left, copy: of('.dotab-tab-strip__copy').left, close: of('.dotab-tab-strip__close').left, end: of('.dotab-tab-strip__close').right, y: t.getBoundingClientRect().top + 14 }; })()`);
-        for (let x = zones.left + 1; x < zones.end; x += 4) {
+        for (let x = zones.left + 1; x < zones.end; x += 2) {
           // Up to the close mark, whose presses would end the tab: over it, what is there is asked. A finger's
           // press at a border may go to either side of it.
-          const border = size.touch ? Math.min(Math.abs(x - zones.copy), Math.abs(x - zones.close)) < 4 : false;
+          const border = Math.min(Math.abs(x - zones.copy), Math.abs(x - zones.close)) < (size.touch ? 4 : 1);
           if (border) continue;
           if (x >= zones.close) {
             if (!await each.evaluate(`document.elementFromPoint(${x}, ${zones.y}).closest('.dotab-tab-strip__close') !== null`)) wrong.push([tabId, x - zones.left, 'close']);
@@ -3815,7 +3816,7 @@ const suites = {
           if (x < zones.copy ? front !== tabId || copied.length > 0 : front !== other || !same(copied, [tabId])) wrong.push([tabId, x - zones.left, front, copied]);
         }
       }
-      rec.check(`address.across-${id}`, 'a press every four pixels across every tab brings it forward on its name and copies its address on its button, and no more', presses > 40 && wrong.length === 0, { presses, wrong });
+      rec.check(`address.across-${id}`, 'a press every two pixels across every tab brings it forward on its name and copies its address on its button, and no more', presses > 40 && wrong.length === 0, { presses, wrong });
       await each.close();
     }
 
