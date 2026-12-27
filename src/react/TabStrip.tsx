@@ -241,6 +241,8 @@ export function TabStrip(props: TabStripProps) {
     }
     copiesStand.current = next;
   }, []);
+  // Where a finger went down whose tap the browser gave to a close mark.
+  const closePress = useRef<number | null>(null);
   // The last press of the pointer anywhere, and the first of the series the browser counts it in.
   const pressed = useRef({ at: 0, first: 0 });
   useEffect(() => {
@@ -625,8 +627,9 @@ export function TabStrip(props: TabStripProps) {
                     if (isPressMeant(event, tabId)) props.onCopyAddress?.(tabId);
                   }}
                 >
-                  <svg className="dotab-tab-strip__copy-mark" viewBox="0 0 16 16" aria-hidden="true">
-                    <path d={props.copiedTabId === tabId ? 'M3 8.5l3.5 3.5L13 4.5' : 'M6 5.5h7.5V14H6zM3.5 11V2.5H11'} />
+                  {/* The box of either mark is its drawing's own, line and all, so that the sheet's gaps are what is seen. */}
+                  <svg className="dotab-tab-strip__copy-mark" viewBox="0 0 11.3 12.8" aria-hidden="true">
+                    <path d={props.copiedTabId === tabId ? 'M1.2 6.9l3.1 3.1L10.1 3.6' : 'M3.15 3.65h7.5v8.5h-7.5zM.65 9.15V.65h7.5'} />
                   </svg>
                 </button>
               )}
@@ -637,12 +640,23 @@ export function TabStrip(props: TabStripProps) {
                 aria-hidden="true"
                 aria-label={labels.closeTab}
                 title={labels.closeTab}
+                // Where the finger really was: a browser may give a tap beside a mark to that mark.
+                onPointerDown={(event) => { closePress.current = event.pointerType === 'touch' ? event.clientX : null; }}
                 onClick={(event) => {
                   event.stopPropagation();
+                  const copyButton = event.currentTarget.previousElementSibling;
+                  const at = event.detail > 0 ? closePress.current : null;
+                  closePress.current = null;
+                  if (at !== null && copyButton?.matches('.dotab-tab-strip__copy') === true && copyButton.getClientRects().length > 0 && at < copyButton.getBoundingClientRect().right) {
+                    if (isPressMeant(event, tabId)) props.onCopyAddress?.(tabId);
+                    return;
+                  }
                   props.onCloseTab(tabId);
                 }}
               >
-                ×
+                <svg className="dotab-tab-strip__close-mark" viewBox="0 0 5.8 5.8" aria-hidden="true">
+                  <path d="M.55.55l4.7 4.7M5.25.55L.55 5.25" />
+                </svg>
               </button>
             </div>
           );
