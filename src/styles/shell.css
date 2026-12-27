@@ -772,13 +772,14 @@ a.dotab-topbar__identity {
   cursor: pointer;
   padding: var(--dotab-tab-line) 4px 0;
 }
-/* The button that copies the address of the tab in front, before its close mark and as wide. Whether
-   a tab behind keeps its place, unseen, is `--dotab-tab-copy-behind`'s to say, but for a narrow heading,
-   where a press on a tab moves no other: there every tab keeps its place, unseen (`--copy-places`), or, without the room for that, none has it
-   (`--no-copy`) and the menus alone do. In the label's ink, as the close mark of that tab. */
+/* The button that copies the address of the tab in front, before its close mark and as wide. A tab
+   behind has none. Whether it keeps the room for one is `--dotab-tab-copy-behind`'s to say, but for a
+   narrow heading, where a press on a tab moves no other: there every tab keeps it (`--copy-places`), or,
+   without the room for that, none has the button (`--no-copy`) and the menus alone do. The room is the
+   name's own button's: a press on it brings the tab forward, as one on the name does. In the label's ink,
+   as the close mark of that tab. */
 .dotab-tab-strip__copy {
-  display: var(--dotab-tab-copy-behind);
-  visibility: hidden;
+  display: none;
   align-items: center;
   justify-content: center;
   align-self: stretch;
@@ -792,12 +793,17 @@ a.dotab-topbar__identity {
 }
 .dotab-tab-strip__tab--active .dotab-tab-strip__copy {
   display: inline-flex;
-  visibility: visible;
 }
-.dotab-tab-strip--copy-places .dotab-tab-strip__copy {
-  display: inline-flex;
+.dotab-tab-strip__tab--addressed:not(.dotab-tab-strip__tab--active) .dotab-tab-strip__select {
+  padding-right: calc(4px + var(--dotab-tab-copy-behind));
 }
-.dotab-tab-strip--no-copy .dotab-tab-strip__tab .dotab-tab-strip__copy {
+.dotab-tab-strip--copy-places {
+  --dotab-tab-copy-behind: 24px;
+}
+.dotab-tab-strip--no-copy {
+  --dotab-tab-copy-behind: 0px;
+}
+.dotab-tab-strip--no-copy .dotab-tab-strip__tab--active .dotab-tab-strip__copy {
   display: none;
 }
 .dotab-tab-strip__copy-mark {

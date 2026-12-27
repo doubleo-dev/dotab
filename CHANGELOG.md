@@ -17,10 +17,12 @@ Added or changed:
   every tab keeps the button's place, so that a press on a tab moves no other; without the room for that
   there are the entries only. The clipboard API is used where there is one, else the browser's copy command,
   so it works over plain HTTP; where neither does, the address is shown, selected, to be copied by hand.
-  What became of it is said once to a screen reader, and shown on the button for two seconds
-- `--dotab-tab-copy-behind`: `none` (the default), or `inline-flex` to have a tab behind keep the button's
-  place in a heading that is not narrow, so that no tab moves there either
-- the labels `copyAddress`, `copyAddressOf`, `addressCopied` and `addressNotCopied`, in the five languages. The
+  What became of it is said once to a screen reader, and shown on the button for two seconds.
+  A press that follows within half a second of the button's coming to stand where it is, as the second of a
+  double press on a tab's name is, copies nothing
+- `--dotab-tab-copy-behind`: `0px` (the default), or `24px` to have a tab behind keep the button's
+  room in a heading that is not narrow, so that no tab moves there either
+- the labels `copyAddress`, `copyAddressOf`, `addressCopied`, `addressNotCopied` and `address`, in the five languages. The
   Kazakh, Uzbek and Vietnamese ones are translations that no speaker has read yet
 
 For a program built on dotab:
@@ -29,7 +31,7 @@ For a program built on dotab:
 - with it, `tabAddress` is called while the desk renders and again at the press, so it must be pure and
   cheap; in a heading that is not narrow the tab in front is 24 pixels wider than behind, and so the tabs between the one that comes to the
   front and the one that leaves it move by that; the button is a stop of the Tab key after its tab
-- a full dictionary of a program's own (`DotabAllLabels`) needs the four labels; a partial one is as good as before
+- a full dictionary of a program's own (`DotabAllLabels`) needs the five labels; a partial one is as good as before
 
 ## 4.4.0 (unreleased)
 

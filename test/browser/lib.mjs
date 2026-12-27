@@ -224,8 +224,8 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       await page.frames();
     },
     /** A press of the real mouse at a point of the viewport, by its main button or the one named. */
-    async mouse(type, x, y, buttons = 1, button = 'left') {
-      await send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
+    async mouse(type, x, y, buttons = 1, button = 'left', count = 1) {
+      await send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : count, pointerType: 'mouse' });
     },
     /** A finger put down at a point, moved through others and lifted; `tap` for one that does not move. */
     async swipe(...points) {

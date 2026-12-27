@@ -54,6 +54,7 @@ export const kk: DotabAllLabels = {
   copyAddressOf: '{tab} мекенжайын көшіру',
   addressCopied: 'Мекенжай көшірілді',
   addressNotCopied: 'Мекенжайды көшіру мүмкін болмады. Осы жерден көшіріңіз:',
+  address: 'Мекенжай',
   launcherEmpty: 'Ашатын ештеңе жоқ',
   linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };

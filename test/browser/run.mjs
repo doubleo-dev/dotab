@@ -3609,7 +3609,11 @@ const suites = {
     };
     const copyOf = (tabId) => `dt.tab(${JSON.stringify(tabId)}).querySelector('.dotab-tab-strip__copy')`;
     const inView = (page) => page.evaluate(`dt.all('.dotab-tab-strip__copy').filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility === 'visible').map((b) => b.closest('[role="tab"]').dataset.tabId)`);
-    const middle = (page, expression) => page.evaluate(`(() => { const r = ${expression}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    // The button takes no press in the half second after it came to stand where it is (`address.double`).
+    const middle = async (page, expression) => {
+      if (expression.includes('__copy')) await sleep(600);
+      return page.evaluate(`(() => { const r = ${expression}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    };
     const click = async (page, expression, button = 'left') => {
       const [x, y] = await middle(page, expression);
       for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await page.mouse(type, x, y, button === 'middle' ? 4 : 1, button);
@@ -3685,10 +3689,10 @@ const suites = {
     await http.tap(...await middle(http, copyOf('tab-1')));
     await http.waitFor('the note', `!!document.querySelector('.dotab-note input')`);
     await http.frames();
-    const refused = await http.evaluate(`(() => { const f = document.querySelector('.dotab-note input'), n = dt.box(document.querySelector('.dotab-note')); return { value: f.value, selected: f.value.slice(f.selectionStart, f.selectionEnd), focus: document.activeElement === f, inside: n.x >= 0 && n.x + n.w <= innerWidth, done: !!document.querySelector('.dotab-tab-strip__copy--done') }; })()`);
+    const refused = await http.evaluate(`(() => { const f = document.querySelector('.dotab-note input'), n = dt.box(document.querySelector('.dotab-note')); return { value: f.value, selected: f.value.slice(f.selectionStart, f.selectionEnd), focus: document.activeElement === f, name: f.getAttribute('aria-label'), inside: n.x >= 0 && n.x + n.w <= innerWidth, done: !!document.querySelector('.dotab-tab-strip__copy--done') }; })()`);
     const address = `${plain}/counter/tab-1?count=0`;
     rec.check('address.refused', 'where it cannot be copied the address is shown, selected, and the person is told',
-      same(refused, { value: address, selected: address, focus: true, inside: true, done: false }) && await said(http) === 'The address could not be copied. Copy it here:', refused);
+      same(refused, { value: address, selected: address, focus: true, name: 'Address', inside: true, done: false }) && await said(http) === 'The address could not be copied. Copy it here:', refused);
     // Pressed elsewhere it goes as well, and the press does what it does there.
     await http.tap(...await middle(http, `dt.tab('tab-2').querySelector('.dotab-tab-strip__select')`));
     rec.check('address.elsewhere', 'a press elsewhere puts it away and is no less a press', await http.evaluate(`document.querySelector('.dotab-note') === null && dt.windows()[0].active === 'tab-2'`));
@@ -3774,7 +3778,7 @@ const suites = {
     const moves = {};
     for (const kept of [false, true]) {
       const each = await desk({ width: 1300, height: 800 });
-      if (kept) await each.evaluate(`document.documentElement.style.setProperty('--dotab-tab-copy-behind', 'inline-flex')`);
+      if (kept) await each.evaluate(`document.documentElement.style.setProperty('--dotab-tab-copy-behind', '24px')`);
       await each.frames();
       const lefts = () => each.evaluate(`dt.all('.dotab-window[data-window-id="win-1"] [role="tab"], .dotab-window[data-window-id="win-1"] .dotab-launcher').map((e) => Math.round(e.getBoundingClientRect().left))`);
       const before = await lefts();
@@ -3786,13 +3790,78 @@ const suites = {
     rec.check('address.behind-none', 'by default the tab that comes to the front grows by the button, and the tabs between move', moves.false.shown && moves.false.by[1] === -24 && moves.false.by[2] === 0, moves.false);
     rec.check('address.behind-kept', 'where the sheet has a tab behind keep the place, no tab moves and the button is still on the front one alone', moves.true.shown && moves.true.by.every((by) => by === 0), moves.true);
 
+    /* A tab behind comes forward by a press anywhere before its close mark. */
+    const across = async (id, size, kept) => {
+      const each = await desk(size, { names: ['Alpha', 'Beta', 'Gamma'] });
+      if (kept) await each.evaluate(`document.documentElement.style.setProperty('--dotab-tab-copy-behind', '24px')`);
+      await each.frames();
+      const [from, to, y] = await each.evaluate(`(() => { const t = dt.tab('tab-2').getBoundingClientRect(), c = dt.tab('tab-2').querySelector('.dotab-tab-strip__close').getBoundingClientRect(); return [t.left, c.left, t.top + 14]; })()`);
+      const dead = [];
+      // A finger's press beside a close mark is the mark's: the browser takes it for the nearest one.
+      for (let x = from + 1; x < to - (size.touch ? 4 : 0); x += 4) {
+        if (size.touch) await each.tap(x, y); else for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await each.mouse(type, x, y);
+        await each.frames();
+        if ((await windows(each))[0].active !== 'tab-2') dead.push(Math.round(x - from));
+        await each.evaluate(`dt.tab('tab-1').querySelector('.dotab-tab-strip__select').click()`);
+        await each.frames();
+      }
+      rec.check(`address.across-${id}`, 'a press every four pixels across a tab behind, up to its close mark, brings it forward', to - from > 60 && dead.length === 0, { width: to - from, dead });
+      await each.close();
+    };
+    await across('wide', { width: 1300, height: 800 }, false);
+    await across('wide-kept', { width: 1300, height: 800 }, true);
+    await across('narrow', { width: 485, height: 740, touch: true }, false);
+    await across('narrow-mouse', { width: 485, height: 740 }, false);
+
+    /* The second press of a double one, on the button that has just come under the pointer, copies nothing. */
+    for (const [id, size, kept] of [['wide', { width: 1300, height: 800 }, false], ['wide-kept', { width: 1300, height: 800 }, true], ['touch', { width: 1300, height: 800, touch: true }, false], ['narrow', { width: 485, height: 740, touch: true }, false]]) {
+      const each = await desk(size);
+      if (kept) await each.evaluate(`document.documentElement.style.setProperty('--dotab-tab-copy-behind', '24px')`);
+      await each.frames();
+      await each.evaluate(`navigator.clipboard.writeText = (text) => { commanded.push(text); return Promise.resolve(); }`);
+      // Where the button of the tab will stand once it is in front.
+      await each.evaluate(`dt.tab('tab-2').querySelector('.dotab-tab-strip__select').click()`);
+      await each.frames();
+      const [x, y] = await middle(each, copyOf('tab-2'));
+      await each.evaluate(`dt.tab('tab-1').querySelector('.dotab-tab-strip__select').click()`);
+      await each.frames();
+      const button = await each.evaluate(`document.elementFromPoint(${x}, ${y}).className`);
+      const twice = async () => {
+        for (let press = 1; press <= 2; press += 1) {
+          if (size.touch) await each.tap(x, y);
+          else for (const type of ['mousePressed', 'mouseReleased']) await each.mouse(type, x, y, 1, 'left', press);
+        }
+        await each.frames();
+      };
+      await twice();
+      const copied = await each.evaluate('commanded.length'), front = (await windows(each))[0].active;
+      const under = await each.evaluate(`document.elementFromPoint(${x}, ${y}).closest('.dotab-tab-strip__copy') !== null`);
+      await sleep(600);
+      if (size.touch) await each.tap(x, y); else await click(each, copyOf('tab-2'));
+      await each.frames();
+      rec.check(`address.double-${id}`, 'a double press on a name whose place the button takes copies nothing, and a press on the button afterwards does',
+        /__(select|room|title)/.test(button) && front === 'tab-2' && under && copied === 0 && await each.evaluate('commanded.length') === 1, { button, front, under, copied, after: await each.evaluate('commanded.length') });
+      await each.close();
+    }
+    // The same where a close mark pressed twice brings the button of the next tab under it.
+    const closing = await desk({ width: 1300, height: 800 }, { names: ['Alpha', 'Beta', 'Gamma'] });
+    await closing.evaluate(`navigator.clipboard.writeText = (text) => { commanded.push(text); return Promise.resolve(); }`);
+    const hit = await closing.evaluate(`(() => { const b = ${copyOf('tab-1')}.getBoundingClientRect(); return b.x; })()`);
+    await closing.evaluate(`dt.tab('tab-2').querySelector('.dotab-tab-strip__select').click()`);
+    await closing.frames();
+    await closing.evaluate(`dt.tab('tab-1').querySelector('.dotab-tab-strip__close').click()`);
+    const own = await closing.evaluate(`new Promise((done) => requestAnimationFrame(() => done((() => { const r = ${copyOf('tab-2')}.getBoundingClientRect(); return [r.x + 12, r.y + 13]; })())))`);
+    for (const type of ['mousePressed', 'mouseReleased']) await closing.mouse(type, ...own);
+    rec.check('address.after-close', 'nor does a press that follows at once on a tab closed beside it', await closing.evaluate('commanded.length') === 0, hit);
+    await closing.close();
+
     /* A program without addresses, and one whose function fails. */
     for (const query of ['?narrow=divide', '?address=throws&narrow=divide']) {
-      const none = await desk({ width: 1300, height: 800 }, { query });
+      const none = await desk({ width: 485, height: 740 }, { query });
       await none.evaluate(`dt.tab('tab-1').focus()`);
       await none.press('F10', { shift: true });
       await none.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="tab"]')`);
-      rec.check(`address.without${query.includes('throws') ? '-throws' : ''}`, 'no button, no entry, no word of it', await none.evaluate(`!document.querySelector('.dotab-tab-strip__copy, [data-menu-item="copy-address"]') && !dt.tab('tab-1').hasAttribute('aria-label')`));
+      rec.check(`address.without${query.includes('throws') ? '-throws' : ''}`, 'no button, no entry, no word of it and no class', await none.evaluate(`!document.querySelector('.dotab-tab-strip__copy, .dotab-tab-strip--copy-places, .dotab-tab-strip--no-copy, .dotab-tab-strip__tab--addressed, [data-menu-item="copy-address"]') && !dt.tab('tab-1').hasAttribute('aria-label') && (${query.includes('address')} || !document.querySelector('.dotab-desk__said'))`));
       quiet(none, 'address.without');
       await none.close();
     }

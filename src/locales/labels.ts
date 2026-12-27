@@ -96,6 +96,8 @@ export interface DotabExtraLabels {
   readonly copyAddressOf: string;
   readonly addressCopied: string;
   readonly addressNotCopied: string;
+  /** The field that then holds the address. */
+  readonly address: string;
   /** A launcher of a program's own entries (`LauncherOptions`) that has none to list. */
   readonly launcherEmpty: string;
   /**
@@ -179,6 +181,7 @@ export const DEFAULT_EXTRA_LABELS: DotabExtraLabels = {
   copyAddressOf: 'Copy the address of {tab}',
   addressCopied: 'Address copied',
   addressNotCopied: 'The address could not be copied. Copy it here:',
+  address: 'Address',
   launcherEmpty: 'Nothing to open',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

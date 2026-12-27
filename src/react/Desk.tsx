@@ -718,6 +718,7 @@ export function Desk(props: DeskProps) {
       {copy !== null && noteAt !== null && (
         <AddressNote
           message={copy.copied ? labels.addressCopied : labels.addressNotCopied}
+          fieldName={labels.address}
           address={copy.copied ? null : copy.address}
           anchor={noteAt}
           onClose={(restoreFocus) => {

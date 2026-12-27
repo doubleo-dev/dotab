@@ -48,6 +48,8 @@ export interface AddressCopy {
 
 export interface AddressNoteProps {
   readonly message: string;
+  /** What the field with the address is called: the message itself is said by the desk's live region. */
+  readonly fieldName: string;
   /** The address to copy by hand; `null` for a note that only says that it was copied. */
   readonly address: string | null;
   readonly anchor: PlacementRect;
@@ -59,7 +61,7 @@ export interface AddressNoteProps {
  * The note beside a control that copied an address: that it was copied, where the control itself is
  * gone (an entry of a menu); or that it was not, with the address selected for the person to copy.
  */
-export function AddressNote({ message, address, anchor, onClose }: AddressNoteProps) {
+export function AddressNote({ message, fieldName, address, anchor, onClose }: AddressNoteProps) {
   const noteRef = useRef<HTMLDivElement | null>(null);
   const fieldRef = useRef<HTMLInputElement | null>(null);
   const [placement, setPlacement] = useState<MenuPlacement | null>(null);
@@ -99,7 +101,7 @@ export function AddressNote({ message, address, anchor, onClose }: AddressNotePr
     >
       {/* Said by the desk's own live region; here it is only read. */}
       <span aria-hidden="true">{message}</span>
-      {address !== null && <input ref={fieldRef} className="dotab-note__address" type="text" readOnly value={address} aria-label={message} />}
+      {address !== null && <input ref={fieldRef} className="dotab-note__address" type="text" readOnly value={address} aria-label={fieldName} />}
     </div>,
     document.body,
   );
