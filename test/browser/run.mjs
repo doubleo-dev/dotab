@@ -3663,6 +3663,127 @@ const suites = {
     quiet(page, 'plain');
     await page.close();
   },
+
+  /** The file viewer by itself: zoom about a point, one page at a time, the keys, the fingers, a sound. */
+  async viewer() {
+    const state = (page) => page.evaluate(`(() => {
+      const room = document.querySelector('.dotab-viewer__room'), bar = document.querySelector('.dotab-viewer__bar');
+      return { number: document.querySelector('.dotab-viewer__number')?.value, zoom: parseInt(document.querySelector('.dotab-viewer__zoom')?.selectedOptions[0].textContent, 10),
+        look: viewerDemo.viewer.look(), top: Math.round(room.scrollTop), canvases: document.querySelectorAll('.dotab-viewer__page canvas').length, over: bar.scrollWidth - bar.clientWidth };
+    })()`);
+    const at = (page, x, y) => page.evaluate(`(() => {
+      const all = [...document.querySelectorAll('.dotab-viewer__page, .demo-section')], here = all.findIndex((one) => { const box = one.getBoundingClientRect(); return box.top <= ${y} && box.bottom > ${y}; });
+      const box = all[here].getBoundingClientRect(); return [here, (${x} - box.left) / box.width, (${y} - box.top) / box.height];
+    })()`);
+    const stays = (a, b) => a[0] === b[0] && near(a[1], b[1], 0.01) && near(a[2], b[2], 0.01);
+    const wheel = (page, deltaY, ctrl = false) => page.wheel(300, 300, deltaY, { ctrl });
+    const show = async (path, size) => {
+      const page = await chrome.newPage(size);
+      await page.navigate(demo.base + path, '.dotab-viewer__room');
+      return page;
+    };
+    const told = (page, command) => page.evaluate(`viewerDemo.viewer.do(${JSON.stringify(command)})`);
+    const ready = (page) => page.evaluate('viewerDemo.viewer.ready.then((stands) => stands.pages)');
+
+    for (const [mode, width] of [['all', 300], ['one', 300], ['all', 343], ['one', 343], ['all', 900]]) {
+      const page = await show(`/viewer.html?mode=${mode}&lang=ko`, { width, height: 520, touch: width < 900 });
+      await ready(page);
+      rec.check(`viewer.bar.${mode}.${width}`, 'the bar holds all its parts', (await state(page)).over <= 0, await state(page));
+      await page.close();
+    }
+
+    for (const kind of ['pages', 'elements']) {
+      const page = await show(`/viewer.html?kind=${kind}&pages=30`, { width: 900, height: 520 });
+      rec.check(`viewer.${kind}.ready`, 'the viewer says how many pages stand', await ready(page) === 30);
+      await told(page, { page: 9 });
+      await sleep(250);
+      const before = await at(page, 300, 300);
+      const from = (await state(page)).zoom;
+      for (let turn = 0; turn < 4; turn += 1) await wheel(page, -100, true);
+      await sleep(400);
+      const after = await at(page, 300, 300);
+      const zoomed = await state(page);
+      rec.check(`viewer.${kind}.wheel`, 'Ctrl and the wheel make it a tenth larger at each notch', near(zoomed.zoom, from * Math.exp(0.4), 2), { from, zoomed });
+      rec.check(`viewer.${kind}.point`, 'the place under the pointer stays there', stays(before, after), { before, after });
+      if (kind === 'pages') {
+        const last = await page.evaluate('viewerDemo.seen.drawn.at(-1)');
+        rec.check('viewer.pages.sharp', 'the pages are drawn at the size the gesture ended with', near(last[1], zoomed.zoom / 100, 0.02), last);
+        rec.check('viewer.pages.kept', 'a few pages hold a drawing, not thirty', zoomed.canvases >= 1 && zoomed.canvases <= 6, zoomed);
+      } else {
+        rec.check('viewer.elements.laid', 'the stretch of the gesture is gone', await page.evaluate(`document.querySelector('.dotab-viewer__sheet').style.transform`) === '');
+      }
+      await told(page, 'fit-page');
+      await told(page, { page: 9 });
+      await told(page, 'one');
+      await sleep(200);
+      rec.check(`viewer.${kind}.one`, 'one page at a time keeps the page', (await state(page)).number === '9' && (await page.evaluate(`[...document.querySelectorAll('.dotab-viewer__page, .demo-section')].filter((one) => one.offsetHeight > 0).length`)) === 1, await state(page));
+      await page.evaluate(`document.querySelector('.dotab-viewer__room').focus()`);
+      await page.press('ArrowRight');
+      await page.press('ArrowDown');
+      await page.press('ArrowLeft');
+      rec.check(`viewer.${kind}.keys`, 'the arrows turn a page that stands whole', (await state(page)).number === '10', await state(page));
+      await told(page, 'actual');
+      await sleep(300);
+      await wheel(page, 2000);
+      await sleep(50);
+      await wheel(page, 100);
+      await sleep(150);
+      rec.check(`viewer.${kind}.end`, 'the turn that brought a larger page to its end does not leave it', (await state(page)).number === '10', await state(page));
+      await sleep(500);
+      await wheel(page, 100);
+      await sleep(150);
+      rec.check(`viewer.${kind}.fresh`, 'a fresh one shows the next page from its top', (await state(page)).number === '11' && (await state(page)).top === 0, await state(page));
+      rec.check(`viewer.${kind}.told`, 'the program is told what was chosen', same(await page.evaluate('viewerDemo.seen.looks.at(-1)'), { mode: 'one', zoom: 1 }));
+      await page.evaluate(`(() => { const field = document.querySelector('.dotab-viewer__number'); field.focus(); field.value = '999'; field.dispatchEvent(new Event('input')); field.dispatchEvent(new Event('change')); })()`);
+      rec.check(`viewer.${kind}.typed`, 'a number past the last page shows the last', (await state(page)).number === '30', await state(page));
+      await page.evaluate(`document.querySelector('[data-act="print"]').click()`);
+      rec.check(`viewer.${kind}.print`, 'print is the program\'s', await page.evaluate('viewerDemo.seen.printed') === 1);
+      await page.evaluate('viewerDemo.viewer.destroy()');
+      rec.check(`viewer.${kind}.gone`, 'nothing of it is left', await page.evaluate(`document.getElementById('viewer').outerHTML`) === '<div id="viewer" class=""></div>');
+      quiet(page, `viewer.${kind}`);
+      await page.close();
+    }
+
+    const pinched = await show('/viewer.html?mode=one&zoom=page', { width: 485, height: 650, touch: true });
+    await ready(pinched);
+    const whole = (await state(pinched)).zoom;
+    await pinched.pinch([[200, 300], [260, 300]], [[185, 300], [275, 300]], [[170, 300], [290, 300]]);
+    await sleep(300);
+    rec.check('viewer.pinch', 'two fingers twice as far apart make it twice as large', near((await state(pinched)).zoom, whole * 2, 2), { whole, now: await state(pinched) });
+    await told(pinched, 'fit-page');
+    await pinched.swipe([300, 300], [250, 302], [200, 304]);
+    rec.check('viewer.swipe', 'a finger to the left shows the next page', (await state(pinched)).number === '2', await state(pinched));
+    quiet(pinched, 'viewer.touch');
+    await pinched.close();
+
+    const more = await show('/viewer.html?pages=3&of=9&fails=1', { width: 900, height: 1500 });
+    rec.check('viewer.count', 'the file\'s own number of pages is told', await ready(more) === 9);
+    await sleep(300);
+    rec.check('viewer.failed', 'a later page that fails says so in its place', await more.evaluate(`document.querySelector('.dotab-viewer__page--failed').textContent`) === 'This page could not be drawn.');
+    rec.check('viewer.more', 'after the last page shown stands how many there are', await more.evaluate(`document.querySelector('.dotab-viewer__more').textContent`) === 'The first 3 pages are shown. This file has 9.');
+    await more.close();
+    const none = await show('/viewer.html?fails=0', { width: 900, height: 520 });
+    rec.check('viewer.refused', 'a first page that fails refuses the document', await none.evaluate(`viewerDemo.viewer.ready.then(() => 'stands', (error) => error.message)`) === 'this page is asked to fail');
+    await none.close();
+
+    const media = await show('/viewer.html?kind=media', { width: 700, height: 420 });
+    await ready(media);
+    const sound = () => media.evaluate(`(({ paused, currentTime, muted, volume }) => ({ paused, currentTime, muted, volume }))(document.querySelector('audio'))`);
+    rec.check('viewer.media.waits', 'nothing plays by itself', (await sound()).paused);
+    await media.evaluate(`document.querySelector('.dotab-viewer__room').focus()`);
+    await media.press('End');
+    await media.press('ArrowLeft');
+    await media.press('ArrowDown');
+    rec.check('viewer.media.keys', 'the keys move the place and the level', (await sound()).currentTime === 0 && near((await sound()).volume, 0.9, 0.001), await sound());
+    await media.evaluate(`document.querySelector('[data-act="play"]').click()`);
+    await sleep(500);
+    rec.check('viewer.media.plays', 'the button plays, and is then the one that pauses', !(await sound()).paused && await media.evaluate(`document.querySelector('[data-act="play"]').title`) === 'Pause', await sound());
+    await told(media, 'mute');
+    await told(media, 'pause');
+    rec.check('viewer.media.told', 'and so do the commands', (await sound()).muted && (await sound()).paused, await sound());
+    quiet(media, 'viewer.media');
+    await media.close();
+  },
 };
 
 const asked = process.argv.slice(2);

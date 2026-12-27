@@ -161,7 +161,7 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   // A finger in place of a mouse: `(pointer: coarse)` matches, and `tap` and `swipe` press with it.
-  if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
 
   const page = {
     /** Every exception, console error or warning, and failed load since the page was made (or since `forget`). */
@@ -207,9 +207,10 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       await sleep(120);
       await page.frames();
     },
-    async navigate(url) {
+    /** Opens `url` and waits for its desk, or for what `stands` names in a page without one. */
+    async navigate(url, stands = '.dotab-desk .dotab-window') {
       await send('Page.navigate', { url });
-      await page.waitFor('the desk', `document.readyState === 'complete' && !!document.querySelector('.dotab-desk .dotab-window')`, 20000);
+      await page.waitFor(stands, `document.readyState === 'complete' && !!document.querySelector('${stands}')`, 20000);
       await page.evaluate(TOOLKIT);
       await page.frames();
     },
@@ -223,6 +224,18 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
     /** A press of the real mouse at a point of the viewport, by its main button or the one named. */
     async mouse(type, x, y, buttons = 1, button = 'left') {
       await send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
+    },
+    /** A turn of the wheel at a point, with Ctrl held when asked. */
+    async wheel(x, y, deltaY, { ctrl = false } = {}) {
+      await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY, modifiers: ctrl ? 2 : 0 });
+    },
+    /** Two fingers put down and moved: each step holds where both are. */
+    async pinch(...steps) {
+      const points = (step) => step.map(([x, y], id) => ({ x, y, id }));
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(steps[0]) });
+      for (const step of steps.slice(1)) await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(step) });
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.frames();
     },
     /** A finger put down at a point, moved through others and lifted; `tap` for one that does not move. */
     async swipe(...points) {
