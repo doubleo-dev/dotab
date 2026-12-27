@@ -1,8 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { useDotabLabels } from './context.tsx';
-import { useRefresh } from './tab.tsx';
+import { refreshTabs, tabsInView, type RefreshTab, type RefreshedTabs } from '../core/refresh.ts';
+import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
 import type { Theme } from '../theme.ts';
+import { useDotab, useDotabLabels } from './context.tsx';
+import { useRefresh } from './tab.tsx';
+import { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 
 /* ── The frame ───────────────────────────────────────────────────────────────────────────────── */
 
@@ -148,7 +151,7 @@ export function TopBarSelect({ label, value, options, onChange }: TopBarSelectPr
  * The square button of the bar's right end: a glyph, a name for it, and what a press does. The
  * theme toggle and the refresh button are two of these.
  */
-export function TopBarButton({ glyph, label, title, onClick, disabled, pressed, testId }: {
+export function TopBarButton({ glyph, label, title, onClick, disabled, busy, pressed, testId }: {
   readonly glyph: ReactNode;
   /** The button's name, for a screen reader. */
   readonly label: string;
@@ -156,6 +159,11 @@ export function TopBarButton({ glyph, label, title, onClick, disabled, pressed, 
   readonly title?: string;
   readonly onClick: () => void;
   readonly disabled?: boolean;
+  /**
+   * What a press began is still under way: the button says so and takes no press meanwhile, but keeps
+   * the focus, which a disabled one loses.
+   */
+  readonly busy?: boolean;
   /** For a button that is a toggle: whether it is on. It is then drawn in the accent. */
   readonly pressed?: boolean;
   readonly testId?: string;
@@ -164,9 +172,11 @@ export function TopBarButton({ glyph, label, title, onClick, disabled, pressed, 
     <button
       type="button"
       className="dotab-topbar__button"
-      onClick={onClick}
+      onClick={busy ? undefined : onClick}
       disabled={disabled}
       aria-label={label}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || undefined}
       aria-pressed={pressed}
       title={title ?? label}
       data-testid={testId}
@@ -251,5 +261,86 @@ export function RefreshButton({ onRefresh }: { readonly onRefresh?: () => void }
       disabled={refreshing}
       testId="dotab-refresh"
     />
+  );
+}
+
+/** What `RefreshTabsButton` takes: the program's hook, and what it reads again beside the tabs. */
+export interface RefreshTabsButtonProps<S = unknown> {
+  /** Has one tab read what it shows again; see `RefreshTab`. Without it there is no button. */
+  readonly refreshTab?: RefreshTab<S>;
+  /** Called once a press, for what the program shows outside the tabs (the state of its servers, say). */
+  readonly onRefresh?: () => void;
+  /** The query below which the desk is one strip, when `Desk` was handed another (or `null`). */
+  readonly collapseQuery?: string | null;
+}
+
+/** How long, in milliseconds, what became of a press stands under the button. */
+const REFRESHED_SAID_MS = 6000;
+
+/** What became of the tabs, in words: only what there is to say. */
+function refreshedWords(done: RefreshedTabs, labels: DotabAllLabels): string {
+  const parts = [[labels.tabsRefreshed, done.refreshed], [labels.tabsHeld, done.held], [labels.tabsFailed, done.failed]] as const;
+  const said = parts.filter(([, ids]) => ids.length > 0).map(([word, ids]) => formatLabel(word, { count: ids.length }));
+  return said.join(' ') || labels.noTabsToRefresh;
+}
+
+/**
+ * Has every tab in view read again what it shows, at the far right of the bar: the tab in front of each
+ * window, through the program's own `refreshTab`, and no tab behind another. It is busy while they
+ * read, takes no second press meanwhile, and then says under itself, and to a screen reader, how many
+ * were refreshed, held back or failed. It belongs inside the `DotabProvider`.
+ */
+export function RefreshTabsButton<S = unknown>({ refreshTab, onRefresh, collapseQuery = COLLAPSE_MEDIA_QUERY }: RefreshTabsButtonProps<S>) {
+  const labels = useDotabLabels();
+  const { session } = useDotab<S>();
+  const collapsed = useViewportCollapsed(collapseQuery);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState('');
+  const running = useRef(false);
+
+  useEffect(() => {
+    if (said === '') return;
+    const timer = window.setTimeout(() => setSaid(''), REFRESHED_SAID_MS);
+    return () => window.clearTimeout(timer);
+  }, [said]);
+
+  if (refreshTab === undefined) return null;
+  const hook = refreshTab;
+
+  async function press() {
+    // The state is drawn a moment later than a second press may come.
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setSaid('');
+    // One whole turn of the glyph, however fast the tabs were.
+    const turned = new Promise<void>((done) => { window.setTimeout(done, REFRESH_REST_MS); });
+    try {
+      onRefresh?.();
+    } finally {
+      const done = await refreshTabs(tabsInView(session, { collapsed }), hook);
+      await turned;
+      running.current = false;
+      setBusy(false);
+      setSaid(refreshedWords(done, labels));
+    }
+  }
+
+  return (
+    <span className="dotab-refresh-tabs">
+      <TopBarButton
+        glyph={(
+          <svg className="dotab-refresh-tabs__glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d="M13 8a5 5 0 1 1-1.46-3.54L13 5.9M13 2.6v3.3H9.7" />
+          </svg>
+        )}
+        label={labels.refreshTabs}
+        title={busy ? labels.refreshing : labels.refreshTabs}
+        onClick={() => void press()}
+        busy={busy}
+        testId="dotab-refresh-tabs"
+      />
+      <span className="dotab-refresh-tabs__said" role="status">{said}</span>
+    </span>
   );
 }

@@ -90,6 +90,16 @@ export interface DotabExtraLabels {
   /** A launcher of a program's own entries (`LauncherOptions`) that has none to list. */
   readonly launcherEmpty: string;
   /**
+   * The button that has every tab in view read again (`RefreshTabsButton`), and what is said once it
+   * has: how many tabs were read, were left as they are since a person is typing in them, and could not be
+   * read (`{count}` in each), or that no tab was in view.
+   */
+  readonly refreshTabs: string;
+  readonly tabsRefreshed: string;
+  readonly tabsHeld: string;
+  readonly tabsFailed: string;
+  readonly noTabsToRefresh: string;
+  /**
    * The names a new link group is given, one for each of the eight tints in order (Amber, Cyan,
    * Violet, Lime, Rose, Slate, Teal, Coral in English). A group keeps the name it was given when
    * the language changes, and a person may rename it.
@@ -167,5 +177,10 @@ export const DEFAULT_EXTRA_LABELS: DotabExtraLabels = {
   shortenWindow: 'Make shorter',
   resizeWindow: 'Size of {window}',
   launcherEmpty: 'Nothing to open',
+  refreshTabs: 'Refresh the tabs in view',
+  tabsRefreshed: 'Tabs refreshed: {count}.',
+  tabsHeld: 'Left as they are, being edited: {count}.',
+  tabsFailed: 'Could not be refreshed: {count}.',
+  noTabsToRefresh: 'No tab to refresh.',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

@@ -15,6 +15,7 @@ export type { DeskProps, HeadingLinkControl } from './Desk.tsx';
 
 export {
   REFRESH_TOPIC,
+  tabRefreshTopic,
   useAnnounce,
   useLinkedState,
   useRefresh,
@@ -32,6 +33,7 @@ export {
   Brand,
   LocaleSwitch,
   RefreshButton,
+  RefreshTabsButton,
   ThemeToggle,
   TopBar,
   TopBarButton,
@@ -39,7 +41,7 @@ export {
   TopBarItem,
   TopBarSelect,
 } from './TopBar.tsx';
-export type { AppFrameProps, BrandProps, LocaleSwitchProps, TopBarProps, TopBarSelectProps } from './TopBar.tsx';
+export type { AppFrameProps, BrandProps, LocaleSwitchProps, RefreshTabsButtonProps, TopBarProps, TopBarSelectProps } from './TopBar.tsx';
 export { useTheme } from './theme.ts';
 export { THEME_STORAGE_KEY, applyTheme, currentTheme, readStoredTheme, storeTheme, toggleTheme } from '../theme.ts';
 export type { Theme, ThemeOptions } from '../theme.ts';

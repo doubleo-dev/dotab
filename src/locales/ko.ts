@@ -51,5 +51,10 @@ export const ko: DotabAllLabels = {
   shortenWindow: '낮추기',
   resizeWindow: '{window} 크기',
   launcherEmpty: '열 수 있는 항목이 없습니다',
+  refreshTabs: '보이는 탭 새로 고침',
+  tabsRefreshed: '탭 {count}개를 새로 고쳤습니다.',
+  tabsHeld: '입력 중인 탭 {count}개는 그대로 두었습니다.',
+  tabsFailed: '탭 {count}개는 새로 고치지 못했습니다.',
+  noTabsToRefresh: '새로 고칠 탭이 없습니다.',
   linkGroupNames: ['호박', '하늘', '보라', '연두', '장미', '회색', '청록', '산호'],
 };

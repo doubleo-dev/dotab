@@ -5,6 +5,29 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## Unreleased
+
+The bar may end with a button that refreshes the tabs in view, the same in every program.
+
+Added:
+
+- `RefreshTabsButton` (React) and `refreshTab`, `onRefresh` and `outside.refresh` of `mountDesk`: a button
+  that has the tab in front of each window read again, through one hook of the program's (`RefreshTab`:
+  `'refreshed'`, `'held'` for a tab with something unfinished in it, `'failed'`), and no tab behind
+  another. It is busy meanwhile (its arrow turns, unless the person asked for less motion), takes no
+  second press, keeps the focus, and says how many tabs were refreshed, held back or failed
+- `tabsInView` and `refreshTabs`, the command itself (at most eight tabs at once, each for at most twenty
+  seconds; it never rejects), and `MountedDesk.refreshTabsInView()`
+- `tabRefreshTopic(tabId)`: announced, it raises `useRefresh().generation` inside that tab alone
+- `busy` of `TopBarButton`, and the look of a bar button that carries `aria-busy="true"`
+- five words of `DotabExtraLabels` (`refreshTabs`, `tabsRefreshed`, `tabsHeld`, `tabsFailed`,
+  `noTabsToRefresh`); the Vietnamese, Uzbek and Kazakh ones have not been read by anybody who speaks
+  the language
+
+What a program does: nothing, unless it wants the button; `RefreshButton` is as it was. "The refresh of
+the tabs in view" in `docs/adopting.md` says how to take it up, and what the CELLTRACE application would
+change.
+
 ## 4.4.0 (2026-12-27)
 
 A division made for an item beside its list follows the shape of its room and no longer turns

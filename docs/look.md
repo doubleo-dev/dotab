@@ -260,13 +260,15 @@ script but the theme's:
 The bar is 48 pixels high. At 767 pixels and narrower it wraps what does not fit onto a second line at the
 right, drops `dotab-topbar__identity`, and hides a `dotab-topbar__label` from sight while keeping
 it for a screen reader. By custom the bar ends with the theme toggle, the language switch and,
-last, the refresh.
+last, the refresh: of the tabs in view (`RefreshTabsButton`), or of everything that reads
+(`RefreshButton`).
 
 | Class | What it is |
 |---|---|
 | `dotab-frame`, `__skip-link`, `__content` | The column that fills the viewport (what is in view of it: `100dvh`, so on a phone the page does not scroll by the height of the browser's bar), its first link, and the content under the bar. |
-| `dotab-topbar`, `__spacer`, `__item`, `__item--none`, `__label`, `__identity`, `__button` | The bar; what pushes the items to the right; a plain item (fainter with `--none`, when there is nothing to name); a small label before a select; who is signed in; a square button, drawn in the accent while it carries `aria-pressed="true"`. Written as links (`a.dotab-brand`, `a.dotab-topbar__identity`, as a page rendered on a server may), the brand and who is signed in are targets of at least 24 pixels, their words where they were. |
+| `dotab-topbar`, `__spacer`, `__item`, `__item--none`, `__label`, `__identity`, `__button` | The bar; what pushes the items to the right; a plain item (fainter with `--none`, when there is nothing to name); a small label before a select; who is signed in; a square button, drawn in the accent while it carries `aria-pressed="true"` or, for as long as what a press began is under way, `aria-busy="true"` (with `aria-disabled="true"`: it keeps the focus, which a disabled button loses). Written as links (`a.dotab-brand`, `a.dotab-topbar__identity`, as a page rendered on a server may), the brand and who is signed in are targets of at least 24 pixels, their words where they were. |
 | `dotab-brand`, `__mark`, `__name`, `__logo` | The program's mark: a short mark in a filled box and its name, or a logo 22 pixels high. |
+| `dotab-refresh-tabs`, `__glyph`, `__said` | The refresh of the tabs in view (`RefreshTabsButton`, or `outside.refresh` of `mountDesk`): the place of its square button, the arrow that turns while the tabs read (and stands still for somebody who asked for less motion), and the line under it that says what became of them. |
 | `dotab-locale-switch`, `--compact`, `__label` | The language switch; on the bar the compact form, the select alone. |
 
 ## The controls

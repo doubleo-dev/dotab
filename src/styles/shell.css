@@ -187,6 +187,52 @@ a.dotab-topbar__identity {
   color: var(--dotab-accent-strong);
   border-color: var(--dotab-accent);
 }
+/* The refresh of the tabs in view: its glyph, drawn so that it turns about its own middle while the tabs
+   read, and what became of them, on a line under the button that takes no press. */
+.dotab-refresh-tabs {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.dotab-refresh-tabs__glyph {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dotab-topbar__button[aria-busy='true'] {
+  color: var(--dotab-accent-strong);
+  cursor: progress;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dotab-topbar__button[aria-busy='true'] .dotab-refresh-tabs__glyph {
+    animation: dotab-turn 0.8s linear infinite;
+  }
+}
+@keyframes dotab-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.dotab-refresh-tabs__said:not(:empty) {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 16px));
+  padding: 5px 8px;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border-strong);
+  border-radius: var(--dotab-radius);
+  box-shadow: var(--dotab-shadow-menu);
+  color: var(--dotab-text);
+  font-size: 13px;
+  pointer-events: none;
+}
 /* A button of the controls set on the bar (a small one, say) is a target of at least 24 pixels. */
 .dotab-topbar .dotab-button {
   min-height: 24px;

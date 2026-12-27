@@ -280,6 +280,17 @@ reader always fetches the truth itself.
 The top bar's refresh button announces one reserved topic, and `useRefresh().generation` is its
 version: a page that missed an event comes back current without a reload of the browser.
 
+The other refresh is of **the tabs in view** alone: `refreshTabs(tabsInView(session), hook)`, the
+button `RefreshTabsButton`, or, without React, `refreshTab` and `outside.refresh` of `mountDesk`. It
+asks the tab in front of each window, and none behind another, through one hook of the program's
+(`RefreshTab`), at most eight at once and each for at most twenty seconds, and says how many were
+refreshed, held back or failed. The hook knows the program's tabs; what it owes them is that nothing a
+person typed is lost: a tab with something unfinished in it is left as it is and answers `'held'`. In a
+program whose surfaces read by `useRefresh().generation` the hook is one line,
+`(tab) => topics.announce(tabRefreshTopic(tab.id))`, which raises that number inside that tab alone; it
+answers at once, so "refreshed" then says that the tab was asked. A hook that returns the promise of
+the read says when it is over, and that it failed.
+
 Only what is announced in the page is seen. Carrying a change made elsewhere is the program's
 part: announce the topic when its server says so, from wherever that is heard
 (`pageTopics().announce('tasks')` needs no component). The page has one bus, which every

@@ -51,5 +51,11 @@ export const kk: DotabAllLabels = {
   shortenWindow: 'Аласарту',
   resizeWindow: '{window} өлшемі',
   launcherEmpty: 'Ашатын ештеңе жоқ',
+  // These five are read by nobody who speaks the language yet.
+  refreshTabs: 'Көрініп тұрған қойындыларды жаңарту',
+  tabsRefreshed: 'Жаңартылған қойындылар: {count}.',
+  tabsHeld: 'Өңделіп жатқандықтан қалдырылған қойындылар: {count}.',
+  tabsFailed: 'Жаңартылмаған қойындылар: {count}.',
+  noTabsToRefresh: 'Жаңартатын қойынды жоқ.',
   linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };
