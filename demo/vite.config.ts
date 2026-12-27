@@ -20,6 +20,7 @@ export default defineConfig({
       { find: /^dotab\/core$/, replacement: path.join(source, 'core/index.ts') },
       { find: /^dotab\/react$/, replacement: path.join(source, 'react/index.ts') },
       { find: /^dotab\/vanilla$/, replacement: path.join(source, 'vanilla/index.ts') },
+      { find: /^dotab\/viewer$/, replacement: path.join(source, 'viewer/index.ts') },
       { find: /^dotab$/, replacement: path.join(source, 'index.ts') },
     ],
   },
@@ -29,7 +30,8 @@ export default defineConfig({
     outDir: path.join(here, 'dist'),
     emptyOutDir: true,
     sourcemap: true,
-    // Two pages: the React program, and the same desk in a page with no React of its own.
-    rollupOptions: { input: { index: path.join(here, 'index.html'), vanilla: path.join(here, 'vanilla.html') } },
+    // Three pages: the React program, the same desk in a page with no React of its own, and the
+    // file viewer by itself.
+    rollupOptions: { input: { index: path.join(here, 'index.html'), vanilla: path.join(here, 'vanilla.html'), viewer: path.join(here, 'viewer.html') } },
   },
 });

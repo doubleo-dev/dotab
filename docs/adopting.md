@@ -124,6 +124,61 @@ whole (the geometry of a floating panel, say). A rule tying such a value to the 
 is docked exactly when its tab is open) goes in the provider's `reconcile`, which runs after every
 operation.
 
+## A file viewer
+
+`dotab/viewer` is the bar, the keys, the wheel and the fingers over a file; the program reads the file and
+draws it. It needs no React and nothing of the desk but the tokens, so a page that holds a viewer alone, in a
+sandboxed frame say, loads its script and two sheets.
+
+```ts
+import 'dotab/styles/tokens.css';
+import 'dotab/styles/viewer.css';
+import { mountViewer, readViewerLook, viewerLabelsFor } from 'dotab/viewer';
+
+const viewer = mountViewer(element, {
+  kind: 'pages',
+  pages: [{ width: 794, height: 1123 }],
+  draw: (page, scale) => drawPage(page, scale), // an ImageBitmap or a canvas, `scale` pixels for a CSS pixel
+}, {
+  labels: viewerLabelsFor('ko'),
+  look: readViewerLook(kept),
+  onLook: (look) => keep(look),
+  print: () => printFile(),
+});
+const { pages, shown } = await viewer.ready; // refused where nothing can be shown
+```
+
+- **Three kinds of document.** `pages` are drawn as they come into view and given back when they are far; a
+  picture is a document of one page. `elements` is an element the browser lays out, scaled as a whole: a gesture
+  stretches it and lays it out once at its end; name its `pages` to have one at a time, and call
+  `refresh()` when some have come or gone. `media` is a video or an audio element the program made; it never plays
+  by itself, and one the browser cannot play says so.
+- **What `draw` gives is the viewer's from then on.** A program makes a new canvas or bitmap for each call and
+  neither keeps nor uses it again: the viewer empties it when the page is far away, which is what gives its memory
+  back. One page is asked for at a time, and one that takes longer than `drawTime` (30 seconds) says that it could
+  not be drawn; the call itself is not ended, so what a program can end by itself (a worker, say) it ends sooner.
+- **The text over a page.** `text` fills a layer over the page once for each drawing. At a high zoom a page is not
+  drawn again, since no canvas grows without end, and `text` is not called either: a layer that sizes itself by
+  `var(--dotab-viewer-scale)`, the scale in force, which each page carries, stays over its words; one that sizes
+  itself by the number it was given does not.
+- **What a file may cost.** `maxPixels` bounds all drawings that stand at once, at four bytes a pixel (64 million,
+  256 MB, where none is named): name what the program can spare in one tab. What is farthest goes first; where the
+  pages in view alone would take more, they are drawn less sharp: the viewer says so in the zoom's
+  tooltip and once to a screen reader, and `look()` and `onLook` tell the program (`softer`). A scroll or a
+  resize can change it, and `onLook` speaks of a choice alone: a program that wants it as it stands asks `look()`. `maxPages` (2,000) bounds the pages laid out: the
+  viewer says after the last one how many the file has, and `ready` tells the program (`shown` of `pages`).
+  A program that must read a page to know its size reads no more than it allows here.
+- **Where nothing can be shown** `ready` is refused, and it always settles once the viewer is on the screen: with a
+  `ViewerRefusal` whose `reason` is `empty`, `size` (one that is no positive number), `time` or `gone`, or with the
+  error of the program's own `draw` for the first page, or of the media.
+- **Where the keys are heard** is the viewer's own element, or what `keys` names: the window, for a page that is
+  a viewer alone. Ctrl with the wheel, `+`, `-` or `0` over the viewer is the viewer's and no longer zooms the
+  browser's page; elsewhere it still does.
+- **A viewer in another window** is told by `do(command)`. Read what comes from there with `isViewerCommand` and
+  `readViewerLook`, which let nothing else through.
+- **What stays the program's:** reading a file, what reading and drawing it may take beyond the
+  drawings' own memory, where a stranger's file may be read, saving it, and printing.
+
 ## Coming from the CELLTRACE application's shell
 
 dotab is that shell made generic. What follows is for the day the application takes dotab in

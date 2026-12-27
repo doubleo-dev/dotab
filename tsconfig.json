@@ -36,6 +36,9 @@
       "dotab/vanilla": [
         "./src/vanilla/index.ts"
       ],
+      "dotab/viewer": [
+        "./src/viewer/index.ts"
+      ],
       "dotab/react": [
         "./src/react/index.ts"
       ]

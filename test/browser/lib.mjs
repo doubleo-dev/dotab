@@ -35,7 +35,20 @@ export async function serveDemo() {
   if (!existsSync(join(DIST, 'index.html'))) {
     throw new Error('the demo is not built: run `npm run demo:build` first');
   }
+  let told = () => {};
   const server = createServer((request, response) => {
+    // The viewer's own checks, which run inside a page and so in any browser (viewer-checks.js).
+    if (request.method === 'POST' && request.url === '/viewer-checks') {
+      let body = '';
+      request.on('data', (piece) => { body += piece; });
+      request.on('end', () => { response.end(); told(JSON.parse(body)); });
+      return;
+    }
+    if (request.url?.split('?')[0] === '/viewer-checks.js') {
+      response.writeHead(200, { 'content-type': CONTENT_TYPES['.js'], 'cache-control': 'no-store' });
+      response.end(readFileSync(join(HERE, 'viewer-checks.js')));
+      return;
+    }
     let file = join(DIST, 'index.html');
     try {
       const asked = join(DIST, normalize(decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname)));
@@ -49,6 +62,8 @@ export async function serveDemo() {
   await new Promise((listening) => server.listen(0, '127.0.0.1', listening));
   return {
     base: `http://127.0.0.1:${server.address().port}`,
+    /** What the page `/viewer.html?checks` tells of its checks. */
+    viewerChecks: () => new Promise((done) => { told = done; }),
     stop: () => new Promise((closed) => server.close(closed)),
   };
 }
@@ -137,6 +152,32 @@ export async function startChrome() {
   };
 }
 
+/* ── Firefox ─────────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Opens one address in a headless Firefox (the binary named in the FIREFOX environment variable) and
+ * answers how to end it. It is not driven: the page runs its checks and tells the demo's server. Of
+ * the network it reaches this machine alone, whatever the browser would ask for by itself.
+ */
+export function startFirefox(address) {
+  const scratch = mkdtempSync(join(process.env.DOTAB_SCRATCH ?? tmpdir(), 'dotab-firefox-'));
+  const settings = {
+    'network.proxy.type': 1, 'network.proxy.http': '127.0.0.1', 'network.proxy.http_port': 9, 'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': 9, 'network.proxy.no_proxies_on': '127.0.0.1',
+    'browser.shell.checkDefaultBrowser': false, 'browser.startup.homepage_override.mstone': 'ignore', 'datareporting.policy.dataSubmissionEnabled': false,
+    'toolkit.telemetry.enabled': false, 'app.update.enabled': false, 'dom.w3c_touch_events.enabled': 1,
+  };
+  writeFileSync(join(scratch, 'user.js'), Object.entries(settings).map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});\n`).join(''));
+  const firefox = spawn(process.env.FIREFOX, ['--headless', '--no-remote', '--profile', scratch, address], { stdio: 'ignore' });
+  return {
+    async stop() {
+      if (firefox.exitCode === null) firefox.kill('SIGTERM');
+      for (let waited = 0; waited < 50 && firefox.exitCode === null && firefox.signalCode === null; waited += 1) await sleep(100);
+      if (firefox.exitCode === null && firefox.signalCode === null) firefox.kill('SIGKILL');
+      rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    },
+  };
+}
+
 /** The keys the checks press: the key code a keyboard sends with each, the text it types, and its code's name. */
 const KEYS = {
   Escape: [27], Enter: [13, '\r'], ' ': [32, ' ', 'Space'], Tab: [9],
@@ -164,7 +205,7 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   // A finger in place of a mouse: `(pointer: coarse)` matches, and `tap` and `swipe` press with it.
-  if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
 
   const page = {
     /** Every exception, console error or warning, and failed load since the page was made (or since `forget`). */
@@ -210,9 +251,10 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       await sleep(120);
       await page.frames();
     },
-    async navigate(url) {
+    /** Opens `url` and waits for its desk, or for what `stands` names in a page without one. */
+    async navigate(url, stands = '.dotab-desk .dotab-window') {
       await send('Page.navigate', { url });
-      await page.waitFor('the desk', `document.readyState === 'complete' && !!document.querySelector('.dotab-desk .dotab-window')`, 20000);
+      await page.waitFor(stands, `document.readyState === 'complete' && !!document.querySelector('${stands}')`, 20000);
       await page.evaluate(TOOLKIT);
       await page.frames();
     },
@@ -226,6 +268,18 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
     /** A press of the real mouse at a point of the viewport, by its main button or the one named. */
     async mouse(type, x, y, buttons = 1, button = 'left', count = 1) {
       await send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : count, pointerType: 'mouse' });
+    },
+    /** A turn of the wheel at a point, with Ctrl held when asked. */
+    async wheel(x, y, deltaY, { ctrl = false } = {}) {
+      await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY, modifiers: ctrl ? 2 : 0 });
+    },
+    /** Two fingers put down and moved: each step holds where both are. */
+    async pinch(...steps) {
+      const points = (step) => step.map(([x, y], id) => ({ x, y, id }));
+      await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(steps[0]) });
+      for (const step of steps.slice(1)) await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(step) });
+      await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.frames();
     },
     /** A finger put down at a point, moved through others and lifted; `tap` for one that does not move. */
     async swipe(...points) {

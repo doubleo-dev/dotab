@@ -29,6 +29,38 @@ For a program built on dotab:
   `.dotab-link-control__pen` first, and Enter to keep the name
 - a full dictionary of a program's own (`DotabAllLabels`) needs the two labels
 
+## 4.6.0 (2026-12-28)
+
+A file viewer's shell: the bar, the keys, the wheel and the fingers over what a program draws.
+
+Added or changed:
+
+- `dotab/viewer`, an entry of its own without React, and its sheet `dotab/styles/viewer.css`:
+  `mountViewer(element, document, options)` shows a document of pages the program draws one by one
+  (`kind: 'pages'`; a picture is one page), one built of elements (`'elements'`) or a video or sound
+  (`'media'`). Zoom from 25 to 500% by the buttons, a menu, Ctrl with the wheel about the pointer, Ctrl with
+  `+`, `-` and `0`, and two fingers; fitted to the width or whole, for a large
+  photo smaller than that too; one page at a time or all under one
+  another; a page number to type; print, which the program does; for media play, the place in time, the
+  level, full screen and their keys
+- `do(command)` for a program that holds the viewer in another window, `isViewerCommand` and `readViewerLook`
+  for what comes from there or from a store
+- bounds of its own: `maxPixels` for all drawings that stand at once, `maxPages` for the pages laid out,
+  `drawTime` for one drawing; a document without pages or with a size that is none is refused with a
+  `ViewerRefusal`, and `ready` says how many pages the file has and how many are shown
+- where a size asks for more pixels than that the pages are drawn less sharp, which the viewer says and `look()`
+  tells (`softer`)
+- `--dotab-viewer-scale` on each page, for a layer of text that stays over its words, and `refresh()` for a
+  document of elements whose pages are still arriving
+- its words in the five languages, `viewerLabelsFor`, apart from the desk's. The Vietnamese, Uzbek and Kazakh
+  ones have been read by nobody who speaks them
+
+For a program built on dotab:
+
+- nothing to follow: no entry that was there reaches the viewer, and the desk's sheet does not hold it
+- a canvas or bitmap `draw` has given belongs to the viewer, which empties it: never keep one or use it again
+- the viewer draws no file: what reading one may cost, and where a stranger's file is read, stay the program's
+
 ## 4.5.0 (2026-12-28)
 
 A button copies the address of a tab.
