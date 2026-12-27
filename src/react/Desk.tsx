@@ -60,6 +60,7 @@ import {
   type TabTypeDefinition,
 } from './types.ts';
 import type { DotabActions } from './useDotabSession.ts';
+import { useOutside } from './useOutside.ts';
 import { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 import { WindowPlane } from './WindowPlane.tsx';
 
@@ -125,7 +126,8 @@ export interface DeskProps {
    * Elements of the program's own, outside the desk, that parts of it are drawn in. `link`: the link-group
    * control of the tab in front of the window with the focus (`linkControl` says what it is over), once, in
    * place of one in every window's heading. It is drawn whole and as a dot with a menu, of which the
-   * stylesheet shows the first: see `dotab-common`.
+   * stylesheet shows the first: see `dotab-common`. The element stays the program's, to empty or fill anew;
+   * while it is not in the document the control stands in the headings.
    */
   readonly outside?: { readonly link?: Element | null };
   readonly className?: string;
@@ -174,6 +176,7 @@ export function Desk(props: DeskProps) {
   const splitKind: SplitKind = plan.stacked ? 'follow' : 'held';
   const layout = useMemo(() => layoutWindowTree(plan.tree), [plan.tree]);
   const deskRef = useRef<HTMLDivElement | null>(null);
+  const linkHost = useOutside(props.outside?.link);
 
   // Which headings are narrow: the one strip of a collapsed desk, and, where the program has them
   // (`narrowHeadings`), every one on a narrow screen, and on a wider one those of windows
@@ -661,8 +664,8 @@ export function Desk(props: DeskProps) {
         tabMenu={tabMenuFor(window)}
         windowMenu={windowMenuFor(window)}
         onKeyboardLeft={askFocus}
-        linkControl={props.outside?.link ? null : linkControlFor(window)}
-        linkPlace={!props.outside?.link && narrowWindows.has(window.id) && props.linkControl !== undefined}
+        linkControl={linkHost !== null ? null : linkControlFor(window)}
+        linkPlace={linkHost === null && narrowWindows.has(window.id) && props.linkControl !== undefined}
         tabs={handle.session.tabs}
         linkGroups={handle.session.linkGroups}
         typeOf={typeOf}
@@ -732,12 +735,12 @@ export function Desk(props: DeskProps) {
         />
        </LoadingContext.Provider>
       </WindowPlane>
-      {props.outside?.link && props.linkControl !== undefined && createPortal(
+      {linkHost !== null && props.linkControl !== undefined && createPortal(
         <div className="dotab-common">
           {(ownWindow === undefined ? null : linkControlFor(ownWindow, false)) ?? inertLink(false)}
           {(ownWindow === undefined ? null : linkControlFor(ownWindow, false, true)) ?? inertLink(true)}
         </div>,
-        props.outside.link,
+        linkHost,
       )}
       {tabAddress !== undefined && (
         <span className="dotab-desk__said" role="status">{copy === null ? '' : copy.copied ? labels.addressCopied : labels.addressNotCopied}</span>

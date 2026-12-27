@@ -15,6 +15,7 @@ import { RefreshTabsButton } from '../react/TopBar.tsx';
 import { useTab, useTabVisible, type TabHandle } from '../react/tab.tsx';
 import type { LauncherOptions, TabTypeDefinition } from '../react/types.ts';
 import type { DotabActions, DotabHandle } from '../react/useDotabSession.ts';
+import { useOutside } from '../react/useOutside.ts';
 import { COLLAPSE_MEDIA_QUERY } from '../react/useViewportCollapsed.ts';
 
 /** What a surface written without React is told of its tab. */
@@ -152,6 +153,12 @@ function Bridge<S, G>({ report }: { readonly report: (handle: DotabHandle<S, G>)
   return null;
 }
 
+/** A part of dotab drawn in an element of the page's own, while that element is in the document. */
+function Outside({ element, children }: { readonly element: Element | null | undefined; readonly children: ReactNode }) {
+  const host = useOutside(element);
+  return host === null ? null : createPortal(children, host);
+}
+
 /**
  * Draws a desk into `container` for a program that is not written in React: its tab types draw
  * their surfaces with the DOM. The container must have a definite height, which the desk fills.
@@ -201,10 +208,9 @@ export function mountDesk<S = unknown, G = unknown>(container: HTMLElement, opti
           launcher={options.launcher}
           tabAddress={options.tabAddress as DeskProps['tabAddress']}
         />
-        {options.outside?.refresh && createPortal(
-          <RefreshTabsButton<S> refreshTab={options.refreshTab} onRefresh={options.onRefresh} collapseQuery={options.collapseQuery} />,
-          options.outside.refresh,
-        )}
+        <Outside element={options.outside?.refresh}>
+          <RefreshTabsButton<S> refreshTab={options.refreshTab} onRefresh={options.onRefresh} collapseQuery={options.collapseQuery} />
+        </Outside>
       </DotabProvider>,
     );
   });

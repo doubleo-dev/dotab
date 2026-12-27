@@ -1159,6 +1159,11 @@ a.dotab-topbar__identity {
   margin: 6px 8px 6px 0;
 }
 
+/* What dotab puts into an element of the program's own for a part of itself: no box of its own. */
+.dotab-outside {
+  display: contents;
+}
+
 /* The parts of the headings drawn once, in an element of the program's own (`outside`). */
 .dotab-common {
   display: flex;

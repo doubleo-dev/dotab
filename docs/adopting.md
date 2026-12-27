@@ -141,6 +141,12 @@ mountDesk(element, {
 });
 ```
 
+`outside` takes `link` too: the link control, once on the bar for the tab in front, in place of one in every
+heading. Either element stays the page's own: it may be emptied or filled anew, by an answer of the server
+swapped in, say, and dotab puts its part back into it. Taken out of the document it holds nothing: the link
+control then stands in the headings again, and the button nowhere, until the element is back. An element
+that replaces it is another one, which dotab does not know: swap what is in the element, not the element.
+
 The button is drawn, named in the desk's language, busy and announced by dotab, so it is the same in
 every program. Without `refreshTab` there is none. Where `Desk` is handed a `collapseQuery`,
 `RefreshTabsButton` takes the same one.

@@ -3692,6 +3692,25 @@ const suites = {
     rec.check('outside.keeps-keyboard', 'the field left by a press on the menu itself leaves the keyboard in the menu, and Escape closes it', same(inside, [true, true]) && await held.evaluate(`document.querySelector('.dotab-link-panel') === null && document.activeElement === ${dotOf}`), inside);
     quiet(held, 'outside.held');
     await held.close();
+
+    /* The element stays the page's: emptied, filled anew and taken away. */
+    const swapped = await desk({ width: 1300, height: 800 }, '?outside=link');
+    const whole = () => swapped.evaluate(`({ bar: document.querySelectorAll('#link-place select').length, headings: document.querySelectorAll('.dotab-window__link select').length, windows: dt.windows().length, button: document.querySelectorAll('#refresh [data-testid="dotab-refresh-tabs"]').length })`);
+    const states = [await whole()];
+    for (const what of [`document.querySelector('#link-place').innerHTML = '', document.querySelector('#refresh').innerHTML = '<b>new</b>'`, `window.taken = document.querySelector('#link-place'), taken.remove()`, `document.querySelector('.dotab-topbar').append(taken)`]) {
+      await swapped.evaluate(`void (${what})`);
+      await swapped.frames();
+      await swapped.evaluate(`dt.tab('tab-2').querySelector('.dotab-tab-strip__select').click()`);
+      await swapped.frames();
+      await swapped.evaluate(`dt.tab('tab-4').querySelector('.dotab-tab-strip__select').click()`);
+      await swapped.evaluate(`dt.tab('tab-1').querySelector('.dotab-tab-strip__select').click()`);
+      await swapped.frames();
+      states.push(await whole());
+    }
+    const placed = { bar: 1, headings: 0, windows: 2, button: 1 };
+    rec.check('outside.swapped', 'the page may empty its element and take it away: the control comes back into it, and stands in the headings while it is gone', same(states, [placed, placed, { bar: 0, headings: 1, windows: 2, button: 1 }, placed]), states);
+    quiet(swapped, 'outside.swapped');
+    await swapped.close();
   },
 
   /* ── The address of a tab ──────────────────────────────────────────────────────────────── */
