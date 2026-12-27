@@ -378,6 +378,9 @@ mountDesk(element, {
 });
 ```
 
+The control speaks of one tab at a time, so a program may have it once in its own bar, in place of one in
+every heading: `outside: { link: element }`, whole or as a dot with a menu (`dotab-common` in `docs/look.md`).
+
 A program whose tabs have an address of their own says it with `tabAddress` (of `mountDesk`, and of
 `Desk`): each tab then carries a button that copies its own, a tab behind without coming forward, and the
 menu of every tab an entry. It works over plain HTTP too, and where nothing can copy it shows the address, selected.

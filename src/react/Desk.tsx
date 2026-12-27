@@ -43,7 +43,7 @@ import {
 import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
 import { NarrowHeadingsContext, useDotab, useDotabEnvironment } from './context.tsx';
 import { AddressNote, copyText, type AddressCopy } from './CopyAddress.tsx';
-import { DeskMenu, type DeskMenuItem } from './DeskMenu.tsx';
+import type { DeskMenuItem } from './DeskMenu.tsx';
 import { DeskWindow } from './DeskWindow.tsx';
 import { LinkGroupControl, LinkGroupDot } from './LinkGroupControl.tsx';
 import { TabProvider, type TabHandle } from './tab.tsx';
@@ -122,12 +122,12 @@ export interface DeskProps {
    */
   readonly tabAddress?: (tab: TabRecord) => string | null | undefined;
   /**
-   * Parts of the headings that speak of one window at a time, drawn once instead, for the window with the
-   * focus, in elements of the program's own (of its top bar, say): `link`, the link control of its tab
-   * in front; `window`, what is done with the window (divide it, trade places, its size, close it). A part
-   * without an element stands in every heading, as it does without this.
+   * Elements of the program's own, outside the desk, that parts of it are drawn in. `link`: the link-group
+   * control of the tab in front of the window with the focus (`linkControl` says what it is over), once, in
+   * place of one in every window's heading. It is drawn whole and as a dot with a menu, of which the
+   * stylesheet shows the first: see `dotab-common`.
    */
-  readonly outside?: { readonly link?: Element | null; readonly window?: Element | null };
+  readonly outside?: { readonly link?: Element | null };
   readonly className?: string;
 }
 
@@ -659,8 +659,7 @@ export function Desk(props: DeskProps) {
         name={windowNames.get(window.id)}
         idPrefix={idPrefix}
         tabMenu={tabMenuFor(window)}
-        windowMenu={props.outside?.window ? undefined : windowMenuFor(window)}
-        actionsOutside={Boolean(props.outside?.window)}
+        windowMenu={windowMenuFor(window)}
         onKeyboardLeft={askFocus}
         linkControl={props.outside?.link ? null : linkControlFor(window)}
         linkPlace={!props.outside?.link && narrowWindows.has(window.id) && props.linkControl !== undefined}
@@ -740,17 +739,6 @@ export function Desk(props: DeskProps) {
         </div>,
         props.outside.link,
       )}
-      {props.outside?.window && ownWindow !== undefined && createPortal(
-        <CommonWindowActions
-          name={windowNames.get(ownWindow.id) ?? ''}
-          menu={windowMenuFor(ownWindow)}
-          stacked={plan.stacked}
-          onSplit={(direction) => handle.splitWindow(own(ownWindow.id), direction, splitKind)}
-          onClose={thenFocus(() => handle.closeWindow(own(ownWindow.id)))}
-          labels={labels}
-        />,
-        props.outside.window,
-      )}
       {tabAddress !== undefined && (
         <span className="dotab-desk__said" role="status">{copy === null ? '' : copy.copied ? labels.addressCopied : labels.addressNotCopied}</span>
       )}
@@ -787,59 +775,6 @@ function isTypingByTouch(): boolean {
 
 /** How long, in milliseconds, a tab's button or the note says that its address was copied. */
 const COPIED_FOR = 2000;
-
-/** What is done with the window that has the focus, outside the headings (`DeskProps.outside`). */
-function CommonWindowActions(props: {
-  readonly name: string;
-  readonly menu: (() => readonly DeskMenuItem[]) | undefined;
-  readonly stacked: boolean;
-  readonly onSplit: (direction: SplitDirection) => void;
-  readonly onClose: () => void;
-  readonly labels: DotabAllLabels;
-}) {
-  const { labels } = props;
-  const [menuAt, setMenuAt] = useState<DOMRect | null>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
-  const action = (label: string, mark: string, onClick: () => void) => (
-    <button type="button" className="dotab-window__control" title={label} aria-label={`${props.name}: ${label}`} onClick={onClick}>{mark}</button>
-  );
-  return (
-    <div className="dotab-common dotab-common--window" role="group" aria-label={props.name}>
-      <button
-        ref={opener}
-        type="button"
-        className="dotab-common__window"
-        aria-haspopup="menu"
-        aria-expanded={menuAt !== null}
-        disabled={props.menu === undefined}
-        title={formatLabel(labels.windowMenu, { window: props.name })}
-        onClick={(event) => setMenuAt(menuAt === null ? event.currentTarget.getBoundingClientRect() : null)}
-      >
-        {props.name} <span aria-hidden="true">▾</span>
-      </button>
-      {props.stacked ? action(labels.splitWindow, '⬓', () => props.onSplit('row')) : (
-        <>
-          {action(labels.splitRight, '◫', () => props.onSplit('row'))}
-          {action(labels.splitDown, '⬓', () => props.onSplit('column'))}
-        </>
-      )}
-      {action(labels.closeWindow, '×', props.onClose)}
-      {menuAt !== null && props.menu !== undefined && (
-        <DeskMenu
-          kind="window"
-          label={formatLabel(labels.windowMenu, { window: props.name })}
-          anchor={menuAt}
-          opener={opener.current}
-          items={props.menu()}
-          onClose={(restoreFocus) => {
-            setMenuAt(null);
-            if (restoreFocus) opener.current?.focus();
-          }}
-        />
-      )}
-    </div>
-  );
-}
 
 /** No entry: what the launchers of empty windows are handed when there is none of them to draw. */
 const NO_ENTRIES: readonly LauncherEntry[] = [];

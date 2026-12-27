@@ -135,3 +135,11 @@
   min-height: 0;
   display: flex;
 }
+
+/* The link control as a dot (`?outside=dot`), as a bar without room for the whole one shows it. */
+.demo-dot .dotab-link-control--heading {
+  display: none;
+}
+.demo-dot .dotab-link-control--dot {
+  display: block;
+}

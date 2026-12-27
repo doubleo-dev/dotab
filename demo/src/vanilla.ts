@@ -85,6 +85,8 @@ const about: PlainTabType<PlainState> = {
 const search = new URLSearchParams(window.location.search);
 const asked = search.get('settings');
 
+document.getElementById('link-place')!.classList.toggle('demo-dot', search.get('outside') === 'dot');
+
 const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   types: [counter, about],
   categories: [{ id: 'plain', title: 'Plain' }],
@@ -93,6 +95,8 @@ const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   // `?narrow=headings`: narrow headings alone.
   ...(['divide', 'headings'].includes(new URLSearchParams(window.location.search).get('narrow') ?? '') ? { narrowHeadings: true } : {}),
   ...(new URLSearchParams(window.location.search).get('narrow') === 'divide' ? { collapseQuery: null, stackQuery: STACK_MEDIA_QUERY } : {}),
+  // `?outside=link`: the link control stands once, in the bar; `?outside=dot`: as a dot there.
+  outside: search.has('outside') ? { link: document.getElementById('link-place') } : undefined,
   // `?address=on`: a counter has an address, which says its count as it is when it is asked for; the page
   // about it has none. `?address=throws`: the program's own function fails.
   ...(search.has('address') ? {

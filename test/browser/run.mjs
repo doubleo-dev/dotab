@@ -475,7 +475,7 @@ const suites = {
           });
           return { id: w.dataset.windowId, ...box, answers, narrow: w.classList.contains('dotab-window--narrow'), head: head.h, controls: controls.map((c) => [c.w, c.h]), inside: controls.every((c) => c.x >= box.x && c.x + c.w <= box.x + box.w + 1),
             ...(title ? { name: title.getBoundingClientRect().width, whole: (() => { const probe = document.createElement('span'), s = getComputedStyle(title); for (const key of ['fontFamily', 'fontSize', 'fontWeight']) probe.style[key] = s[key]; probe.style.position = 'absolute'; probe.style.whiteSpace = 'nowrap'; probe.textContent = title.textContent; document.body.append(probe); const { width } = probe.getBoundingClientRect(); probe.remove(); return width; })(), cut: title.scrollWidth > title.clientWidth, front: [tab.left - strip.left, strip.right - tab.right] } : {}), strip: strip.width,
-            link: link === null ? null : [Math.round(link.getBoundingClientRect().width), link.querySelectorAll('select, input').length], bodySideways: w.querySelector('.dotab-window__body').scrollWidth <= w.querySelector('.dotab-window__body').clientWidth };
+            link: link === null ? null : [Math.round(link.getBoundingClientRect().width), link.querySelectorAll('select, .dotab-link-control__pen').length], bodySideways: w.querySelector('.dotab-window__body').scrollWidth <= w.querySelector('.dotab-window__body').clientWidth };
         }),
       };
     })()`);
@@ -2314,18 +2314,22 @@ const suites = {
     rec.check('links.tab-line', "a linked tab draws one line, along its top and in its group's colour, thicker in front, and none along its foot",
       same(lined, { front: [[tints.control, 3]], behind: [[tints.control, 2]] }), { lined, control: tints.control });
 
-    // A name typed in the control and Enter pressed: the field keeps the focus, nothing blurs it.
-    const rename = inTab(secondId, '.dotab-link-control__rename');
-    await page.evaluate(`(() => { const input = ${rename}; input.focus(); input.select(); return true; })()`);
-    await page.type('Second glance');
-    await page.press('Enter');
-    await page.frames();
-    const entered = { link: await page.evaluate(`dt.link(${JSON.stringify(secondId)})`), focused: await page.evaluate(`document.activeElement === ${rename}`), stored: (await stored(page)).linkGroups.map((group) => group.name) };
-    rec.check('links.rename-enter', 'Enter commits the name typed in the control, with the field still in hand',
-      entered.link?.name === 'Second glance' && entered.focused && entered.stored.includes('Second glance'), entered);
+    // The pen opens the field in the select's place; Enter keeps what was typed and gives the keyboard back to it.
+    const rename = inTab(secondId, '.dotab-link-control__rename'), pen = inTab(secondId, '.dotab-link-control__pen');
+    const shut = await page.evaluate(`${rename} === null && ${pen}.getAttribute('aria-label')`);
+    const retype = async (name, key) => {
+      await page.evaluate(`${pen}.click()`);
+      await page.frames();
+      await page.type(name);
+      if (key === null) await page.evaluate(`${rename}.blur()`); else await page.press(key);
+      await page.frames();
+      return { name: (await page.evaluate(`dt.link(${JSON.stringify(secondId)})`)).name, open: await page.evaluate(`${rename} !== null`), onPen: await page.evaluate(`document.activeElement === ${pen}`) };
+    };
+    const dropped = [await retype('Not this', 'Escape'), await retype('Nor this', null)], kept = await retype('Second glance', 'Enter');
+    rec.check('links.rename-enter', 'the name of a group is a field only once its pen is pressed: Enter keeps what was typed, Escape and leaving it do not, and a key gives the keyboard back to the pen',
+      /^Rename /.test(shut) && dropped.every((seen) => seen.name !== 'Not this' && seen.name !== 'Nor this' && !seen.open) && dropped[0].onPen && same(kept, { name: 'Second glance', open: false, onPen: true }) && (await stored(page)).linkGroups.some((group) => group.name === 'Second glance'), { shut, dropped, kept });
 
-    await page.evaluate(`(() => { const input = ${inTab(secondId, '.dotab-link-control__rename')}; input.focus(); dt.setValue(input, 'Second look'); input.blur(); return true; })()`);
-    await page.frames();
+    await retype('Second look', 'Enter');
     session = await stored(page);
     rec.check('links.rename', 'a group renamed in the control is renamed on the strip and in the stored desk',
       (await page.evaluate(`dt.link(${JSON.stringify(secondId)})`)).name === 'Second look' && session.linkGroups.some((group) => group.name === 'Second look'), session.linkGroups.map((group) => group.name));
@@ -2397,14 +2401,14 @@ const suites = {
       const wide = (selector) => document.querySelector(selector)?.getBoundingClientRect().width ?? null, b = ${button};
       return {
         link: wide('.dotab-window__link'), bar: wide('.dotab-tab-bar'), heading: wide('.dotab-window__header'), high: document.querySelector('.dotab-window__header').getBoundingClientRect().height,
-        whole: document.querySelectorAll('.dotab-window__link select, .dotab-window__link input').length,
+        whole: document.querySelectorAll('.dotab-window__link select, .dotab-window__link .dotab-link-control__pen').length,
         button: b ? dt.box(b) : null, mark: !!b?.querySelector('svg'), swatch: b?.querySelector('.dotab-link-badge')?.className ?? null, title: b?.title ?? null,
       };
     })()`);
     const inGroup = async () => (await page.evaluate(`dt.stored(${JSON.stringify(key)})`)).linkGroups.map((each) => [each.name, each.members]);
 
     const wide = await read();
-    rec.check('compact.whole-when-wide', 'in a desk that is not collapsed the heading draws the whole control: the select and the field of the name', wide.whole === 2 && wide.button === null, wide);
+    rec.check('compact.whole-when-wide', 'in a desk that is not collapsed the heading draws the whole control: the select and the pen of the name', wide.whole === 2 && wide.button === null, wide);
     await page.viewport(485, 700);
     const narrow = await read();
     rec.check('compact.one-button', "in a collapsed desk it is one button of at least 24 pixels each way, with the group's mark, no select and no field",
@@ -2416,7 +2420,7 @@ const suites = {
       return { now, before, again: bar.getBoundingClientRect().width };
     })()`);
     rec.check('compact.room', 'the strip takes the room this frees: all that the whole control took but the button',
-      near(strip.now - strip.before, wide.link - narrow.link) && strip.now - strip.before > 180 && strip.again === strip.now, { wide: wide.link, narrow: narrow.link, strip });
+      near(strip.now - strip.before, wide.link - narrow.link) && strip.now - strip.before > 120 && strip.again === strip.now, { wide: wide.link, narrow: narrow.link, strip });
     const named = [await page.accessibleName(button), narrow.title];
 
     // From the keyboard: Enter opens the menu on the choice in force, an arrow and Enter choose.
@@ -3587,6 +3591,83 @@ const suites = {
       same(worn, { link: { slot: 0, name: '빨강' }, dots: 1 }) && drawn.accent !== gone.accent && gone.style === null && gone.accent === 'rgb(79, 209, 197)', { worn, drawn, gone });
     quiet(plain, 'settings.plain');
     await plain.close();
+  },
+
+  /* ── The link control outside the headings ─────────────────────────────────────────────── */
+  async outside() {
+    const PLAIN = 'dotab.demo.plain.v1';
+    const leaf = (id, tabIds) => ({ type: 'leaf', id, tabIds, activeTabId: tabIds[0] });
+    const desk = async (size, query) => {
+      const page = await chrome.newPage(size);
+      await page.navigate(`${demo.base}/vanilla.html${query}`);
+      const tabs = ['Alpha', 'Beta', 'Gamma'].map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'counter', title, state: { kind: 'counter', count: at } }));
+      const tree = { type: 'split', id: 'held-1', direction: 'row', ratio: 0.5, first: leaf('win-1', ['tab-1', 'tab-2']), second: leaf('win-2', ['tab-3', 'tab-4']) };
+      const linkGroups = [{ id: 'lg-1', name: 'Amber', paletteIndex: 0, scope: null, members: ['tab-1', 'tab-3'], shared: { count: 0 } }, { id: 'lg-2', name: 'Counts', paletteIndex: 1, scope: null, members: ['tab-2'], shared: { count: 0 } }];
+      await page.evaluate(`localStorage.setItem('${PLAIN}', ${JSON.stringify(JSON.stringify({ version: 1, tree, tabs: [...tabs, { id: 'tab-4', typeId: 'about', title: 'About', state: null }], linkGroups, focusedTabId: 'tab-1' }))})`);
+      await page.reload();
+      return page;
+    };
+    const groups = async (page) => (await page.evaluate(`dt.stored('${PLAIN}')`)).linkGroups.map((group) => [group.name, group.members]);
+    const page = await desk({ width: 1300, height: 800 }, '?outside=link');
+    const place = '#link-place', shown = () => page.evaluate(`(() => { const s = document.querySelector('${place} select'); return [s.selectedOptions[0].textContent, s.disabled, s.title]; })()`);
+    const first = await shown();
+    await page.evaluate(`dt.tab('tab-2').querySelector('.dotab-tab-strip__select').click()`);
+    await page.frames();
+    const second = await shown();
+    await page.evaluate(`dt.tab('tab-4').querySelector('.dotab-tab-strip__select').click()`);
+    await page.frames();
+    const none = await shown();
+    rec.check('outside.once', 'the link control stands once, where the page wants it, for the tab in front of the window with the focus, and in no heading; for a tab that has none it does nothing and says why',
+      await page.evaluate(`document.querySelectorAll('.dotab-window .dotab-link-control, .dotab-window__link').length`) === 0 && first[0] === 'Amber' && second[0] === 'Counts' && same(none, ['No link group', true, 'The tab in front cannot be linked']), { first, second, none });
+    await page.evaluate(`dt.tab('tab-2').querySelector('.dotab-tab-strip__select').click()`);
+    await page.frames();
+    await page.evaluate(`dt.setValue(document.querySelector('${place} select'), 'g:lg-1')`);
+    await page.frames();
+    rec.check('outside.joins', 'a choice there is that tab\'s', same(await groups(page), [['Amber', ['tab-1', 'tab-3', 'tab-2']]]), await groups(page));
+    quiet(page, 'outside');
+    await page.close();
+
+    for (const touch of [false, true]) {
+      const id = touch ? 'touch' : 'mouse', small = await desk({ width: 320, height: 640, touch }, '?outside=dot&narrow=divide'), dot = `document.querySelector('${place} .dotab-link-control__dot')`;
+      const at = await small.evaluate(`dt.box(${dot})`), hit = async (by) => small.evaluate(`document.elementFromPoint(${at.x + at.w / 2}, ${at.y - 0} + ${by})?.closest('.dotab-link-control__dot') !== null`);
+      rec.check(`outside.dot-${id}`, `as a dot it is named by the tab and its group, and offers ${touch ? 'a finger 40' : 'the pointer 32'} pixels`,
+        await small.accessibleName(dot) === 'Alpha, Link group: Amber' && at.w === 32 && at.h === 32 && await hit(-3) === touch && await small.evaluate(`document.querySelector('${place} select').getClientRects().length`) === 0, at);
+      if (touch) await small.tap(at.x + at.w / 2, at.y + at.h / 2);
+      else {
+        await small.evaluate(`${dot}.focus()`);
+        await small.press('Enter');
+      }
+      await small.waitFor('the menu', `!!document.querySelector('.dotab-link-panel')`);
+      await small.frames();
+      const panel = await small.evaluate(`(() => { const r = document.querySelector('.dotab-link-panel').getBoundingClientRect(); return { inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, on: document.elementFromPoint(r.left + r.width / 2, r.bottom - 6)?.closest('.dotab-link-panel') !== null, entries: dt.all('.dotab-link-panel .dotab-menu__item').map((e) => [e.textContent, e.getAttribute('aria-checked')]), focus: document.activeElement.textContent }; })()`);
+      rec.check(`outside.panel-${id}`, 'pressed, it opens the groups inside the page and over everything, the keyboard on the one in force',
+        panel.inside && panel.on && panel.focus === 'Amber' && same(panel.entries, [['No link group', 'false'], ['Amber', 'true'], ['Counts', 'false'], ['New group', null]]), panel);
+      const walked = [];
+      for (const key of ['ArrowDown', 'ArrowDown', 'End', 'ArrowDown', 'ArrowUp', 'Home']) {
+        await small.press(key);
+        walked.push(await small.evaluate(`document.activeElement.textContent || document.activeElement.getAttribute('aria-label')`));
+      }
+      rec.check(`outside.keys-${id}`, 'the arrows go round the entries and the pen, Home and End to the ends', same(walked, ['Rename Amber', 'Counts', 'New group', 'No link group', 'New group', 'No link group']), walked);
+      await small.evaluate(`document.querySelector('.dotab-link-panel .dotab-link-control__pen').click()`);
+      await small.frames();
+      await small.type('Stock');
+      await small.press('Enter');
+      await small.frames();
+      const renamed = { groups: await groups(small), onPen: await small.evaluate(`document.activeElement.className`) };
+      await small.press('Escape');
+      await small.frames();
+      rec.check(`outside.rename-${id}`, 'the pen turns the line into a field, Enter keeps the name and goes back to the pen, Escape closes and goes back to the dot',
+        renamed.groups[0][0] === 'Stock' && renamed.onPen === 'dotab-link-control__pen' && await small.evaluate(`document.activeElement === ${dot} && document.querySelector('.dotab-link-panel') === null`), renamed);
+      await small.press('Enter');
+      await small.waitFor('the menu', `!!document.querySelector('.dotab-link-panel')`);
+      await small.frames();
+      await small.press('Home');
+      await small.press('Enter');
+      await small.frames();
+      rec.check(`outside.leaves-${id}`, 'and an entry chosen by Enter is the tab\'s', same((await groups(small)).map(([, members]) => members), [['tab-3'], ['tab-2']]) && await small.accessibleName(dot) === 'Alpha, No link group', await groups(small));
+      quiet(small, `outside.${id}`);
+      await small.close();
+    }
   },
 
   /* ── The address of a tab ──────────────────────────────────────────────────────────────── */

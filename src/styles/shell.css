@@ -1053,11 +1053,13 @@ a.dotab-topbar__identity {
   width: 9rem;
 }
 
-/* As one dot, where a program shows it (`dotab-link-control--dot`; the whole control is hidden there). */
+/* As one dot. Outside the headings both forms are drawn, and the whole one is seen: a program without room for
+   it hides it there and shows the dot (`display`). */
 .dotab-link-control--dot {
   display: none;
 }
 .dotab-link-control__dot {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1066,13 +1068,26 @@ a.dotab-topbar__identity {
   padding: 0;
   background: none;
   border: none;
+  border-radius: var(--dotab-radius);
   cursor: pointer;
+}
+.dotab-link-control__dot:focus-visible {
+  outline: 2px solid var(--dotab-accent-strong);
+  outline-offset: -2px;
+}
+/* Drawn as with a mouse, and reached at a finger's size. */
+@media (pointer: coarse) {
+  .dotab-link-control__dot::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
 }
 .dotab-link-control__dot .dotab-link-badge {
   width: 14px;
   height: 14px;
 }
-.dotab-link-control__dot:disabled {
+.dotab-link-control__dot[aria-disabled='true'] {
   cursor: default;
   opacity: 0.45;
 }
@@ -1108,29 +1123,6 @@ a.dotab-topbar__identity {
   font-family: var(--dotab-font-sans);
   font-size: 13px;
 }
-.dotab-common__tab {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 9em;
-  overflow: hidden;
-  color: var(--dotab-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dotab-common--window {
-  gap: 0;
-}
-.dotab-common__window {
-  min-height: 24px;
-  padding: 0 6px;
-  background: none;
-  border: none;
-  color: var(--dotab-text-muted);
-  cursor: pointer;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
 /* What the desk says of a copied address, for a screen reader, and the note where no button shows it. */
 .dotab-desk__said {
   position: absolute;

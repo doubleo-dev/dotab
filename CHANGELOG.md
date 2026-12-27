@@ -5,6 +5,30 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.6.0 (unreleased)
+
+The link control may stand once, outside the windows' headings, and the name of a link group is a field
+only while it is changed.
+
+Added or changed:
+
+- `outside.link`, on `Desk` and `mountDesk`: an element of the program's own (of its bar, say) that the link
+  control is drawn in, once, for the tab in front of the window with the focus, in place of one in every
+  heading. For a tab that cannot be linked it does nothing, and says so
+- there the control has a second form, a dot in the group's colour (a ring for none) that opens the groups as
+  a menu; the program's sheet says where it is shown (`dotab-common` in `docs/look.md`)
+- the field that renames a link group is opened by a pen beside the select and stands in its place: Enter keeps
+  the name, Escape and a press elsewhere leave it as it was. The field always stood open, and kept what was
+  typed on leaving it
+- the labels `renameLinkGroupNamed` and `cannotLink`, in the five languages (the Kazakh, Uzbek and Vietnamese
+  ones read by no speaker yet)
+
+For a program built on dotab:
+
+- nothing to follow, but for a test or a script that types into `.dotab-link-control__rename`: press
+  `.dotab-link-control__pen` first, and Enter to keep the name
+- a full dictionary of a program's own (`DotabAllLabels`) needs the two labels
+
 ## 4.5.0 (unreleased)
 
 A button copies the address of a tab.

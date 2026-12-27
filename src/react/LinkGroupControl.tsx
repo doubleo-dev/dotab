@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { canJoinLinkGroup } from '../core/linkGroups.ts';
+import { placeMenu, type MenuPlacement } from '../core/placement.ts';
 import type { LinkGroup } from '../core/session.ts';
 import { formatLabel } from '../locales/labels.ts';
 import { useDotabLabels, useDotabSettings } from './context.tsx';
@@ -50,16 +51,16 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
   const labels = useDotabLabels();
   const { palette } = useDotabSettings().linkGroups;
   const current = props.linkGroups.find((group) => group.id === props.currentGroupId) ?? null;
-  // The name being typed, of the group it was opened for; `null` while the field is not open.
-  const [draft, setDraft] = useState<{ readonly groupId: string; readonly name: string } | null>(null);
+  // The group whose name is being changed; its field stands in the select's place.
+  const [renamed, setRenamed] = useState<string | null>(null);
   const penRef = useRef<HTMLButtonElement | null>(null);
-  const giveBack = useRef(false);
-  const renaming = current !== null && draft?.groupId === current.id ? draft : null;
+  const toPen = useRef(false);
+  const renaming = current !== null && renamed === current.id;
   useEffect(() => {
-    if (renaming !== null || !giveBack.current) return;
-    giveBack.current = false;
+    if (renaming || !toPen.current) return;
+    toPen.current = false;
     penRef.current?.focus();
-  });
+  }, [renaming]);
 
   if (props.compact) return <CompactLinkGroupControl {...props} />;
 
@@ -67,31 +68,18 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
   return (
     <div className={`dotab-link-control${props.inHeading ? ' dotab-link-control--heading' : ''}`}>
       {current && (
-        <span
-          className={`dotab-link-badge dotab-link-badge--${paletteSlot(current.paletteIndex, palette.length)}`}
-          aria-hidden="true"
-        />
+        <span className="dotab-link-control__current">
+          <span className={`dotab-link-badge dotab-link-badge--${paletteSlot(current.paletteIndex, palette.length)}`} aria-hidden="true" />
+        </span>
       )}
-      {renaming !== null && current !== null ? (
-        <input
-          className="dotab-link-control__rename"
-          // Opened by the pen, which had the keyboard.
-          autoFocus
-          onFocus={(event) => event.target.select()}
-          value={renaming.name}
-          onChange={(event) => setDraft({ groupId: current.id, name: event.target.value })}
-          // Left without Enter the name stays as it was.
-          onBlur={() => setDraft(null)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' && event.key !== 'Escape') return;
-            event.preventDefault();
-            event.stopPropagation();
-            if (event.nativeEvent.isComposing) return;
-            if (event.key === 'Enter' && renaming.name.trim() !== '' && renaming.name !== current.name) props.onRenameGroup(current.id, renaming.name);
-            giveBack.current = true;
-            setDraft(null);
+      {renaming && current !== null ? (
+        <RenameField
+          name={current.name}
+          onDone={(next, byKey) => {
+            if (next !== null) props.onRenameGroup(current.id, next);
+            toPen.current = byKey;
+            setRenamed(null);
           }}
-          aria-label={labels.renameLinkGroup}
         />
       ) : (
         <label className="dotab-field dotab-field--inline">
@@ -116,18 +104,16 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
           </select>
         </label>
       )}
-      {current && renaming === null && (
+      {current && !renaming && (
         <button
           ref={penRef}
           type="button"
           className="dotab-link-control__pen"
           aria-label={penName}
           title={penName}
-          onClick={() => setDraft({ groupId: current.id, name: current.name })}
+          onClick={() => setRenamed(current.id)}
         >
-          <svg className="dotab-link-control__mark" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M3 13l.7-2.9 7-7 2.2 2.2-7 7zM9.4 4.4l2.2 2.2" />
-          </svg>
+          <PenMark />
         </button>
       )}
     </div>
@@ -135,42 +121,71 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
 }
 
 /**
- * The control as one dot in the group's colour, a ring for none: pressed it opens the groups to choose
- * from, and a pen beside the one in force that turns its line into a field.
+ * The control as one dot in the group's colour, a ring for none (`dotab-link-control--dot`), for a place
+ * without room for the whole one: pressed, it opens the groups to choose from as a menu, with a pen beside
+ * the one in force that turns its line into a field. Up and Down go through the entries, the pen among them,
+ * Home and End to the ends, Enter chooses; Escape and Tab close it and give the keyboard back to the dot.
  */
 export function LinkGroupDot(props: LinkGroupControlProps) {
   const labels = useDotabLabels();
   const { palette } = useDotabSettings().linkGroups;
   const current = props.linkGroups.find((group) => group.id === props.currentGroupId) ?? null;
-  const [at, setAt] = useState<{ readonly top: number; readonly right: number } | null>(null);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [placement, setPlacement] = useState<MenuPlacement | null>(null);
+  // The name being typed, or `null` while the field is not open.
   const [name, setName] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const toPen = useRef(false);
   const close = (restore: boolean) => {
-    setAt(null);
+    setAnchor(null);
+    setPlacement(null);
     setName(null);
     if (restore) buttonRef.current?.focus();
   };
+  const entries = () => [...(panelRef.current?.querySelectorAll<HTMLElement>('button') ?? [])];
+
+  // Placed before the first paint, by its own size, so that it stands inside the viewport.
+  useLayoutEffect(() => {
+    const box = panelRef.current?.getBoundingClientRect();
+    if (anchor === null || box === undefined) return;
+    setPlacement(placeMenu(anchor, { width: box.width, height: box.height }, { width: window.innerWidth, height: window.innerHeight }));
+  }, [anchor]);
   useEffect(() => {
-    if (at === null) return;
-    panelRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+    if (placement === null) return;
+    (panelRef.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? entries()[0])?.focus();
+  }, [placement === null]);
+  // The field closed by a key gives the keyboard back to the pen that opened it.
+  useEffect(() => {
+    if (name !== null || !toPen.current) return;
+    toPen.current = false;
+    panelRef.current?.querySelector<HTMLElement>('.dotab-link-control__pen')?.focus();
+  }, [name]);
+  useEffect(() => {
+    if (anchor === null) return;
     const onPress = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (panelRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
-      setAt(null);
-      setName(null);
+      if (!panelRef.current?.contains(target) && !buttonRef.current?.contains(target)) close(false);
     };
+    const onResize = () => close(panelRef.current?.contains(document.activeElement) === true);
     document.addEventListener('pointerdown', onPress, true);
-    return () => document.removeEventListener('pointerdown', onPress, true);
-  }, [at]);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('pointerdown', onPress, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [anchor === null]);
+
   const said = props.disabled ? labels.cannotLink : current === null ? labels.noLinkGroup : `${labels.linkGroup}: ${current.name}`;
-  const row = (id: string, label: string, swatch: number | null | undefined, checked: boolean, choose: () => void) => (
+  const entry = (id: string, label: string, swatch: number | null | undefined, checked: boolean | undefined, choose: () => void) => (
     <button
       key={id}
       type="button"
-      role="menuitemradio"
+      role={checked === undefined ? 'menuitem' : 'menuitemradio'}
       aria-checked={checked}
+      tabIndex={-1}
       className="dotab-menu__item"
+      data-menu-item={id}
       onClick={() => {
         close(true);
         choose();
@@ -186,60 +201,69 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
         ref={buttonRef}
         type="button"
         className="dotab-link-control__dot"
-        aria-haspopup="menu"
-        aria-expanded={at !== null}
-        aria-label={!props.tabName ? said : `${props.tabName}, ${said}`}
+        aria-haspopup={props.disabled ? undefined : 'menu'}
+        aria-expanded={props.disabled ? undefined : anchor !== null}
+        // Not `disabled`: it says why it does nothing to whoever comes to it by the keyboard too.
+        aria-disabled={props.disabled || undefined}
+        aria-label={props.tabName ? `${props.tabName}, ${said}` : said}
         title={said}
-        disabled={props.disabled}
         onClick={(event) => {
-          if (at !== null) return close(false);
-          const box = event.currentTarget.getBoundingClientRect();
-          setAt({ top: box.bottom + 4, right: Math.max(8, window.innerWidth - box.right - 80) });
+          if (props.disabled) return;
+          if (anchor === null) setAnchor(event.currentTarget.getBoundingClientRect());
+          else close(true);
         }}
       >
         <span className={`dotab-link-badge dotab-link-badge--${current === null ? 'none' : paletteSlot(current.paletteIndex, palette.length)}`} aria-hidden="true" />
       </button>
-      {at !== null && createPortal(
+      {anchor !== null && createPortal(
         <div
           ref={panelRef}
           className="dotab-menu dotab-menu--roomy dotab-link-panel"
           role="menu"
           aria-label={labels.linkGroup}
           data-menu="link"
-          style={{ top: at.top, right: at.right }}
+          style={placement === null ? { left: 0, top: 0, visibility: 'hidden' } : { left: placement.left, top: placement.top, maxHeight: placement.maxHeight }}
           onKeyDown={(event) => {
-            if (event.key === 'Escape') close(true);
+            const all = entries();
+            const at = all.indexOf(document.activeElement as HTMLElement);
+            const go = (index: number) => all[(index + all.length) % all.length]?.focus();
+            if (event.key === 'ArrowDown') go(at + 1);
+            else if (event.key === 'ArrowUp') go(at < 0 ? -1 : at - 1);
+            else if (event.key === 'Home') go(0);
+            else if (event.key === 'End') go(-1);
+            else if (event.key === 'Escape') close(true);
+            else if (event.key === 'Tab') {
+              // On from the dot, as from any menu: this one stands at the end of the page.
+              close(true);
+              return;
+            } else return;
+            event.preventDefault();
+            event.stopPropagation();
           }}
         >
-          {row('none', labels.noLinkGroup, null, current === null, () => { if (current !== null) props.onSetGroup(null); })}
+          {entry('none', labels.noLinkGroup, null, current === null, () => { if (current !== null) props.onSetGroup(null); })}
           {props.linkGroups.map((group) => {
             const swatch = paletteSlot(group.paletteIndex, palette.length);
-            if (group.id !== current?.id) return row(group.id, group.name, swatch, false, () => props.onSetGroup(group.id));
+            // Behind a prefix, so no id a stored session holds can be taken for "none" or for "new".
+            if (group.id !== current?.id) return entry(`g:${group.id}`, group.name, swatch, false, () => props.onSetGroup(group.id));
+            const penName = formatLabel(labels.renameLinkGroupNamed, { group: group.name });
             return (
-              <div key={group.id} className="dotab-link-panel__current">
+              <div key={group.id} className="dotab-link-panel__current" role="none">
                 {name === null ? (
                   <>
-                    {row(group.id, group.name, swatch, true, () => {})}
-                    <button type="button" className="dotab-link-control__pen" aria-label={formatLabel(labels.renameLinkGroupNamed, { group: group.name })} title={formatLabel(labels.renameLinkGroupNamed, { group: group.name })} onClick={() => setName(group.name)}>
+                    {entry(`g:${group.id}`, group.name, swatch, true, () => {})}
+                    <button type="button" role="menuitem" tabIndex={-1} className="dotab-link-control__pen" aria-label={penName} title={penName} onClick={() => setName(group.name)}>
                       <PenMark />
                     </button>
                   </>
                 ) : (
                   <>
                     <span className={`dotab-link-badge dotab-link-badge--${swatch}`} aria-hidden="true" />
-                    <input
-                      className="dotab-link-control__rename"
-                      autoFocus
-                      onFocus={(event) => event.target.select()}
-                      value={name}
-                      aria-label={labels.renameLinkGroup}
-                      onChange={(event) => setName(event.target.value)}
-                      onBlur={() => setName(null)}
-                      onKeyDown={(event) => {
-                        if (event.nativeEvent.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
-                        event.preventDefault();
-                        event.stopPropagation();
-                        if (event.key === 'Enter' && name.trim() !== '' && name !== group.name) props.onRenameGroup(group.id, name);
+                    <RenameField
+                      name={group.name}
+                      onDone={(next, byKey) => {
+                        if (next !== null) props.onRenameGroup(group.id, next);
+                        toPen.current = byKey;
                         setName(null);
                       }}
                     />
@@ -248,11 +272,40 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
               </div>
             );
           })}
-          {row('+new', labels.newLinkGroup, undefined, false, props.onCreateGroup)}
+          {entry('+new', labels.newLinkGroup, undefined, undefined, props.onCreateGroup)}
         </div>,
         document.body,
       )}
     </div>
+  );
+}
+
+/**
+ * The field that renames a group, opened by its pen: Enter keeps what was typed, Escape and leaving it by
+ * any other way leave the name as it was.
+ */
+function RenameField({ name, onDone }: { readonly name: string; readonly onDone: (next: string | null, byKey: boolean) => void }) {
+  const labels = useDotabLabels();
+  const [draft, setDraft] = useState(name);
+  return (
+    <input
+      className="dotab-link-control__rename"
+      autoFocus
+      onFocus={(event) => event.target.select()}
+      value={draft}
+      aria-label={labels.renameLinkGroup}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => onDone(null, false)}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === 'Enter' || event.key === 'Escape') {
+          event.preventDefault();
+          onDone(event.key === 'Enter' && draft.trim() !== '' && draft !== name ? draft : null, true);
+        }
+        // What is typed is the field's, not the menu's around it.
+        if (event.key !== 'Tab') event.stopPropagation();
+      }}
+    />
   );
 }
 
