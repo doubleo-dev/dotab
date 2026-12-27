@@ -759,15 +759,14 @@ a.dotab-topbar__identity {
 .dotab-tab-bar--measured .dotab-tab-strip__tab:not(.dotab-tab-strip__tab--active) {
   flex-basis: 0;
 }
-/* At least 24 by 24 pixels for the pointer, beside the tab's own buttons and never inside one, up to the
-   tab's edge: a tab holds no room that is not one of its targets'. */
+/* Beside the copy button it takes what is left to the tab's edge; on a tab without one it has 24 pixels. */
 .dotab-tab-strip__close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   align-self: stretch;
   flex: none;
-  min-width: 24px;
+  width: 24px;
   min-height: 24px;
   background: none;
   border: none;
@@ -775,17 +774,34 @@ a.dotab-topbar__identity {
   cursor: pointer;
   padding: var(--dotab-tab-line) 0 0;
 }
-/* The button that copies a tab's address, on every tab that has one, before the close mark and as wide,
-   in the inks of that mark. The strip of a narrow heading without the room for it on all its tabs has it on none
-   (`--no-copy`), and the menus alone do. */
+.dotab-tab-strip:not(.dotab-tab-strip--no-copy) .dotab-tab-strip__copy + .dotab-tab-strip__close {
+  justify-content: flex-start;
+  width: 16px;
+  padding-left: 3px;
+}
+/* A finger is less sure of its place, and a tab closed by mistake is the costly slip. */
+@media (pointer: coarse) {
+  .dotab-tab-strip__copy {
+    width: 21px;
+  }
+  .dotab-tab-strip:not(.dotab-tab-strip--no-copy) .dotab-tab-strip__copy + .dotab-tab-strip__close {
+    width: 18px;
+    padding-left: 4px;
+  }
+}
+/* The button that copies a tab's address, on every tab that has one, before the close mark and in the inks of
+   that mark. The strip of a narrow heading without the room for it on all its tabs has it on none
+   (`--no-copy`), and the menus alone do. The two marks stand close to the name and to each other, so
+   there is no room for 24 pixels each between the name's last letter and the tab's edge: they share what there is,
+   the border between them midway between the marks, and neither lies over a letter or another tab. What they
+   do, the tab's menu does too. */
 .dotab-tab-strip__copy {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   align-self: stretch;
   flex: none;
-  width: 24px;
-  padding: var(--dotab-tab-line) 0 0;
+  width: 20px;
+  padding: var(--dotab-tab-line) 0 0 4px;
   background: none;
   border: none;
   color: var(--dotab-text-faint);
