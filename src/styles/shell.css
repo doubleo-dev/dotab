@@ -779,16 +779,6 @@ a.dotab-topbar__identity {
   width: 16px;
   padding-left: 3px;
 }
-/* A finger is less sure of its place, and a tab closed by mistake is the costly slip. */
-@media (pointer: coarse) {
-  .dotab-tab-strip__copy {
-    width: 21px;
-  }
-  .dotab-tab-strip:not(.dotab-tab-strip--no-copy) .dotab-tab-strip__copy + .dotab-tab-strip__close {
-    width: 18px;
-    padding-left: 4px;
-  }
-}
 /* The button that copies a tab's address, on every tab that has one, before the close mark and in the inks of
    that mark. The strip of a narrow heading without the room for it on all its tabs has it on none
    (`--no-copy`), and the menus alone do. The two marks stand close to the name and to each other, so
@@ -835,6 +825,16 @@ a.dotab-topbar__identity {
 .dotab-tab-strip__copy:focus-visible {
   outline: 2px solid var(--dotab-accent-strong);
   outline-offset: -2px;
+}
+/* A finger is less sure of its place, and a tab closed by mistake is the costly slip. */
+@media (pointer: coarse) {
+  .dotab-tab-strip__copy {
+    width: 21px;
+  }
+  .dotab-tab-strip:not(.dotab-tab-strip--no-copy) .dotab-tab-strip__copy + .dotab-tab-strip__close {
+    width: 18px;
+    padding-left: 4px;
+  }
 }
 /* On a group's tint the faint ink falls under 4.5:1: a linked tab's close mark takes the muted one. */
 .dotab-tab-strip__tab--linked .dotab-tab-strip__close {
