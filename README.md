@@ -178,7 +178,8 @@ The demo (`demo/`) shows every part: a viewer and an outline that move together,
 that follows the task tabs and shows one beside itself, tabs that rest while hidden, fail
 alone and load on demand, a launcher that offers by role, a URL that opens a tab, every control of
 the look, and other settings files to draw it all with (the About tab, or `?settings=plum`). A second
-page, `/vanilla.html`, is the same desk in a page with no React of its own.
+page, `/vanilla.html`, is the same desk in a page with no React of its own, and a third,
+`/viewer.html`, the file viewer by itself.
 
 ## How it is put together
 
@@ -189,9 +190,11 @@ page, `/vanilla.html`, is the same desk in a page with no React of its own.
 | `dotab/react` | The components and hooks alone. |
 | `dotab/vanilla` | The desk mounted into an element for a page that is not a React program, and the theme as plain functions. |
 | `dotab/locales` | The desk's words in five languages. |
+| `dotab/viewer` | The file viewer's bar, keys, wheel and fingers over what a program draws, without React ([A file viewer](docs/adopting.md#a-file-viewer)). |
 | `dotab/styles.css` | The tokens, the desk's chrome and the controls, as one file. |
 | `dotab/styles/base.css` | The page rules (body, headings, links): for a page that is wholly the program's own. |
 | `dotab/styles/tokens.css`, `shell.css`, `controls.css` | The parts of `styles.css`, one by one. |
+| `dotab/styles/viewer.css` | The file viewer's sheet, no part of `styles.css`. |
 
 **The model is pure and the renderer is thin.** Everything the desk *is* lives in one immutable
 value, the session: the window tree, the open tab records, the link groups and the focused tab.
@@ -446,6 +449,7 @@ npm run check          # the type check, the unit tests, the build and the refer
 | `src/core/` | The model: window tree, session, link groups, collapse, drop zones, persistence, open intents, topics. Imports nothing. |
 | `src/react/` | The provider, the desk and its parts, the top bar, the hooks. |
 | `src/vanilla/` | The desk for a page without React. |
+| `src/viewer/` | The file viewer: its arithmetic and its shell. |
 | `src/locales/` | The label sets. |
 | `src/styles/` | The stylesheets. |
 | `src/theme.ts`, `src/settings.ts` | The theme as plain functions; the settings put on the page. |

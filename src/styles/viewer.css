@@ -1,0 +1,60 @@
+/* The file viewer (dotab/viewer): a sheet of its own, which needs the tokens (tokens.css, or a
+   page's own values for them) and nothing else of the desk. */
+.dotab-viewer { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--dotab-bg); color: var(--dotab-text); font-family: var(--dotab-font-sans); font-size: var(--dotab-font-size); }
+.dotab-viewer [hidden] { display: none; }
+.dotab-viewer__bar { position: relative; display: flex; flex: none; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--dotab-border); background: var(--dotab-bg-raised); font-size: 13px; font-variant-numeric: tabular-nums; }
+.dotab-viewer__group { display: flex; align-items: center; gap: 4px; }
+.dotab-viewer__group + .dotab-viewer__group { margin-left: auto; }
+.dotab-viewer__group[hidden] + .dotab-viewer__group { margin-left: auto; }
+.dotab-viewer__button { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 26px; padding: 0; border: 1px solid var(--dotab-border); border-radius: var(--dotab-radius); background: var(--dotab-bg-raised); color: inherit; cursor: pointer; }
+.dotab-viewer__button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.dotab-viewer__button:hover { background: var(--dotab-bg-panel-muted); }
+.dotab-viewer__button[aria-disabled="true"] { color: var(--dotab-text-faint); opacity: 0.6; cursor: default; }
+.dotab-viewer__button[aria-pressed="true"] { border-color: var(--dotab-accent); background: var(--dotab-accent-soft); color: var(--dotab-accent-strong); }
+.dotab-viewer__number, .dotab-viewer__zoom { height: 26px; box-sizing: border-box; border: 1px solid var(--dotab-border-field); border-radius: var(--dotab-radius); background: var(--dotab-bg-raised); color: inherit; font: inherit; }
+.dotab-viewer__number { width: 3.25em; padding: 0 4px; text-align: right; }
+.dotab-viewer__zoom { width: 5.5em; padding: 0 2px; }
+.dotab-viewer__count { white-space: nowrap; color: var(--dotab-text-muted); }
+.dotab-viewer__said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dotab-viewer__time { flex: 1; min-width: 4em; accent-color: var(--dotab-accent); }
+.dotab-viewer__level { width: 5em; accent-color: var(--dotab-accent); }
+.dotab-viewer :is(button, input, select):focus-visible { outline: 2px solid var(--dotab-accent); outline-offset: 1px; }
+.dotab-viewer__room:focus-visible { outline: 2px solid var(--dotab-accent); outline-offset: -2px; }
+.dotab-viewer__room { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.dotab-viewer__sheet { display: flex; flex-direction: column; align-items: center; gap: 12px; width: max-content; min-width: 100%; min-height: 100%; box-sizing: border-box; padding: 12px; }
+/* Paper stays paper in the dark theme. */
+.dotab-viewer__page { position: relative; flex: none; overflow: hidden; background: #ffffff; color: #16202b; box-shadow: 0 0 0 1px var(--dotab-border); }
+.dotab-viewer__page > canvas { display: block; width: 100%; height: 100%; }
+.dotab-viewer__page--failed { box-sizing: border-box; padding: 16px; }
+.dotab-viewer__text { position: absolute; inset: 0; }
+.dotab-viewer__more { margin: 0; padding: 8px 0; }
+.dotab-viewer__sheet--elements { display: block; padding: 0; }
+.dotab-viewer__sheet--elements > * { margin-inline: auto; }
+.dotab-viewer__away { display: none !important; }
+.dotab-viewer--one .dotab-viewer__sheet:not(.dotab-viewer__sheet--elements) { justify-content: center; }
+.dotab-viewer__room--media { display: flex; align-items: center; justify-content: center; overflow: hidden; background: #000000; }
+.dotab-viewer__room--media > * { max-width: 100%; max-height: 100%; }
+.dotab-viewer__room--media > .dotab-viewer__failed { margin: 0; padding: 16px; color: #ffffff; }
+/* Under a finger the bar's parts are drawn as with a mouse and reached further. */
+@media (pointer: coarse) {
+  .dotab-viewer__bar { padding-block: 7px; }
+  .dotab-viewer__button::before { content: ""; position: absolute; inset: -8px -3px; }
+  .dotab-viewer__number, .dotab-viewer__zoom { height: 32px; }
+}
+/* A bar without room for all: the arrows go where all pages stand under one another, and the zoom's
+   buttons where one does; the number, the menu, the keys and the fingers do the same. */
+.dotab-viewer { container: dotab-viewer / inline-size; }
+@container dotab-viewer (max-width: 400px) {
+  .dotab-viewer__bar { gap: 4px; padding-inline: 6px; }
+  .dotab-viewer__bar:has([data-act="one"][aria-pressed="false"]:not([hidden])) :is([data-act="previous"], [data-act="next"]) { display: none; }
+  .dotab-viewer__bar:has([data-act="one"][aria-pressed="true"]) :is([data-act="in"], [data-act="out"]) { display: none; }
+}
+@container dotab-viewer (max-width: 330px) {
+  .dotab-viewer__number { width: 2.5em; }
+  .dotab-viewer__zoom { width: 4.75em; }
+}
+/* Where the system's few colours replace these, a switch that is on takes its colour for what is chosen. */
+@media (forced-colors: active) {
+  .dotab-viewer__button[aria-pressed="true"] { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; }
+  .dotab-viewer__button[aria-disabled="true"] { border-color: GrayText; color: GrayText; opacity: 1; }
+}
