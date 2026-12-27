@@ -252,8 +252,10 @@ export function TabStrip(props: TabStripProps) {
       const onClose = event.target instanceof Element && event.target.closest('.dotab-tab-strip__close') !== null;
       const again = event.timeStamp - before.at < DOUBLE_PRESS && Math.hypot(event.clientX - before.x, event.clientY - before.y) < 8;
       // The second press of a double one, on a close mark that the first did not press: it came under the pointer.
-      pressed.current = { at: event.timeStamp, first: event.detail > 1 ? pressed.current.first : event.timeStamp, slip: onClose && again && !before.onClose };
-      before = { at: event.timeStamp, x: event.clientX, y: event.clientY, onClose };
+      const slip = onClose && again && !before.onClose;
+      pressed.current = { at: event.timeStamp, first: event.detail > 1 ? pressed.current.first : event.timeStamp, slip };
+      // One refused is no press on the mark: a third quick one is the second's like.
+      before = { at: event.timeStamp, x: event.clientX, y: event.clientY, onClose: onClose && !slip };
     };
     document.addEventListener('mousedown', onPress, true);
     return () => document.removeEventListener('mousedown', onPress, true);
@@ -652,7 +654,6 @@ export function TabStrip(props: TabStripProps) {
                   const copyButton = event.currentTarget.previousElementSibling;
                   const at = event.detail > 0 ? closePress.current : null;
                   closePress.current = null;
-                  if (event.detail > 0 && pressed.current.slip) return;
                   // Beside its tab the finger was on the next one's name.
                   const next = event.currentTarget.parentElement!.nextElementSibling as HTMLElement | null;
                   if (at !== null && next !== null && at >= next.getBoundingClientRect().left) {
@@ -663,6 +664,7 @@ export function TabStrip(props: TabStripProps) {
                     if (isPressMeant(event, tabId)) props.onCopyAddress?.(tabId);
                     return;
                   }
+                  if (event.detail > 0 && pressed.current.slip) return;
                   props.onCloseTab(tabId);
                 }}
               >

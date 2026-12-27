@@ -5,7 +5,7 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
-## 4.6.0 (unreleased)
+## 4.7.0 (unreleased)
 
 The link control may stand once, outside the windows' headings, and the name of a link group is a field
 only while it is changed.
@@ -29,7 +29,7 @@ For a program built on dotab:
   `.dotab-link-control__pen` first, and Enter to keep the name
 - a full dictionary of a program's own (`DotabAllLabels`) needs the two labels
 
-## 4.5.0 (unreleased)
+## 4.5.0 (2026-12-28)
 
 A button copies the address of a tab.
 
