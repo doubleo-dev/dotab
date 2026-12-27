@@ -3711,6 +3711,17 @@ const suites = {
     rec.check('outside.swapped', 'the page may empty its element and take it away: the control comes back into it, and stands in the headings while it is gone', same(states, [placed, placed, { bar: 0, headings: 1, windows: 2, button: 1 }, placed]), states);
     quiet(swapped, 'outside.swapped');
     await swapped.close();
+
+    /* The menu closed by a press beside it while its field holds a new name. */
+    const beside = await desk({ width: 700, height: 640 }, '?outside=dot');
+    await openPanel(beside);
+    await openField(beside);
+    await beside.type('Kept');
+    for (const type of ['mousePressed', 'mouseReleased']) await beside.mouse(type, 350, 600);
+    await beside.frames();
+    rec.check('outside.keeps-name', 'a press beside the menu closes it and keeps the name typed in it', (await groups(beside))[0][0] === 'Kept' && await beside.evaluate(`document.querySelector('.dotab-link-panel') === null`), await groups(beside));
+    quiet(beside, 'outside.beside');
+    await beside.close();
   },
 
   /* ── The address of a tab ──────────────────────────────────────────────────────────────── */

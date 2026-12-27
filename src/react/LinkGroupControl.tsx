@@ -138,6 +138,8 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const toPen = useRef(false);
   const close = (restore: boolean) => {
+    // Left before the menu goes: a field that goes with it is told of no leaving, and what was typed is kept.
+    if (panelRef.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     setAnchor(null);
     setPlacement(null);
     setName(null);
