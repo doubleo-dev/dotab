@@ -369,6 +369,34 @@ export async function run() {
     check('softer.again', 'and again only after it was sharp', back === 'Size' && spoken.filter((said) => said.includes(words)).length === 2, [back, spoken]);
   });
 
+  await part('small', async () => {
+    // A photo of 8,000 pixels, whole in a room of 700 by 500.
+    const photo = () => mount(pages(1, { width: 8000, height: 5000 }), { look: { mode: 'all', zoom: 'page' } });
+    const one = photo();
+    await one.settled();
+    const fit = one.zoom;
+    const seen = [];
+    const after = async (act) => { act(); await wait(250); seen.push([one.zoom, one.viewer.look().zoom]); };
+    await after(() => one.press('-', { ctrlKey: true }));
+    await after(() => one.press('-'));
+    await after(() => one.viewer.do('out'));
+    await after(() => one.wheel(100, { ctrlKey: true }));
+    await after(() => { one.touch('touchstart', [[200, 200], [300, 200]]); one.touch('touchmove', [[230, 200], [270, 200]]); one.touch('touchend', [], [[230, 200]]); });
+    check('small.out', 'a fit under a quarter is made no larger by zooming out, and stays the fit', fit < 10 && seen.every(([zoom, look]) => zoom === fit && look === 'page') && one.seen.looks.length === 0, [fit, seen, one.seen.looks]);
+    const up = [fit];
+    for (let at = 0; at < 8; at += 1) { one.viewer.do('in'); up.push(one.zoom); }
+    check('small.in', 'it grows by the usual steps', up.every((zoom, at) => at === 0 || near(zoom, fit * 1.25 ** at, 1 + at / 3)), up);
+    check('small.told', 'and the program is told a size a person can choose', one.seen.looks.every(({ zoom }) => zoom >= 0.25), one.seen.looks);
+    const wheeled = photo();
+    await wheeled.settled();
+    wheeled.wheel(-100, { ctrlKey: true });
+    await wait(250);
+    check('small.wheel', 'by the wheel a tenth', near(wheeled.zoom, fit * 1.105, 1), [fit, wheeled.zoom]);
+    wheeled.viewer.do('actual');
+    for (let at = 0; at < 12; at += 1) wheeled.viewer.do('out');
+    check('small.least', 'and from a larger size no further down than a quarter', wheeled.zoom === 25, wheeled.zoom);
+  });
+
   await part('menu', async () => {
     const one = mount(pages(3));
     const answers = [];

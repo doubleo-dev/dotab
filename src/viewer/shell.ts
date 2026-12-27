@@ -387,7 +387,8 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
 
   function scaleNow(): number {
     const space = { width: room.clientWidth, height: room.clientHeight };
-    if (source.kind === 'elements' && !widest) return typeof zoom === 'number' ? clampZoom(zoom) : 1;
+    if (typeof zoom === 'number') return Math.min(zoom, clampZoom(Infinity, bound()));
+    if (source.kind === 'elements' && !widest) return 1;
     const wanted = zoom === 'page' && turnable() === 0 ? 'width' : zoom;
     return scaleOf(wanted, sizeNow(), mode === 'one' && source.kind === 'pages' ? sizeNow().width : widest, space, bound());
   }
@@ -593,12 +594,16 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
   // --- What the person chooses.
   /** Whether a page in view has fewer pixels than the screen could show. */
   const softer = (): boolean => source.kind === 'pages' && [...inView].some((at) => sharp(at) < scale * density() * 0.999);
-  const standsNow = (): ViewerShown => ({ mode, zoom, softer: softer() });
+  const standsNow = (): ViewerShown => ({ mode, zoom: typeof zoom === 'number' ? clampZoom(zoom) : zoom, softer: softer() });
+  /** Within what a person can choose; from a fit that is smaller still, up step by step and no further down. */
+  const bounded = (to: number): number => Math.max(Math.min(clampZoom(0), zoomNow()), Math.min(clampZoom(Infinity, bound()), to));
+  const smallest = (): boolean => zoomNow() <= clampZoom(0);
   function changed(): void { options.onLook?.(standsNow()); }
 
   function zoomTo(to: ViewerZoom): void {
+    const next = typeof to === 'number' ? bounded(to) : to;
     endGesture();
-    zoom = typeof to === 'number' ? clampZoom(to, bound()) : to;
+    zoom = next;
     lay();
     changed();
   }
@@ -611,7 +616,9 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
   /** One step of a gesture about a point. Pages are laid out once a frame, and what they hold is stretched
       with them; elements are stretched whole. All is laid out and drawn sharp when the gesture has ended. */
   function stretch(by: number, anchor: Point): void {
-    const to = clampZoom(zoomNow() * by, bound());
+    // A fit that is smaller than a person can choose stays the fit.
+    if (by < 1 && smallest()) return;
+    const to = bounded(zoomNow() * by);
     if (source.kind === 'pages') {
       frame ||= view.requestAnimationFrame(() => {
         frame = 0;
@@ -710,7 +717,7 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
     dim(next, current >= pages - 1);
     single.setAttribute('aria-pressed', String(mode === 'one'));
     const now = zoomNow();
-    dim(out, now <= clampZoom(0));
+    dim(out, smallest());
     dim(into, now >= clampZoom(Infinity, bound()));
     const same = typeof zoom === 'number' ? null : choices.get(zoom);
     write(now);
@@ -780,7 +787,7 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
   function step(command: ViewerCommand): void {
     if (typeof command === 'object') goTo(command.page - 1);
     else if (command === 'in') zoomTo(zoomNow() * VIEWER_ZOOM_STEP);
-    else if (command === 'out') zoomTo(zoomNow() / VIEWER_ZOOM_STEP);
+    else if (command === 'out') { if (!smallest()) zoomTo(zoomNow() / VIEWER_ZOOM_STEP); }
     else if (command === 'fit-width') zoomTo('width');
     else if (command === 'fit-page') zoomTo('page');
     else if (command === 'actual') zoomTo(1);
