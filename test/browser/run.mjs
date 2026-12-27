@@ -3600,7 +3600,7 @@ const suites = {
       if (base === secure) await page.allowClipboard(secure);
       await page.navigate(`${base}/vanilla.html${query}`);
       const tree = { type: 'split', id: 'held-1', direction: 'row', ratio: 0.5, first: leaf('win-1', ['tab-1', 'tab-2']), second: leaf('win-2', ['tab-3', 'tab-4']) };
-      const tabs = [...counters(names), { id: 'tab-4', typeId: 'about', title: null, state: null }];
+      const tabs = [...counters(names), ...(names.length < 4 ? [{ id: 'tab-4', typeId: 'about', title: null, state: null }] : [])];
       await page.evaluate(`localStorage.setItem('${PLAIN}', ${JSON.stringify(JSON.stringify({ version: 1, tree, tabs, linkGroups: [], focusedTabId: 'tab-1' }))})`);
       await page.reload();
       // What the old way copies is read off the selection the copy command is given.
@@ -3739,6 +3739,17 @@ const suites = {
     rec.check('address.costs-nothing', 'the button goes as a narrow strip loses its room, before the glyphs, which go at the width they went without it',
       widths.every(([, with_, without, shown]) => with_ === without && !(shown && with_)) && widths[0][3] && widths.some(([, alone, , shown]) => !alone && !shown) && widths.at(-1)[1], widths);
     for (const each of both) await each.close();
+
+    // A page loaded with a tab in the middle of a full strip in front.
+    const scrolled = [];
+    for (const query of ['?address=on&narrow=divide', '?narrow=divide']) {
+      const each = await desk({ width: 360, height: 740, touch: true }, { query, names: ['Stocktake of the third aisle', 'Receiving and inspection', 'Inbox', 'Outbox', 'Count'] });
+      await each.evaluate(`(() => { const s = dt.stored('${PLAIN}'); s.tree = { type: 'leaf', id: 'win-1', tabIds: s.tabs.map((t) => t.id), activeTabId: 'tab-3' }; s.focusedTabId = 'tab-3'; localStorage.setItem('${PLAIN}', JSON.stringify(s)); })()`);
+      await each.reload();
+      scrolled.push(await each.evaluate(`document.querySelector('.dotab-tab-strip').scrollLeft`));
+      await each.close();
+    }
+    rec.check('address.scrolls-alike', 'a full strip is scrolled to its tab in front as it is without the button', near(scrolled[0], scrolled[1], 0.5) && scrolled[1] > 0, scrolled);
 
     /* A program without addresses, and one whose function fails. */
     for (const query of ['?narrow=divide', '?address=throws&narrow=divide']) {

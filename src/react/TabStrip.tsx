@@ -282,6 +282,10 @@ export function TabStrip(props: TabStripProps) {
     strip.classList.toggle(NAMES_ALONE, namesAlone);
     const overflows = namesAlone && tooLong(tabs.reduce((sum, tab) => sum + tab.getBoundingClientRect().width, 0));
     strip.className = drawnStrip;
+    // But for the button, which the next render draws as decided here: the tab in front is brought into
+    // view before that, by the width it will have.
+    strip.classList.toggle(COPY_PLACES, copyPlaces);
+    strip.classList.toggle(NO_COPY, !copyPlaces);
     bar.classList.remove('dotab-tab-bar--measured');
     if (strip.scrollLeft !== scrollLeft) strip.scrollLeft = scrollLeft;
     roomRef.current = { namesAlone, overflows, copyPlaces };
