@@ -654,7 +654,6 @@ export function TabStrip(props: TabStripProps) {
                   const copyButton = event.currentTarget.previousElementSibling;
                   const at = event.detail > 0 ? closePress.current : null;
                   closePress.current = null;
-                  if (event.detail > 0 && pressed.current.slip) return;
                   // Beside its tab the finger was on the next one's name.
                   const next = event.currentTarget.parentElement!.nextElementSibling as HTMLElement | null;
                   if (at !== null && next !== null && at >= next.getBoundingClientRect().left) {
@@ -665,6 +664,7 @@ export function TabStrip(props: TabStripProps) {
                     if (isPressMeant(event, tabId)) props.onCopyAddress?.(tabId);
                     return;
                   }
+                  if (event.detail > 0 && pressed.current.slip) return;
                   props.onCloseTab(tabId);
                 }}
               >
