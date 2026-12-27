@@ -3668,6 +3668,30 @@ const suites = {
       quiet(small, `outside.${id}`);
       await small.close();
     }
+
+    /* The field left by a press on the panel itself: the keyboard stays in the menu. */
+    const held = await desk({ width: 700, height: 640 }, '?outside=dot'), dotOf = `document.querySelector('#link-place .dotab-link-control__dot')`;
+    const openPanel = async (page) => {
+      await page.evaluate(`${dotOf}.focus()`);
+      await page.press('Enter');
+      await page.waitFor('the menu', `!!document.querySelector('.dotab-link-panel')`);
+      await page.frames();
+    };
+    const openField = async (page) => {
+      await page.evaluate(`document.querySelector('.dotab-link-panel .dotab-link-control__pen').click()`);
+      await page.frames();
+    };
+    await openPanel(held);
+    await openField(held);
+    const badge = await held.evaluate(`dt.box(document.querySelector('.dotab-link-panel__current .dotab-link-badge'))`);
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await held.mouse(type, badge.x + badge.w / 2, badge.y + badge.h / 2);
+    await held.frames();
+    const inside = await held.evaluate(`[document.querySelector('.dotab-link-panel .dotab-link-control__rename') === null, document.querySelector('.dotab-link-panel')?.contains(document.activeElement)]`);
+    await held.press('Escape');
+    await held.frames();
+    rec.check('outside.keeps-keyboard', 'the field left by a press on the menu itself leaves the keyboard in the menu, and Escape closes it', same(inside, [true, true]) && await held.evaluate(`document.querySelector('.dotab-link-panel') === null && document.activeElement === ${dotOf}`), inside);
+    quiet(held, 'outside.held');
+    await held.close();
   },
 
   /* ── The address of a tab ──────────────────────────────────────────────────────────────── */

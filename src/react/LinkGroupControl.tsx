@@ -155,11 +155,13 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
     if (placement === null) return;
     (panelRef.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? entries()[0])?.focus();
   }, [placement === null]);
-  // The field closed by a key gives the keyboard back to the pen that opened it.
+  // The field closed by a key gives the keyboard back to the pen that opened it; closed by a press on what
+  // takes no focus, to the menu, which would else stand open with no key reaching it.
   useEffect(() => {
-    if (name !== null || !toPen.current) return;
+    if (name !== null) return;
+    if (toPen.current) panelRef.current?.querySelector<HTMLElement>('.dotab-link-control__pen')?.focus();
+    else if (panelRef.current !== null && placement !== null && !panelRef.current.contains(document.activeElement)) panelRef.current.focus();
     toPen.current = false;
-    panelRef.current?.querySelector<HTMLElement>('.dotab-link-control__pen')?.focus();
   }, [name]);
   useEffect(() => {
     if (anchor === null) return;
@@ -222,6 +224,7 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
           role="menu"
           aria-label={labels.linkGroup}
           data-menu="link"
+          tabIndex={-1}
           style={placement === null ? { left: 0, top: 0, visibility: 'hidden' } : { left: placement.left, top: placement.top, maxHeight: placement.maxHeight }}
           onKeyDown={(event) => {
             const all = entries();
