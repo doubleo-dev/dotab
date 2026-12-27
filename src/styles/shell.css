@@ -934,8 +934,9 @@ a.dotab-topbar__identity {
 /* Named with the field, so that it outweighs the field's own padding in the controls' sheet. */
 .dotab-link-control--heading .dotab-field select {
   max-width: 9rem;
-  min-height: 24px;
-  padding: 2px 6px;
+  /* Its height is given, not its text's: the heading is no higher with it than without. */
+  height: 24px;
+  padding: 0 6px;
 }
 .dotab-link-control--heading .dotab-link-control__rename {
   width: 6.5rem;
