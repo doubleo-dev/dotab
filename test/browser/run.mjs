@@ -3863,7 +3863,7 @@ const suites = {
        at its end is pressed on its name, the strip scrolls to show it whole, and its button stands there. */
     const names = ['Stocktake of the third aisle', 'Receiving and inspection', 'Outbox of the week', 'Counting', 'Returned goods and repairs', 'Suppliers', 'Labels'];
     for (const [id, size] of [['mouse', { width: 1300, height: 800 }], ['touch', { width: 1300, height: 800, touch: true }]]) {
-      for (const [way, gap, count] of [['double', 60, 2], ['quick', 300, 7]]) {
+      for (const [way, gap, count, mark] of [['double', 60, 2, 'copy'], ['quick', 300, 7, 'copy'], ['closing', 60, 2, 'close']]) {
         const each = await desk(size, { names });
         await each.evaluate(`navigator.clipboard.writeText = (text) => { commanded.push(text); return Promise.resolve(); }`);
         await each.evaluate(`document.querySelector('.dotab-tab-strip').scrollLeft = 0`);
@@ -3871,7 +3871,7 @@ const suites = {
         await each.reload();
         await each.evaluate(`window.commanded = [], navigator.clipboard.writeText = (text) => { commanded.push(text); return Promise.resolve(); }`);
         // The first tab that is cut by the strip's end, moved so that 60 pixels of it are out of view.
-        const at = await each.evaluate(`(() => { const s = document.querySelector('.dotab-tab-strip'), end = s.getBoundingClientRect().right, cut = [...s.children].find((t) => t.getBoundingClientRect().right > end + 1); s.scrollLeft += cut.getBoundingClientRect().right - end - 60; const e = s.getBoundingClientRect().right; return { id: cut.dataset.tabId, x: e - 23, y: s.getBoundingClientRect().top + 14 }; })()`);
+        const at = await each.evaluate(`(() => { const s = document.querySelector('.dotab-tab-strip'), end = s.getBoundingClientRect().right, cut = [...s.children].find((t) => t.getBoundingClientRect().right > end + 1); s.scrollLeft += cut.getBoundingClientRect().right - end - 60; const e = s.getBoundingClientRect().right; return { id: cut.dataset.tabId, x: e - ${mark === 'close' ? 9 : 24}, y: s.getBoundingClientRect().top + 14 }; })()`);
         await sleep(600);
         const began = await each.evaluate(`document.elementFromPoint(${at.x}, ${at.y}).closest('.dotab-tab-strip__select') !== null`);
         const copiedAfter = [];
@@ -3882,9 +3882,9 @@ const suites = {
           copiedAfter.push(await each.evaluate('commanded.length'));
           await sleep(Math.max(0, gap - (Date.now() - from)));
         }
-        const under = await each.evaluate(`document.elementFromPoint(${at.x}, ${at.y}).closest('.dotab-tab-strip__copy')?.parentElement.dataset.tabId ?? null`);
-        const good = way === 'double' ? copiedAfter[1] === 0 : copiedAfter[1] === 0 && copiedAfter[2] >= 1 && copiedAfter.at(-1) === copiedAfter[2] + 4;
-        rec.check(`address.${way}-${id}`, way === 'double' ? 'a double press on the name of a tab the strip then scrolls into view copies nothing' : 'and of quick presses that go on there the first half a second later copies, and each after it',
+        const under = await each.evaluate(`document.elementFromPoint(${at.x}, ${at.y}).closest('.dotab-tab-strip__${mark}')?.parentElement.dataset.tabId ?? null`);
+        const good = way !== 'quick' ? copiedAfter[1] === 0 : copiedAfter[1] === 0 && copiedAfter[2] >= 1 && copiedAfter.at(-1) === copiedAfter[2] + 4;
+        rec.check(`address.${way}-${id}`, way === 'double' ? 'a double press on the name of a tab the strip then scrolls into view copies nothing' : way === 'closing' ? 'nor does it close that tab where its close mark comes under it' : 'and of quick presses that go on there the first half a second later copies, and each after it',
           began && under === at.id && (await windows(each))[0].active === at.id && good, { at, began, under, copiedAfter });
         await each.close();
       }

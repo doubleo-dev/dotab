@@ -244,11 +244,16 @@ export function TabStrip(props: TabStripProps) {
   // Where a finger went down whose tap the browser gave to a close mark.
   const closePress = useRef<number | null>(null);
   // The last press of the pointer anywhere, and the first of the series the browser counts it in.
-  const pressed = useRef({ at: 0, first: 0 });
+  const pressed = useRef({ at: 0, first: 0, slip: false });
   useEffect(() => {
     if (!addressed) return;
+    let before = { at: -Infinity, x: 0, y: 0, onClose: false };
     const onPress = (event: MouseEvent) => {
-      pressed.current = { at: event.timeStamp, first: event.detail > 1 ? pressed.current.first : event.timeStamp };
+      const onClose = event.target instanceof Element && event.target.closest('.dotab-tab-strip__close') !== null;
+      const again = event.timeStamp - before.at < DOUBLE_PRESS && Math.hypot(event.clientX - before.x, event.clientY - before.y) < 8;
+      // The second press of a double one, on a close mark that the first did not press: it came under the pointer.
+      pressed.current = { at: event.timeStamp, first: event.detail > 1 ? pressed.current.first : event.timeStamp, slip: onClose && again && !before.onClose };
+      before = { at: event.timeStamp, x: event.clientX, y: event.clientY, onClose };
     };
     document.addEventListener('mousedown', onPress, true);
     return () => document.removeEventListener('mousedown', onPress, true);
@@ -647,6 +652,7 @@ export function TabStrip(props: TabStripProps) {
                   const copyButton = event.currentTarget.previousElementSibling;
                   const at = event.detail > 0 ? closePress.current : null;
                   closePress.current = null;
+                  if (event.detail > 0 && pressed.current.slip) return;
                   // Beside its tab the finger was on the next one's name.
                   const next = event.currentTarget.parentElement!.nextElementSibling as HTMLElement | null;
                   if (at !== null && next !== null && at >= next.getBoundingClientRect().left) {

@@ -29,7 +29,8 @@ Added or changed:
   than the 24 of every other control: a tab's menu, Delete and the middle button do the same. Under a finger
   a tap from 8 pixels left of the copy mark's middle to 8 right of it copies, and one 10 right of it closes the
   tab; dotab goes by where the finger was, since a browser may give a tap to the mark beside it: one at the very
-  start of a tab no longer closes the tab before it either. A tab without a
+  start of a tab no longer closes the tab before it either, nor does the second press of a double one on a
+  name close the tab whose mark came under it (marks pressed one after another in one place close as before). A tab without a
   copy button keeps its 24 pixels
 - the labels `copyAddress`, `copyAddressOf`, `addressCopied`, `addressNotCopied` and `address`, in the five languages. The
   Kazakh, Uzbek and Vietnamese ones are translations that no speaker has read yet
