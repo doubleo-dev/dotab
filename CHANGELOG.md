@@ -22,7 +22,16 @@ Added or changed:
   From the keyboard the arrows go from tab to tab as before, and Tab from the tab they are on to its button
 - `--dotab-tab-name-size`, `13px`: a tab's name is a little smaller than the page's text (it was 14 pixels), and
   its floor with it (104 pixels, it was 112). A heading is 24 pixels high above its rule with a mouse and 26
-  under a finger (they were 26 and 28), and a tab holds no room beside its marks that is not theirs to press
+  under a finger (they were 26 and 28)
+- the marks of a tab stand close, measured from ink to ink: about 4 pixels from the name to the copy mark, 6 to the
+  close mark, 6 to the tab's edge, and 6 from its other edge to the glyph. The close mark is a drawing in place
+  of the letter "×". **Beside a copy button it is 15 pixels wide to press, and the button as much**, less
+  than the 24 of every other control: a tab's menu, Delete and the middle button do the same. Under a finger
+  a tap from 8 pixels left of the copy mark's middle to 8 right of it copies, and one 10 right of it closes the
+  tab; dotab goes by where the finger was, since a browser may give a tap to the mark beside it: one at the very
+  start of a tab no longer closes the tab before it either, nor does the second press of a double one on a
+  name close the tab whose mark came under it (marks pressed one after another in one place close as before). A tab without a
+  copy button keeps its 24 pixels
 - the labels `copyAddress`, `copyAddressOf`, `addressCopied`, `addressNotCopied` and `address`, in the five languages. The
   Kazakh, Uzbek and Vietnamese ones are translations that no speaker has read yet
 
@@ -30,10 +39,11 @@ For a program built on dotab:
 
 - nothing to follow: without `tabAddress` a desk is drawn as with 4.4.0
 - with it, `tabAddress` is called while the desk renders and again at the press, so it must be pure and
-  cheap; each tab is 24 pixels wider, so a strip is full, and scrolls, sooner; the button of the tab the arrows
+  cheap; each tab is wider by the button, so a strip is full, and scrolls, sooner; the button of the tab the arrows
   are on is a stop of the Tab key after it
 - a sheet or a test that counts on a heading of 27 or 29 pixels finds 25 or 27; a program that wants the
   earlier name sets `--dotab-tab-name-size: 14px`, and `--dotab-window-header-height` for its room
+- a test that finds the close mark by its text finds none: its class, or its `aria-label`, is what to go by
 - a full dictionary of a program's own (`DotabAllLabels`) needs the five labels; a partial one is as good as before
 
 ## 4.4.0 (2026-12-27)
