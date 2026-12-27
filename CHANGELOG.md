@@ -33,7 +33,7 @@ For a program built on dotab:
   front and the one that leaves it move by that; the button is a stop of the Tab key after its tab
 - a full dictionary of a program's own (`DotabAllLabels`) needs the five labels; a partial one is as good as before
 
-## 4.4.0 (unreleased)
+## 4.4.0 (2026-12-27)
 
 A division made for an item beside its list follows the shape of its room and no longer turns
 because the screen changed its size, and the tab strip is as high as its names need.
