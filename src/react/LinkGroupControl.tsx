@@ -153,12 +153,13 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
   };
   const entries = () => [...(panelRef.current?.querySelectorAll<HTMLElement>('button') ?? [])];
 
-  // Placed before the first paint, by its own size, so that it stands inside the viewport.
+  // Placed before the first paint, by its own size, so that it stands inside the viewport; and again as what it
+  // holds changes its size (a longer name).
   useLayoutEffect(() => {
     const box = panelRef.current?.getBoundingClientRect();
     if (anchor === null || box === undefined) return;
     setPlacement(placeMenu(anchor, { width: box.width, height: box.height }, { width: window.innerWidth, height: window.innerHeight }));
-  }, [anchor]);
+  }, [anchor, name === null, props.linkGroups.map((group) => group.name).join('\n')]);
   useEffect(() => {
     if (placement === null) return;
     (panelRef.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? entries()[0])?.focus();

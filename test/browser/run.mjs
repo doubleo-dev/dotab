@@ -3783,7 +3783,7 @@ const suites = {
     roles.push(await more.evaluate(`${panelOf}.getAttribute('role')`));
     rec.check('outside.role', 'it is a menu but while it holds the field, a group then', same(roles, [['group', 1], 'menu']) || same(roles, [['group', 0], 'menu']), roles);
     const long = await more.evaluate(`({ panel: dt.box(${panelOf}), pen: dt.box(${panelOf}.querySelector('.dotab-link-control__pen')), wide: ${panelOf}.scrollWidth - ${panelOf}.clientWidth })`);
-    rec.check('outside.long-name', 'a name of five hundred letters is cut, and its pen stays in the menu', long.pen.x + long.pen.w <= long.panel.x + long.panel.w && long.wide <= 0, long);
+    rec.check('outside.long-name', 'a name of five hundred letters is cut, its pen stays in the menu, and the menu in the window', long.panel.x >= 0 && long.panel.x + long.panel.w <= 700 && long.pen.x + long.pen.w <= long.panel.x + long.panel.w && long.wide <= 0, long);
     const closes = [];
     for (const tab of ['tab-2', 'tab-4']) {
       if (await more.evaluate(`${panelOf} === null`)) await openPanel(more);
