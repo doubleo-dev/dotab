@@ -2325,9 +2325,9 @@ const suites = {
       await page.frames();
       return { name: (await page.evaluate(`dt.link(${JSON.stringify(secondId)})`)).name, open: await page.evaluate(`${rename} !== null`), onPen: await page.evaluate(`document.activeElement === ${pen}`) };
     };
-    const dropped = await retype('Not this', 'Escape'), left = await retype('On leaving', null), kept = await retype('Second glance', 'Enter');
+    const dropped = await retype('Not this', 'Escape'), onLeaving = await retype('On leaving', null), kept = await retype('Second glance', 'Enter');
     rec.check('links.rename-enter', 'the name of a group is a field only once its pen is pressed: Enter and leaving it keep what was typed, Escape does not, and a key gives the keyboard back to the pen',
-      /^Rename /.test(shut) && dropped.name !== 'Not this' && !dropped.open && dropped.onPen && same(left, { name: 'On leaving', open: false, onPen: false }) && same(kept, { name: 'Second glance', open: false, onPen: true }) && (await stored(page)).linkGroups.some((group) => group.name === 'Second glance'), { shut, dropped, left, kept });
+      /^Rename /.test(shut) && dropped.name !== 'Not this' && !dropped.open && dropped.onPen && same(onLeaving, { name: 'On leaving', open: false, onPen: false }) && same(kept, { name: 'Second glance', open: false, onPen: true }) && (await stored(page)).linkGroups.some((group) => group.name === 'Second glance'), { shut, dropped, onLeaving, kept });
 
     // The desk's own key goes on to the next window from the field, which keeps the name as it is left.
     const windowOf = `document.activeElement.closest('.dotab-window')?.dataset.windowId`;
