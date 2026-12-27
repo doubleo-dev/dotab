@@ -5,6 +5,41 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.3.1 (unreleased)
+
+A division made for an item beside its list no longer turns because the screen changed its size,
+and the tab strip is as high as its names need.
+
+Put right:
+
+- a division made on a stacked desk (`stackQuery`) was kept as one across and stood side by side as
+  soon as the query stopped matching, in a window still taller than wide: a page zoomed out by one
+  step turned it, and zoomed in turned it back. A division made for an item beside its list, and one a
+  person makes on a stacked desk, now follows the shape of the room it divides: side by side where it
+  is wider than tall, one above the other where it is taller than wide, turned only once the other side
+  is longer by a tenth, and not while the on-screen keyboard takes height from the page. One a person
+  made on a desk that is not stacked keeps its direction. `turnSplits`, `followShape`, `followsShape`
+  and `TURN_MARGIN` are the pure parts; `kind` (`SplitKind`) on a place and on the operations that split
+  says which a split is
+- a window's heading is 26 pixels high above its rule with a mouse and 28 under a finger (it was 31 or more, and
+  40 in a narrow heading under a finger), and a tab's name stands in the middle of what is under the
+  line along the tab's top, on one line in every tab. A tab, its close mark and the heading's buttons
+  answer over the heading's whole height, and nothing of them reaches out of it
+
+For a program built on dotab:
+
+- nothing to follow for a program that takes the place from `besidePlace`, `besidePlaceIn` or the
+  tab's own `openListItem`
+- a program that gives `openLinkedBeside` or `pressListItem` a direction of its own and wants it kept
+  whatever the window's shape adds `kind: 'held'` to the place
+- the session of a desk changes as a division turns (the split's `direction`), so a listener is told;
+  on a stacked desk such a division is stored as `'column'`
+- a split's id is `held-N` or `follow-N` where it was `split-N`. A stored desk reads both ways: 4.3.0 takes
+  the new ids as they are, and a `split-N` between a list and the item opened beside it is read as one
+  that follows
+- a sheet or a test that counts on a heading of 32 or 41 pixels finds 27 or 29
+  (`--dotab-window-header-height`, which a program may still set)
+
 ## 4.3.0 (2026-12-26)
 
 An item opens where another list's item already stands: a desk keeps the division it has.
