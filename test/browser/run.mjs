@@ -3722,6 +3722,30 @@ const suites = {
     rec.check('outside.keeps-name', 'a press beside the menu closes it and keeps the name typed in it', (await groups(beside))[0][0] === 'Kept' && await beside.evaluate(`document.querySelector('.dotab-link-panel') === null`), await groups(beside));
     quiet(beside, 'outside.beside');
     await beside.close();
+
+    /* A name written with an input method (Hangul): its keys are its own. */
+    const hangul = await desk({ width: 700, height: 640 }, '?outside=dot'), field = `document.querySelector('.dotab-link-panel .dotab-link-control__rename')`;
+    await openPanel(hangul);
+    await openField(hangul);
+    await hangul.evaluate(`void (window.__composing = [], document.addEventListener('keydown', (event) => __composing.push(event.isComposing), true))`);
+    const during = [];
+    for (const key of ['Escape', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter']) {
+      await hangul.compose('재고');
+      await hangul.press(key);
+      await hangul.frames();
+      during.push(await hangul.evaluate(`[${field}?.value, document.activeElement === ${field}]`));
+    }
+    const composing = await hangul.evaluate('__composing');
+    await hangul.type('재고');
+    await hangul.press('Enter', { composed: true });
+    await hangul.frames();
+    const after = await hangul.evaluate(`${field}?.value`);
+    await hangul.press('Enter');
+    await hangul.frames();
+    rec.check('outside.composition', 'while a syllable is composed no key closes the field or the menu, nor does the Enter that ends it; the next Enter keeps the name',
+      composing.length === 6 && composing.every(Boolean) && during.every((seen) => same(seen, ['재고', true])) && after === '재고' && (await groups(hangul))[0][0] === '재고', { composing, during, after, groups: await groups(hangul) });
+    quiet(hangul, 'outside.hangul');
+    await hangul.close();
   },
 
   /* ── The address of a tab ──────────────────────────────────────────────────────────────── */

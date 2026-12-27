@@ -310,7 +310,12 @@ function RenameField({ name, onDone }: { readonly name: string; readonly onDone:
       onChange={(event) => setDraft(event.target.value)}
       onBlur={() => done(true, false)}
       onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return;
+        // A key of a composition is the input method's alone: neither the field's nor anything's around it. Safari
+        // sends the Enter that ends one after its end, and tells it by the code 229.
+        if (event.nativeEvent.isComposing || event.keyCode === 229) {
+          event.stopPropagation();
+          return;
+        }
         if (event.key === 'Enter' || event.key === 'Escape') {
           event.preventDefault();
           done(event.key === 'Enter', true);

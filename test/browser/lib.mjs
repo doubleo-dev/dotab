@@ -298,15 +298,19 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       await browserSend('Browser.grantPermissions', { origin, browserContextId, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] });
     },
     async tap(x, y) { await page.swipe([x, y]); },
-    /** A key pressed and let go on the focused element, as a keyboard sends it; `shift` held with it when asked. */
-    async press(key, { shift = false } = {}) {
+    /** A key pressed and let go on the focused element, as a keyboard sends it; `shift` held with it when asked, `composed` with the code of an input method's key. */
+    async press(key, { shift = false, composed = false } = {}) {
       const [keyCode = 0, text = undefined, code = key] = KEYS[key] ?? [];
-      const sent = { key, code, windowsVirtualKeyCode: keyCode, modifiers: shift ? 8 : 0 };
+      const sent = { key, code, windowsVirtualKeyCode: composed ? 229 : keyCode, modifiers: shift ? 8 : 0 };
       await send('Input.dispatchKeyEvent', { type: 'keyDown', ...sent, ...(text === undefined ? {} : { text }) });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', ...sent });
     },
     async type(text) {
       await send('Input.insertText', { text });
+    },
+    /** Text an input method is still composing in the focused field; `type` ends the composition. */
+    async compose(text) {
+      await send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
     },
     /** What a screen reader is told an element is called: its name in the browser's accessibility tree. */
     async accessibleName(expression) {
