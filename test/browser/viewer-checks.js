@@ -209,7 +209,7 @@ export async function run() {
     await one.settled();
     one.viewer.do('one');
     one.viewer.do('one');
-    check('looks.mode', 'the program is told of one page at a time, once', JSON.stringify(one.seen.looks) === '[{"mode":"one","zoom":"width"}]', one.seen.looks);
+    check('looks.mode', 'the program is told of one page at a time, once', JSON.stringify(one.seen.looks) === '[{"mode":"one","zoom":"width","softer":false}]', one.seen.looks);
     one.seen.looks.length = 0;
     one.wheel(-100, { ctrlKey: true });
     one.viewer.do('all');
@@ -346,6 +346,27 @@ export async function run() {
     const passing = status.textContent;
     await wait(600);
     check('said.page', 'the page is said once, where the reader has stopped', first === '' && passing === '' && status.textContent === '4 / 12', [first, passing, status.textContent]);
+  });
+
+  await part('softer', async () => {
+    const one = mount(pages(3), { look: { mode: 'one', zoom: 1 }, maxPixels: 1e6 * devicePixelRatio ** 2 });
+    await one.settled();
+    const status = one.q('[role="status"]');
+    const title = () => one.q('.dotab-viewer__zoom').title;
+    const spoken = [];
+    const watch = new MutationObserver(() => spoken.push(status.textContent));
+    watch.observe(status, { childList: true });
+    const sharp = [title(), one.viewer.look().softer];
+    const words = 'At this size it may look a little blurred.';
+    for (let at = 0; at < 6; at += 1) { one.viewer.do('in'); await wait(500); }
+    check('softer.title', 'where the size asks for more pixels than allowed the zoom says so, and the program is told', sharp[0] === 'Size' && !sharp[1] && title() === `Size. ${words}` && one.seen.looks.at(-1).softer, [sharp, title(), one.seen.looks.at(-1)]);
+    check('softer.once', 'and a reader hears it once', spoken.filter((said) => said.includes(words)).length === 1, spoken);
+    one.viewer.do('actual');
+    await wait(500);
+    const back = title();
+    one.choose('5');
+    await wait(500);
+    check('softer.again', 'and again only after it was sharp', back === 'Size' && spoken.filter((said) => said.includes(words)).length === 2, [back, spoken]);
   });
 
   await part('menu', async () => {

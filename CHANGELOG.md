@@ -23,6 +23,8 @@ Added or changed:
 - bounds of its own: `maxPixels` for all drawings that stand at once, `maxPages` for the pages laid out,
   `drawTime` for one drawing; a document without pages or with a size that is none is refused with a
   `ViewerRefusal`, and `ready` says how many pages the file has and how many are shown
+- where a size asks for more pixels than that the pages are drawn less sharp, which the viewer says and `look()`
+  tells (`softer`)
 - `--dotab-viewer-scale` on each page, for a layer of text that stays over its words, and `refresh()` for a
   document of elements whose pages are still arriving
 - its words in the five languages, `viewerLabelsFor`, apart from the desk's. The Vietnamese, Uzbek and Kazakh

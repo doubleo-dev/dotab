@@ -516,6 +516,7 @@ The file viewer's bar, keys, wheel and fingers over what a program draws; no Rea
 - **`ViewerLook`** (interface): What a person chose, for a program to keep and hand back to the next viewer.
 - **`ViewerMode`** (type): How the pages stand: all of them one under another, or one at a time.
 - **`ViewerPageSize`** (interface): A page's size in CSS pixels at scale 1.
+- **`ViewerShown`** (interface): The look as it stands on the screen.
 - **`ViewerZoom`** (type): The size of what is shown: a scale (1 is its own size), or fitted to the width or whole into the room.
 
 ### `src/viewer/shell.ts`

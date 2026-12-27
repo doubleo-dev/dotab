@@ -3740,7 +3740,7 @@ const suites = {
       await wheel(page, 100);
       await sleep(150);
       rec.check(`viewer.${kind}.fresh`, 'a fresh one shows the next page from its top', (await state(page)).number === '11' && (await state(page)).top === 0, await state(page));
-      rec.check(`viewer.${kind}.told`, 'the program is told what was chosen', same(await page.evaluate('viewerDemo.seen.looks.at(-1)'), { mode: 'one', zoom: 1 }));
+      rec.check(`viewer.${kind}.told`, 'the program is told what was chosen', same(await page.evaluate('viewerDemo.seen.looks.at(-1)'), { mode: 'one', zoom: 1, softer: false }));
       await page.evaluate(`(() => { const field = document.querySelector('.dotab-viewer__number'); field.focus(); field.value = '999'; field.dispatchEvent(new Event('input')); field.dispatchEvent(new Event('change')); })()`);
       rec.check(`viewer.${kind}.typed`, 'a number past the last page shows the last', (await state(page)).number === '30', await state(page));
       await page.evaluate(`document.querySelector('[data-act="print"]').click()`);

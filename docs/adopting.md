@@ -163,7 +163,8 @@ const { pages, shown } = await viewer.ready; // refused where nothing can be sho
   itself by the number it was given does not.
 - **What a file may cost.** `maxPixels` bounds all drawings that stand at once, at four bytes a pixel (64 million,
   256 MB, where none is named): name what the program can spare in one tab. What is farthest goes first; where the
-  pages in view alone would take more, they are drawn less sharp. `maxPages` (2,000) bounds the pages laid out: the
+  pages in view alone would take more, they are drawn less sharp: the viewer says so in the zoom's
+  tooltip and once to a screen reader, and `look()` and `onLook` tell the program (`softer`). `maxPages` (2,000) bounds the pages laid out: the
   viewer says after the last one how many the file has, and `ready` tells the program (`shown` of `pages`).
   A program that must read a page to know its size reads no more than it allows here.
 - **Where nothing can be shown** `ready` is refused, and it always settles once the viewer is on the screen: with a

@@ -36,6 +36,8 @@ export interface ViewerLabels {
   readonly unmute: string;
   readonly volume: string;
   readonly fullWindow: string;
+  /** Where the size asks for more pixels than the drawings may have. */
+  readonly softer: string;
   /** In the place of a video or a sound the browser cannot play. */
   readonly mediaFailed: string;
 }
@@ -65,6 +67,7 @@ const en: ViewerLabels = {
   volume: 'Volume',
   fullWindow: 'Full screen',
   mediaFailed: 'This file cannot be played here.',
+  softer: 'At this size it may look a little blurred.',
 };
 
 const ko: ViewerLabels = {
@@ -92,6 +95,7 @@ const ko: ViewerLabels = {
   volume: '소리 크기',
   fullWindow: '전체 화면',
   mediaFailed: '이 파일은 여기에서 재생할 수 없습니다.',
+  softer: '이 크기에서는 조금 흐리게 보일 수 있습니다.',
 };
 
 const vi: ViewerLabels = {
@@ -119,6 +123,7 @@ const vi: ViewerLabels = {
   volume: 'Âm lượng',
   fullWindow: 'Toàn màn hình',
   mediaFailed: 'Không phát được tệp này ở đây.',
+  softer: 'Ở cỡ này hình có thể hơi mờ.',
 };
 
 const uz: ViewerLabels = {
@@ -146,6 +151,7 @@ const uz: ViewerLabels = {
   volume: 'Ovoz balandligi',
   fullWindow: 'Toʻliq ekran',
   mediaFailed: 'Bu faylni bu yerda ijro etib boʻlmaydi.',
+  softer: 'Bu oʻlchamda biroz xira koʻrinishi mumkin.',
 };
 
 const kk: ViewerLabels = {
@@ -173,6 +179,7 @@ const kk: ViewerLabels = {
   volume: 'Дыбыс деңгейі',
   fullWindow: 'Толық экран',
   mediaFailed: 'Бұл файлды мұнда ойнату мүмкін емес.',
+  softer: 'Бұл өлшемде сәл бұлыңғыр көрінуі мүмкін.',
 };
 
 /** The viewer's words by language; `en` is what a language not held here falls back to. */

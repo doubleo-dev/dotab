@@ -6,7 +6,7 @@
 import { viewerLabelsFor, type ViewerLabels } from '../locales/viewer.ts';
 import {
   clampZoom, clockTime, isLength, NO_WHEEL_TURNS, pageInView, pagesToDraw, pageTops, readViewerLook, scaleOf, sharedSharpness, sharpness, turnByWheel, VIEWER_GAP,
-  VIEWER_ZOOM_STEP, VIEWER_ZOOMS, wheelZoom, type ViewerCommand, type ViewerLook, type ViewerMode, type ViewerPageSize, type ViewerZoom, type WheelTurns,
+  VIEWER_ZOOM_STEP, VIEWER_ZOOMS, wheelZoom, type ViewerCommand, type ViewerLook, type ViewerMode, type ViewerPageSize, type ViewerShown, type ViewerZoom, type WheelTurns,
 } from './model.ts';
 
 /** A drawing of one page: a new one each time, and the viewer's from then on, which empties it when the
@@ -57,7 +57,7 @@ export interface ViewerOptions {
   /** What the person chose before (`readViewerLook` reads it from a store). */
   readonly look?: ViewerLook;
   /** Told whenever the person changes it. */
-  readonly onLook?: (look: ViewerLook) => void;
+  readonly onLook?: (look: ViewerShown) => void;
   /** Prints the file; without it there is no such button. */
   readonly print?: () => void;
   /** The most pixels all drawings may have together, at four bytes each; sixty-four million (256 MB)
@@ -101,7 +101,7 @@ export interface ViewerHandle {
   readonly do: (command: ViewerCommand) => void;
   /** Reads a document of elements again after the program changed it. */
   readonly refresh: () => void;
-  readonly look: () => ViewerLook;
+  readonly look: () => ViewerShown;
   readonly destroy: () => void;
 }
 
@@ -212,7 +212,7 @@ interface Shown {
   readonly ready: Promise<ViewerStands>;
   readonly do: (command: ViewerCommand) => void;
   readonly refresh: () => void;
-  readonly look: () => ViewerLook;
+  readonly look: () => ViewerShown;
   /** Whether the key was the viewer's. */
   readonly key: (event: KeyboardEvent) => boolean;
 }
@@ -234,7 +234,7 @@ function refusedView(refusal: ViewerRefusal, options: ViewerOptions, { bar }: Pa
   bar.hidden = true;
   const ready = Promise.reject<ViewerStands>(refusal);
   ready.catch(() => {});
-  return { ready, do: () => {}, refresh: () => {}, look: () => readViewerLook(options.look), key: () => false };
+  return { ready, do: () => {}, refresh: () => {}, look: () => ({ ...readViewerLook(options.look), softer: false }), key: () => false };
 }
 
 const filled = (words: string, values: Readonly<Record<string, number>>): string =>
@@ -591,7 +591,10 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
   }
 
   // --- What the person chooses.
-  function changed(): void { options.onLook?.({ mode, zoom }); }
+  /** Whether a page in view has fewer pixels than the screen could show. */
+  const softer = (): boolean => source.kind === 'pages' && [...inView].some((at) => sharp(at) < scale * density() * 0.999);
+  const standsNow = (): ViewerShown => ({ mode, zoom, softer: softer() });
+  function changed(): void { options.onLook?.(standsNow()); }
 
   function zoomTo(to: ViewerZoom): void {
     endGesture();
@@ -694,6 +697,7 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
   }
   const dim = (one: HTMLElement, off: boolean): void => one.setAttribute('aria-disabled', String(off));
   let heard = -1;
+  let toldSofter = false;
   let saying: number | undefined;
   /** The bar says what stands. */
   function tell(): void {
@@ -711,14 +715,19 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
     const same = typeof zoom === 'number' ? null : choices.get(zoom);
     write(now);
     menu.dataset.fits = same ? String(zoom) : '';
-    menu.title = same ? `${words.zoom}: ${same.textContent}` : words.zoom;
+    const soft = softer();
+    menu.title = (same ? `${words.zoom}: ${same.textContent}` : words.zoom) + (soft ? `. ${words.softer}` : '');
+    if (!soft) toldSofter = false;
     // Heard where the reader stops, not at every page passed; and not before the first turn.
     if (heard < 0) heard = current;
     view.clearTimeout(saying);
-    if (heard !== current) {
+    if (heard !== current || (soft && !toldSofter)) {
       saying = view.setTimeout(() => {
+        const says = heard === current ? [] : [`${current + 1} ${total.textContent}`];
+        if (soft && !toldSofter) says.push(words.softer);
         heard = current;
-        said.textContent = `${current + 1} ${total.textContent}`;
+        toldSofter = soft;
+        said.textContent = says.join('. ');
       }, 400);
     }
   }
@@ -834,7 +843,7 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
     view.cancelAnimationFrame(due);
   });
   lay();
-  return { ready: standing, do: step, refresh: () => lay(), look: () => ({ mode, zoom }), key };
+  return { ready: standing, do: step, refresh: () => lay(), look: standsNow, key };
 }
 
 // --- A video or sound -------------------------------------------------------------------------------
@@ -951,5 +960,5 @@ function mediaView(root: HTMLElement, source: MediaDocument, parts: Parts): Show
     acts[pressed]!();
     return true;
   }
-  return { ready, do: step, refresh: tell, look: () => readViewerLook(null), key };
+  return { ready, do: step, refresh: tell, look: () => ({ ...readViewerLook(null), softer: false }), key };
 }

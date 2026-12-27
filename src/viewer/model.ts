@@ -16,6 +16,13 @@ export interface ViewerLook {
   readonly zoom: ViewerZoom;
 }
 
+/** The look as it stands on the screen. */
+export interface ViewerShown extends ViewerLook {
+  /** Whether a page in view is drawn less sharp than the screen could show it, so that the drawings stay
+   *  within their bound of memory. The viewer says so itself; it is nothing to keep. */
+  readonly softer: boolean;
+}
+
 /** A page's size in CSS pixels at scale 1. */
 export interface ViewerPageSize {
   readonly width: number;
