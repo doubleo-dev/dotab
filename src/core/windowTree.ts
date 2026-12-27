@@ -340,9 +340,11 @@ export function followShape(root: WindowNode, plane: { readonly width: number; r
 
 /**
  * The tree with the splits that a build before the mark made for an item beside its list marked as
- * ones that follow the shape of their room: each `split-N` that parts two tabs of one group of
- * `groups` (the links made for such items). This build makes no `split-N`, so one found is always
- * an earlier build's. The same reference for a tree that has none.
+ * ones that follow the shape of their room: each `split-N` across that parts two tabs of one group
+ * of `groups` (the links made for such items). One down is left as it is: a person may have made it,
+ * and that build never made one for a stacked desk, where every division was kept as one across.
+ * This build makes no `split-N`, so one found is always an earlier build's. The same reference for a
+ * tree that has none.
  */
 export function adoptEarlierSplits(root: WindowNode, groups: readonly (readonly string[])[]): WindowNode {
   const taken = collectNodeIds(root, new Set());
@@ -352,7 +354,7 @@ export function adoptEarlierSplits(root: WindowNode, groups: readonly (readonly 
     const first = visit(node.first);
     const second = visit(node.second);
     let { id } = node;
-    if (/^split-\d+$/.test(id) && groups.some((tabIds) => holds(node.first, tabIds) && holds(node.second, tabIds))) {
+    if (node.direction === 'row' && /^split-\d+$/.test(id) && groups.some((tabIds) => holds(node.first, tabIds) && holds(node.second, tabIds))) {
       id = generateNodeId('follow', taken);
       taken.add(id);
     }
