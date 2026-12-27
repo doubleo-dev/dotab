@@ -1053,6 +1053,51 @@ a.dotab-topbar__identity {
   width: 9rem;
 }
 
+/* As one dot, where a program shows it (`dotab-link-control--dot`; the whole control is hidden there). */
+.dotab-link-control--dot {
+  display: none;
+}
+.dotab-link-control__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.dotab-link-control__dot .dotab-link-badge {
+  width: 14px;
+  height: 14px;
+}
+.dotab-link-control__dot:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.dotab-link-panel {
+  min-width: 13rem;
+}
+.dotab-link-panel__current {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dotab-link-panel__current > .dotab-menu__item {
+  flex: 1 1 auto;
+  width: auto;
+}
+.dotab-link-panel__current > .dotab-link-badge {
+  margin-left: 28px;
+}
+.dotab-link-panel__current > .dotab-link-control__rename {
+  flex: 1 1 auto;
+  width: 0;
+  min-height: 28px;
+  margin: 6px 8px 6px 0;
+}
+
 /* The parts of the headings drawn once, in an element of the program's own (`outside`). */
 .dotab-common {
   display: flex;

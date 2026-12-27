@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { canJoinLinkGroup } from '../core/linkGroups.ts';
 import type { LinkGroup } from '../core/session.ts';
@@ -35,6 +36,8 @@ export interface LinkGroupControlProps {
   readonly compact?: boolean;
   /** Shown but not to be used: there is no tab it could link. Its tooltip says so. */
   readonly disabled?: boolean;
+  /** The name of the tab it speaks of, where it stands apart from it. */
+  readonly tabName?: string;
 }
 
 /**
@@ -128,6 +131,137 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * The control as one dot in the group's colour, a ring for none: pressed it opens the groups to choose
+ * from, and a pen beside the one in force that turns its line into a field.
+ */
+export function LinkGroupDot(props: LinkGroupControlProps) {
+  const labels = useDotabLabels();
+  const { palette } = useDotabSettings().linkGroups;
+  const current = props.linkGroups.find((group) => group.id === props.currentGroupId) ?? null;
+  const [at, setAt] = useState<{ readonly top: number; readonly right: number } | null>(null);
+  const [name, setName] = useState<string | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const close = (restore: boolean) => {
+    setAt(null);
+    setName(null);
+    if (restore) buttonRef.current?.focus();
+  };
+  useEffect(() => {
+    if (at === null) return;
+    panelRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+    const onPress = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (panelRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
+      setAt(null);
+      setName(null);
+    };
+    document.addEventListener('pointerdown', onPress, true);
+    return () => document.removeEventListener('pointerdown', onPress, true);
+  }, [at]);
+  const said = props.disabled ? labels.cannotLink : current === null ? labels.noLinkGroup : `${labels.linkGroup}: ${current.name}`;
+  const row = (id: string, label: string, swatch: number | null | undefined, checked: boolean, choose: () => void) => (
+    <button
+      key={id}
+      type="button"
+      role="menuitemradio"
+      aria-checked={checked}
+      className="dotab-menu__item"
+      onClick={() => {
+        close(true);
+        choose();
+      }}
+    >
+      {swatch !== undefined && <span className={`dotab-link-badge dotab-link-badge--${swatch ?? 'none'}`} aria-hidden="true" />}
+      <span className="dotab-menu__label">{label}</span>
+    </button>
+  );
+  return (
+    <div className="dotab-link-control dotab-link-control--dot">
+      <button
+        ref={buttonRef}
+        type="button"
+        className="dotab-link-control__dot"
+        aria-haspopup="menu"
+        aria-expanded={at !== null}
+        aria-label={!props.tabName ? said : `${props.tabName}, ${said}`}
+        title={said}
+        disabled={props.disabled}
+        onClick={(event) => {
+          if (at !== null) return close(false);
+          const box = event.currentTarget.getBoundingClientRect();
+          setAt({ top: box.bottom + 4, right: Math.max(8, window.innerWidth - box.right - 80) });
+        }}
+      >
+        <span className={`dotab-link-badge dotab-link-badge--${current === null ? 'none' : paletteSlot(current.paletteIndex, palette.length)}`} aria-hidden="true" />
+      </button>
+      {at !== null && createPortal(
+        <div
+          ref={panelRef}
+          className="dotab-menu dotab-menu--roomy dotab-link-panel"
+          role="menu"
+          aria-label={labels.linkGroup}
+          data-menu="link"
+          style={{ top: at.top, right: at.right }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') close(true);
+          }}
+        >
+          {row('none', labels.noLinkGroup, null, current === null, () => { if (current !== null) props.onSetGroup(null); })}
+          {props.linkGroups.map((group) => {
+            const swatch = paletteSlot(group.paletteIndex, palette.length);
+            if (group.id !== current?.id) return row(group.id, group.name, swatch, false, () => props.onSetGroup(group.id));
+            return (
+              <div key={group.id} className="dotab-link-panel__current">
+                {name === null ? (
+                  <>
+                    {row(group.id, group.name, swatch, true, () => {})}
+                    <button type="button" className="dotab-link-control__pen" aria-label={formatLabel(labels.renameLinkGroupNamed, { group: group.name })} title={formatLabel(labels.renameLinkGroupNamed, { group: group.name })} onClick={() => setName(group.name)}>
+                      <PenMark />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className={`dotab-link-badge dotab-link-badge--${swatch}`} aria-hidden="true" />
+                    <input
+                      className="dotab-link-control__rename"
+                      autoFocus
+                      onFocus={(event) => event.target.select()}
+                      value={name}
+                      aria-label={labels.renameLinkGroup}
+                      onChange={(event) => setName(event.target.value)}
+                      onBlur={() => setName(null)}
+                      onKeyDown={(event) => {
+                        if (event.nativeEvent.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (event.key === 'Enter' && name.trim() !== '' && name !== group.name) props.onRenameGroup(group.id, name);
+                        setName(null);
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+            );
+          })}
+          {row('+new', labels.newLinkGroup, undefined, false, props.onCreateGroup)}
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
+/** The pen that opens a name to be changed. */
+function PenMark() {
+  return (
+    <svg className="dotab-link-control__mark" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3 13l.7-2.9 7-7 2.2 2.2-7 7zM9.4 4.4l2.2 2.2" />
+    </svg>
   );
 }
 

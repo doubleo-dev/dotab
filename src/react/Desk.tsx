@@ -45,7 +45,7 @@ import { NarrowHeadingsContext, useDotab, useDotabEnvironment } from './context.
 import { AddressNote, copyText, type AddressCopy } from './CopyAddress.tsx';
 import { DeskMenu, type DeskMenuItem } from './DeskMenu.tsx';
 import { DeskWindow } from './DeskWindow.tsx';
-import { LinkGroupControl } from './LinkGroupControl.tsx';
+import { LinkGroupControl, LinkGroupDot } from './LinkGroupControl.tsx';
 import { TabProvider, type TabHandle } from './tab.tsx';
 import { TabBodyLayer } from './TabBodyLayer.tsx';
 import { TabErrorBoundary } from './TabErrorBoundary.tsx';
@@ -608,7 +608,7 @@ export function Desk(props: DeskProps) {
   }
 
   /** The link-group control of a window's heading, for its tab in front, when the program asks for one. */
-  function linkControlFor(window: WindowLeaf, inHeading = true): ReactNode {
+  function linkControlFor(window: WindowLeaf, inHeading = true, dot = false): ReactNode {
     const { linkControl } = props;
     if (linkControl === undefined || window.activeTabId === null) return null;
     const tab = handle.session.tabs.find((record) => record.id === window.activeTabId);
@@ -624,9 +624,11 @@ export function Desk(props: DeskProps) {
     const scope = asked.scope ?? null;
     const { shared } = asked;
     const current = handle.session.linkGroups.find((group) => group.members.includes(tab.id)) ?? null;
+    const Control = dot ? LinkGroupDot : LinkGroupControl;
     return (
-      <LinkGroupControl
+      <Control
         inHeading
+        tabName={tabTitle(tab, typeOf(tab.typeId)?.title ?? tab.typeId, tabNameOf(typeOf(tab.typeId), tab)).text}
         compact={inHeading && narrowWindows.has(window.id)}
         linkGroups={handle.session.linkGroups.filter((group) => group.id === current?.id || canJoinLinkGroup(group, scope))}
         currentGroupId={current?.id ?? null}
@@ -643,6 +645,11 @@ export function Desk(props: DeskProps) {
   const ownWindow = layout.windows.find((slot) => focusedTabId !== null && slot.window.tabIds.includes(focusedTabId))?.window ?? layout.windows[0]?.window;
   const frontTab = handle.session.tabs.find((record) => record.id === ownWindow?.activeTabId);
   const frontName = frontTab === undefined ? '' : tabTitle(frontTab, typeOf(frontTab.typeId)?.title ?? frontTab.typeId, tabNameOf(typeOf(frontTab.typeId), frontTab)).text;
+
+  const inertLink = (dot: boolean) => {
+    const Control = dot ? LinkGroupDot : LinkGroupControl;
+    return <Control inHeading disabled tabName={frontName} linkGroups={[]} currentGroupId={null} onSetGroup={() => {}} onCreateGroup={() => {}} onRenameGroup={() => {}} />;
+  };
 
   function renderWindow(window: WindowLeaf) {
     return (
@@ -728,10 +735,8 @@ export function Desk(props: DeskProps) {
       </WindowPlane>
       {props.outside?.link && props.linkControl !== undefined && createPortal(
         <div className="dotab-common">
-          <span className="dotab-common__tab" title={frontName}>{frontName}</span>
-          {(ownWindow === undefined ? null : linkControlFor(ownWindow, false)) ?? (
-            <LinkGroupControl inHeading disabled linkGroups={[]} currentGroupId={null} onSetGroup={() => {}} onCreateGroup={() => {}} onRenameGroup={() => {}} />
-          )}
+          {(ownWindow === undefined ? null : linkControlFor(ownWindow, false)) ?? inertLink(false)}
+          {(ownWindow === undefined ? null : linkControlFor(ownWindow, false, true)) ?? inertLink(true)}
         </div>,
         props.outside.link,
       )}
