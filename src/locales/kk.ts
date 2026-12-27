@@ -50,6 +50,10 @@ export const kk: DotabAllLabels = {
   heightenWindow: 'Биіктету',
   shortenWindow: 'Аласарту',
   resizeWindow: '{window} өлшемі',
+  copyAddress: 'Мекенжайды көшіру',
+  copyAddressOf: '{tab} мекенжайын көшіру',
+  addressCopied: 'Мекенжай көшірілді',
+  addressNotCopied: 'Мекенжайды көшіру мүмкін болмады. Осы жерден көшіріңіз:',
   launcherEmpty: 'Ашатын ештеңе жоқ',
   linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };

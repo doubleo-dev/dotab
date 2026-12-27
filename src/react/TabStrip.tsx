@@ -64,6 +64,11 @@ export interface TabStripProps {
    * on it. Without it a tab has no menu and the browser's own is left alone.
    */
   readonly tabMenu?: (tabId: string) => readonly DeskMenuItem[];
+  /** Whether a tab has an address to copy: the tab in front of the window then carries a button for it. */
+  readonly hasAddress?: (tabId: string) => boolean;
+  readonly onCopyAddress?: (tabId: string) => void;
+  /** The tab whose address was just copied: its button says so for a moment. */
+  readonly copiedTabId?: string | null;
   /**
    * Asked when the keyboard's tab closes and the strip holds no other to give it to (Delete on a
    * window's last tab): the desk then puts the keyboard where its focus now is.
@@ -164,6 +169,7 @@ export function TabStrip(props: TabStripProps) {
       // Every tab its whole name: one named after what it shows says its kind first, once.
       tooltip: tabFullName(title, typeTitle),
       glyph: tabGlyph(definition),
+      addressed: props.hasAddress?.(tabId) === true,
       group: props.linkGroups.find((candidate) => candidate.members.includes(tabId)) ?? null,
     }];
   });
@@ -265,7 +271,7 @@ export function TabStrip(props: TabStripProps) {
   // changes its size (the window resized, a typeface come late); not at every scroll. A new width of
   // the row is drawn at once, in the frame that shows it. A tab's own is drawn in the next: drawn at
   // once it would resize the very tabs the observer is telling of, which a browser reports as an error.
-  const drawnKey = narrow ? JSON.stringify([props.activeTabId, entries.map((entry) => [entry.tabId, entry.title.text, entry.glyph, sign === 'dot' && entry.group !== null])]) : '';
+  const drawnKey = narrow ? JSON.stringify([props.activeTabId, entries.map((entry) => [entry.tabId, entry.title.text, entry.glyph, entry.addressed, sign === 'dot' && entry.group !== null])]) : '';
   useLayoutEffect(decideRoom, [decideRoom, drawnKey]);
   useEffect(() => {
     const strip = stripRef.current;
@@ -351,6 +357,13 @@ export function TabStrip(props: TabStripProps) {
     if (onButton && !holding.isConnected && tabbable !== null) tabElement(tabbable)?.focus();
   });
 
+  // The keyboard on the button that copies an address, as the strip gives it up (names alone, or
+  // another tab in front): it goes to the tab.
+  const onCopy = holding !== null && holding.matches('.dotab-tab-strip__copy') && stripRef.current?.contains(holding) === true;
+  useLayoutEffect(() => {
+    if (onCopy && holding.isConnected && holding.getClientRects().length === 0) holding.closest<HTMLElement>('[role="tab"]')?.focus();
+  });
+
   function tabElement(tabId: string): HTMLElement | null {
     const strip = stripRef.current;
     if (strip === null) return null;
@@ -379,7 +392,9 @@ export function TabStrip(props: TabStripProps) {
 
   function handleTabKeyDown(event: ReactKeyboardEvent<HTMLElement>, tabId: string) {
     // A key pressed in something a program put on the tab is that thing's.
-    if (event.target !== event.currentTarget && !(event.target as HTMLElement).matches('.dotab-tab-strip__select, .dotab-tab-strip__close')) return;
+    if (event.target !== event.currentTarget && !(event.target as HTMLElement).matches('.dotab-tab-strip__select, .dotab-tab-strip__copy, .dotab-tab-strip__close')) return;
+    // Enter and Space on a button the keyboard stands on press that button.
+    if (event.target !== event.currentTarget && (event.key === 'Enter' || event.key === ' ')) return;
     // With Alt, Ctrl or the command key a key is the browser's or the system's (Alt+Left is Back).
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const ids = entries.map((entry) => entry.tabId);
@@ -476,7 +491,7 @@ export function TabStrip(props: TabStripProps) {
         onDragOver={(event) => handleDragOver(event, props.tabIds.length)}
         onDrop={(event) => handleDrop(event, props.tabIds.length)}
       >
-        {entries.map(({ tabId, title, tooltip, glyph, group }, index) => {
+        {entries.map(({ tabId, title, tooltip, glyph, addressed, group }, index) => {
           const slot = group === null ? undefined : paletteSlot(group.paletteIndex, palette.length);
           const active = tabId === props.activeTabId;
           const ids = props.idPrefix === undefined ? null : tabElementIds(props.idPrefix, tabId);
@@ -485,6 +500,8 @@ export function TabStrip(props: TabStripProps) {
               key={tabId}
               role="tab"
               aria-selected={active}
+              // Its name alone, not the button's with it.
+              aria-label={addressed ? title.text : undefined}
               aria-describedby={group === null ? undefined : groupSaidId(tabId)}
               id={ids?.tab}
               aria-controls={ids?.body}
@@ -541,6 +558,21 @@ export function TabStrip(props: TabStripProps) {
                 </span>
                 {slot !== undefined && sign === 'dot' && <span className={`dotab-link-badge dotab-link-badge--${slot}`} aria-hidden="true" />}
               </button>
+              {/* On every tab that has an address, drawn by the sheet on the one in front: what the
+                  strip has room for is asked with each of them in front in turn. */}
+              {addressed && (
+                <button
+                  type="button"
+                  className={`dotab-tab-strip__copy${props.copiedTabId === tabId ? ' dotab-tab-strip__copy--done' : ''}`}
+                  aria-label={formatLabel(labels.copyAddressOf, { tab: title.text })}
+                  title={props.copiedTabId === tabId ? labels.addressCopied : labels.copyAddress}
+                  onClick={() => props.onCopyAddress?.(tabId)}
+                >
+                  <svg className="dotab-tab-strip__copy-mark" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d={props.copiedTabId === tabId ? 'M3 8.5l3.5 3.5L13 4.5' : 'M6 5.5h7.5V14H6zM3.5 11V2.5H11'} />
+                  </svg>
+                </button>
+              )}
               <button
                 type="button"
                 className="dotab-tab-strip__close"

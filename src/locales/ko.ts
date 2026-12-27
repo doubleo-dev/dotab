@@ -50,6 +50,10 @@ export const ko: DotabAllLabels = {
   heightenWindow: '높이기',
   shortenWindow: '낮추기',
   resizeWindow: '{window} 크기',
+  copyAddress: '주소 복사',
+  copyAddressOf: '{tab} 주소 복사',
+  addressCopied: '주소를 복사했습니다',
+  addressNotCopied: '주소를 복사하지 못했습니다. 여기서 직접 복사하세요:',
   launcherEmpty: '열 수 있는 항목이 없습니다',
   linkGroupNames: ['호박', '하늘', '보라', '연두', '장미', '회색', '청록', '산호'],
 };

@@ -772,6 +772,48 @@ a.dotab-topbar__identity {
   cursor: pointer;
   padding: var(--dotab-tab-line) 4px 0;
 }
+/* The button that copies the address of the tab in front, before its close mark and as wide: a tab
+   behind takes no room for it, and a strip that has given up its glyphs none at all (the menus have
+   it there). In the label's ink, as the close mark of that tab. */
+.dotab-tab-strip__copy {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  flex: none;
+  width: 24px;
+  padding: var(--dotab-tab-line) 0 0;
+  background: none;
+  border: none;
+  color: var(--dotab-text);
+  cursor: pointer;
+}
+.dotab-tab-strip__tab--active .dotab-tab-strip__copy {
+  display: inline-flex;
+}
+.dotab-tab-strip--names-alone .dotab-tab-strip__tab--active .dotab-tab-strip__copy {
+  display: none;
+}
+.dotab-tab-strip__copy-mark {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.dotab-tab-strip__copy:hover,
+.dotab-tab-strip__copy--done {
+  color: var(--dotab-accent-strong);
+}
+.dotab-tab-strip__copy--done .dotab-tab-strip__copy-mark {
+  stroke-width: 2;
+}
+.dotab-tab-strip__copy:focus-visible {
+  outline: 2px solid var(--dotab-accent-strong);
+  outline-offset: -2px;
+}
 /* On a group's tint the faint ink falls under 4.5:1: a linked tab's close mark takes the muted one. */
 .dotab-tab-strip__tab--linked .dotab-tab-strip__close {
   color: var(--dotab-text-muted);
@@ -952,6 +994,42 @@ a.dotab-topbar__identity {
   border-radius: var(--dotab-radius);
   padding: 3px 6px;
   font-size: 12.5px;
+}
+
+/* What the desk says of a copied address, for a screen reader, and the note where no button shows it. */
+.dotab-desk__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.dotab-note {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: calc(100vw - 16px);
+  padding: 6px 10px;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border);
+  border-radius: var(--dotab-radius);
+  box-shadow: var(--dotab-shadow-menu);
+  color: var(--dotab-text);
+  font-family: var(--dotab-font-sans);
+  font-size: 13px;
+}
+.dotab-note__address {
+  width: 22rem;
+  max-width: 100%;
+  padding: 3px 6px;
+  background: var(--dotab-bg-panel);
+  border: 1px solid var(--dotab-border-field);
+  border-radius: var(--dotab-radius);
+  color: var(--dotab-text);
+  font: inherit;
 }
 
 /* ── A menu of the desk ───────────────────────────────────────────────────────────────────── */

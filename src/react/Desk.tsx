@@ -42,6 +42,7 @@ import {
 } from '../core/windowTree.ts';
 import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
 import { NarrowHeadingsContext, useDotab, useDotabEnvironment } from './context.tsx';
+import { AddressNote, copyText, type AddressCopy } from './CopyAddress.tsx';
 import type { DeskMenuItem } from './DeskMenu.tsx';
 import { DeskWindow } from './DeskWindow.tsx';
 import { LinkGroupControl } from './LinkGroupControl.tsx';
@@ -111,6 +112,15 @@ export interface DeskProps {
    * `null` for a tab that is not linked. The control does what `TabLinkGroupControl` does.
    */
   readonly linkControl?: (tab: TabRecord) => HeadingLinkControl | null | undefined;
+  /**
+   * The address that opens a tab, whole ("https://…/orders/12"), for a program whose tabs have one;
+   * `null` for a tab without. The tab in front of each window then carries a button that copies it,
+   * and so does the menu of a tab, and of a window with a narrow heading.
+   *
+   * It is called while the desk renders, for whether a tab has an address, and again when the button is
+   * pressed, for the address as it is then: it must be pure and cheap. One that throws gives none.
+   */
+  readonly tabAddress?: (tab: TabRecord) => string | null | undefined;
   readonly className?: string;
 }
 
@@ -368,6 +378,51 @@ export function Desk(props: DeskProps) {
   const askFocus = useCallback((tabId: string | null = null) => {
     setFocusAsked((asked) => ({ count: asked.count + 1, tabId }));
   }, []);
+
+  // The address of a tab, as the program gives it now.
+  const { tabAddress } = props;
+  function addressOf(tabId: string): string | null {
+    const tab = handle.session.tabs.find((record) => record.id === tabId);
+    if (tabAddress === undefined || tab === undefined) return null;
+    try {
+      return tabAddress(tab) || null;
+    } catch {
+      return null;
+    }
+  }
+  const hasAddress = tabAddress === undefined ? undefined : (tabId: string) => addressOf(tabId) !== null;
+  const [copy, setCopy] = useState<AddressCopy | null>(null);
+  const [noteAt, setNoteAt] = useState<DOMRect | null>(null);
+  const copies = useRef(0);
+  const closeNote = useCallback(() => {
+    setCopy(null);
+    setNoteAt(null);
+  }, []);
+  /** Copies a tab's address; `opener` is the control it was asked of. */
+  async function copyAddress(tabId: string, opener: Element | null) {
+    const address = addressOf(tabId);
+    if (address === null) return;
+    copies.current += 1;
+    const mine = copies.current;
+    closeNote();
+    const copied = await copyText(address);
+    if (mine !== copies.current) return;
+    setCopy({ tabId, address, copied });
+    // The button itself says that it copied; where there is none in view a note does.
+    const button = document.getElementById(tabElementIds(idPrefix, tabId).tab)?.querySelector('.dotab-tab-strip__copy') ?? null;
+    const shown = button !== null && button.getClientRects().length > 0;
+    if (!copied || !shown) setNoteAt((shown ? button : opener ?? deskRef.current)?.getBoundingClientRect() ?? null);
+  }
+  useEffect(() => {
+    if (copy === null || !copy.copied) return;
+    const timer = setTimeout(closeNote, COPIED_FOR);
+    return () => clearTimeout(timer);
+  }, [copy, closeNote]);
+  const copyEntry = (tabId: string | null, opener: () => Element | null): readonly DeskMenuItem[] =>
+    tabId === null || addressOf(tabId) === null
+      ? []
+      : [{ id: 'copy-address', label: labels.copyAddress, separated: true, onSelect: () => void copyAddress(tabId, opener()) }];
+
   const thenFocus = (act: () => void, tabId: string | null = null) => () => {
     act();
     askFocus(tabId);
@@ -428,6 +483,7 @@ export function Desk(props: DeskProps) {
       } else {
         items.push(...along);
       }
+      items.push(...copyEntry(tabId, () => document.getElementById(tabElementIds(idPrefix, tabId).tab)));
       items.push({ id: 'close', label: labels.closeTab, separated: items.length > 0, onSelect: thenFocus(() => handle.closeTab(tabId)) });
       if (!plan.collapsed) {
         // An action a program's own handle may lack: then not offered as one to choose.
@@ -500,6 +556,7 @@ export function Desk(props: DeskProps) {
         ? [split('row', 'split', labels.splitWindow)]
         : [split('row', 'split-right', labels.splitRight), split('column', 'split-down', labels.splitDown)]),
       ...enabled.map((entry, index) => (index === 0 ? { ...entry, separated: true } : entry)),
+      ...copyEntry(window.activeTabId, () => deskRef.current?.querySelector(`.dotab-window[data-window-id="${CSS.escape(window.id)}"] .dotab-window__drag-handle`) ?? null),
       { id: 'close', label: labels.closeWindow, separated: true, onSelect: thenFocus(() => handle.closeWindow(window.id)) },
     ];
     return () => all;
@@ -609,6 +666,9 @@ export function Desk(props: DeskProps) {
         collapsed={plan.collapsed}
         narrow={narrowWindows.has(window.id)}
         stacked={plan.stacked}
+        hasAddress={hasAddress}
+        onCopyAddress={(tabId) => void copyAddress(tabId, null)}
+        copiedTabId={copy?.copied ? copy.tabId : null}
         launcher={launcherFor(window.id, false)}
         inlineLauncher={launcherFor(window.id, true)}
         onHeaderHeight={reportHeaderHeight}
@@ -651,6 +711,21 @@ export function Desk(props: DeskProps) {
         />
        </LoadingContext.Provider>
       </WindowPlane>
+      {tabAddress !== undefined && (
+        <span className="dotab-desk__said" role="status">{copy === null ? '' : copy.copied ? labels.addressCopied : labels.addressNotCopied}</span>
+      )}
+      {copy !== null && noteAt !== null && (
+        <AddressNote
+          message={copy.copied ? labels.addressCopied : labels.addressNotCopied}
+          address={copy.copied ? null : copy.address}
+          anchor={noteAt}
+          onClose={(restoreFocus) => {
+            const { tabId } = copy;
+            closeNote();
+            if (restoreFocus) document.getElementById(tabElementIds(idPrefix, tabId).tab)?.focus();
+          }}
+        />
+      )}
     </div>
    </NarrowHeadingsContext.Provider>
   );
@@ -668,6 +743,9 @@ function isTypingByTouch(): boolean {
   const held = document.activeElement;
   return held instanceof HTMLElement && (held.isContentEditable || held.matches('input, textarea'));
 }
+
+/** How long, in milliseconds, a tab's button or the note says that its address was copied. */
+const COPIED_FOR = 2000;
 
 /** No entry: what the launchers of empty windows are handed when there is none of them to draw. */
 const NO_ENTRIES: readonly LauncherEntry[] = [];
