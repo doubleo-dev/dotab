@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 import { VIEWER_LABELS, viewerLabelsFor } from '../src/locales/viewer.ts';
 import {
-  clampZoom, clockTime, DEFAULT_VIEWER_LOOK, isViewerCommand, NO_WHEEL_TURNS, pageInView, pagesToDraw, pageTops, readViewerLook, scaleOf,
-  sharpness, turnByWheel, VIEWER_ZOOMS, wheelZoom, type WheelTurns,
+  clampZoom, clockTime, DEFAULT_VIEWER_LOOK, isLength, isViewerCommand, NO_WHEEL_TURNS, pageInView, pagesToDraw, pageTops, readViewerLook, scaleOf,
+  sharedSharpness, sharpness, turnByWheel, VIEWER_ZOOMS, wheelZoom, type WheelTurns,
 } from '../src/viewer/model.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -50,9 +50,32 @@ describe('sizes', () => {
   });
 
   test('a drawing is as sharp as the screen, within its bound of pixels', () => {
-    assert.equal(sharpness(A4, 1, 2, 16e6), 2);
-    const bound = sharpness(A4, 5, 3, 16e6);
+    assert.equal(sharpness(A4, 1, 2), 2);
+    const bound = sharpness(A4, 5, 3);
     assert.ok(Math.abs(bound * bound * 600 * 800 - 16e6) < 1);
+    assert.equal(sharpness({ width: 100, height: 32_768 }, 1, 1), 0.5, 'and no side longer than a browser draws');
+  });
+
+  test('all drawings together stay within what the program allows, wherever the reader is', () => {
+    const wide = Array.from({ length: 200 }, (_, at) => (at % 3 ? { width: 6500, height: 60 } : A4));
+    for (const [scale, density, room, most] of [[5, 1, 700, 8e6], [1, 2, 900, 4e6], [0.25, 3, 600, 1e6]] as const) {
+      const tops = pageTops(wide, scale);
+      const share = sharedSharpness(wide, tops, scale, density, room, most);
+      assert.ok(share < 1);
+      let largest = 0;
+      for (let scrolled = 0; scrolled < tops.at(-1)!; scrolled += room / 3) {
+        const { draw } = pagesToDraw(wide, tops, scale, scrolled, room);
+        const pixels = draw.reduce((sum, at) => sum + wide[at]!.width * wide[at]!.height * (share * sharpness(wide[at]!, scale, density)) ** 2, 0);
+        largest = Math.max(largest, pixels);
+      }
+      assert.ok(largest <= most * 1.0001 && largest > most / 2, String(largest));
+    }
+    assert.equal(sharedSharpness([A4, A4], pageTops([A4, A4], 1), 1, 1, 600, 64e6), 1);
+  });
+
+  test('a length is a positive finite number', () => {
+    assert.ok(isLength(0.5));
+    for (const wrong of [0, -1, NaN, Infinity, '3', null, undefined]) assert.ok(!isLength(wrong), String(wrong));
   });
 });
 

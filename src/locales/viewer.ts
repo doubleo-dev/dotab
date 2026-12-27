@@ -36,6 +36,8 @@ export interface ViewerLabels {
   readonly unmute: string;
   readonly volume: string;
   readonly fullWindow: string;
+  /** In the place of a video or a sound the browser cannot play. */
+  readonly mediaFailed: string;
 }
 
 const en: ViewerLabels = {
@@ -59,9 +61,10 @@ const en: ViewerLabels = {
   pause: 'Pause',
   time: 'Place in time',
   mute: 'Mute',
-  unmute: 'Sound on',
+  unmute: 'Unmute',
   volume: 'Volume',
   fullWindow: 'Full screen',
+  mediaFailed: 'This file cannot be played here.',
 };
 
 const ko: ViewerLabels = {
@@ -88,6 +91,7 @@ const ko: ViewerLabels = {
   unmute: '소리 켜기',
   volume: '소리 크기',
   fullWindow: '전체 화면',
+  mediaFailed: '이 파일은 여기에서 재생할 수 없습니다.',
 };
 
 const vi: ViewerLabels = {
@@ -114,6 +118,7 @@ const vi: ViewerLabels = {
   unmute: 'Bật tiếng',
   volume: 'Âm lượng',
   fullWindow: 'Toàn màn hình',
+  mediaFailed: 'Không phát được tệp này ở đây.',
 };
 
 const uz: ViewerLabels = {
@@ -140,6 +145,7 @@ const uz: ViewerLabels = {
   unmute: 'Ovozni yoqish',
   volume: 'Ovoz balandligi',
   fullWindow: 'Toʻliq ekran',
+  mediaFailed: 'Bu faylni bu yerda ijro etib boʻlmaydi.',
 };
 
 const kk: ViewerLabels = {
@@ -166,6 +172,7 @@ const kk: ViewerLabels = {
   unmute: 'Дыбысты қосу',
   volume: 'Дыбыс деңгейі',
   fullWindow: 'Толық экран',
+  mediaFailed: 'Бұл файлды мұнда ойнату мүмкін емес.',
 };
 
 /** The viewer's words by language; `en` is what a language not held here falls back to. */

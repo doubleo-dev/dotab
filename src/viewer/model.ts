@@ -131,9 +131,42 @@ export function pagesToDraw(
   return { draw, keep };
 }
 
-/** The pixels of a drawing for one CSS pixel at scale 1: as sharp as the screen, within `maxPixels` for the page. */
-export function sharpness(page: ViewerPageSize, scale: number, density: number, maxPixels: number): number {
-  return Math.min(scale * density, Math.sqrt(maxPixels / (page.width * page.height)));
+/** One canvas at most: what every browser still draws, a phone's too. */
+const CANVAS_PIXELS = 16_000_000;
+const CANVAS_SIDE = 16_384;
+
+/** The pixels of a drawing for one CSS pixel at scale 1: as sharp as the screen, within one canvas. */
+export function sharpness(page: ViewerPageSize, scale: number, density: number): number {
+  return Math.min(scale * density, Math.sqrt(CANVAS_PIXELS / (page.width * page.height)), CANVAS_SIDE / Math.max(page.width, page.height));
+}
+
+/**
+ * The share of that sharpness every page keeps so that no place in the document asks for more than
+ * `maxPixels` at once: 1 where there is room for all. It hangs on the layout alone and not on where the
+ * reader is, or scrolling would have every page drawn again.
+ */
+export function sharedSharpness(
+  pages: readonly ViewerPageSize[], tops: readonly number[], scale: number, density: number, room: number, maxPixels: number,
+): number {
+  let most = 0;
+  let sum = 0;
+  let first = 0;
+  const pixels = pages.map((page) => page.width * page.height * sharpness(page, scale, density) ** 2);
+  pages.forEach((_page, at) => {
+    sum += pixels[at]!;
+    // `pagesToDraw` draws what lies in two heights of the room.
+    while (first < at && tops[at]! - (tops[first]! + pages[first]!.height * scale) > 2 * room) {
+      sum -= pixels[first]!;
+      first += 1;
+    }
+    most = Math.max(most, sum);
+  });
+  return most > maxPixels ? Math.sqrt(maxPixels / most) : 1;
+}
+
+/** Whether a width or a height, from a file, is one. */
+export function isLength(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
 /** What the wheel did up to now, where one page is shown at a time. */
