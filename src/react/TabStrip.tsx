@@ -625,8 +625,9 @@ export function TabStrip(props: TabStripProps) {
                     if (isPressMeant(event, tabId)) props.onCopyAddress?.(tabId);
                   }}
                 >
-                  <svg className="dotab-tab-strip__copy-mark" viewBox="0 0 16 16" aria-hidden="true">
-                    <path d={props.copiedTabId === tabId ? 'M3 8.5l3.5 3.5L13 4.5' : 'M6 5.5h7.5V14H6zM3.5 11V2.5H11'} />
+                  {/* The box of either mark is its drawing's own, line and all, so that the sheet's gaps are what is seen. */}
+                  <svg className="dotab-tab-strip__copy-mark" viewBox="0 0 11.3 12.8" aria-hidden="true">
+                    <path d={props.copiedTabId === tabId ? 'M1.2 6.9l3.1 3.1L10.1 3.6' : 'M3.15 3.65h7.5v8.5h-7.5zM.65 9.15V.65h7.5'} />
                   </svg>
                 </button>
               )}
@@ -642,7 +643,9 @@ export function TabStrip(props: TabStripProps) {
                   props.onCloseTab(tabId);
                 }}
               >
-                ×
+                <svg className="dotab-tab-strip__close-mark" viewBox="0 0 5.8 5.8" aria-hidden="true">
+                  <path d="M.55.55l4.7 4.7M5.25.55L.55 5.25" />
+                </svg>
               </button>
             </div>
           );
