@@ -3630,8 +3630,8 @@ const suites = {
     for (const touch of [false, true]) {
       const id = touch ? 'touch' : 'mouse', small = await desk({ width: 320, height: 640, touch }, '?outside=dot&narrow=divide'), dot = `document.querySelector('${place} .dotab-link-control__dot')`;
       const at = await small.evaluate(`dt.box(${dot})`), hit = async (by) => small.evaluate(`document.elementFromPoint(${at.x + at.w / 2}, ${at.y - 0} + ${by})?.closest('.dotab-link-control__dot') !== null`);
-      rec.check(`outside.dot-${id}`, `as a dot it is named by the tab and its group, and offers ${touch ? 'a finger 40' : 'the pointer 32'} pixels`,
-        await small.accessibleName(dot) === 'Alpha, Link group: Amber' && at.w === 32 && at.h === 32 && await hit(-3) === touch && await small.evaluate(`document.querySelector('${place} select').getClientRects().length`) === 0, at);
+      rec.check(`outside.dot-${id}`, `as a dot it is named by the tab and its group, and offers ${touch ? 'a finger 40' : 'the pointer 24 by 32'} pixels`,
+        await small.accessibleName(dot) === 'Alpha, Link group: Amber' && at.w === 24 && at.h === 32 && await hit(-3) === touch && await small.evaluate(`document.querySelector('${place} select').getClientRects().length`) === 0, at);
       if (touch) await small.tap(at.x + at.w / 2, at.y + at.h / 2);
       else {
         await small.evaluate(`${dot}.focus()`);

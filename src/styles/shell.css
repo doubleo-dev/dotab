@@ -1063,7 +1063,7 @@ a.dotab-topbar__identity {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
+  width: 24px;
   height: 32px;
   padding: 0;
   background: none;
@@ -1080,7 +1080,7 @@ a.dotab-topbar__identity {
   .dotab-link-control__dot::before {
     content: '';
     position: absolute;
-    inset: -4px;
+    inset: -4px -8px;
   }
 }
 .dotab-link-control__dot .dotab-link-badge {
