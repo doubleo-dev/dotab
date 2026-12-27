@@ -332,3 +332,16 @@ rather than a decorative icon set. A type gives its own (`icon: 'NT'`) or gets t
 title; a type whose tabs are named by what they show, so that the name already says what kind of
 tab it is, may ask for none (`icon: null`), and its tabs and its launcher entry are drawn without a
 glyph.
+
+## The file viewer's classes
+
+Its sheet, `dotab/styles/viewer.css`, is no part of `styles.css`; it needs the tokens alone. The shell writes
+every one of these itself.
+
+| Class | What it is |
+|---|---|
+| `dotab-viewer`, `--one` | The element handed to `mountViewer`: it fills its parent, which must have a height. `--one` while one page is shown at a time. |
+| `dotab-viewer__bar`, `__group`, `__button`, `__number`, `__count`, `__zoom`, `__time`, `__level` | The bar and its parts. A button says what it does in `data-act` (`previous`, `next`, `out`, `in`, `one`, `print`, `play`, `sound`, `full`). A viewer of at most 380 pixels leaves out what the menu, the number and the fingers do as well. |
+| `dotab-viewer__room`, `__room--media` | The one box that scrolls; black, and not scrolling, round a video. |
+| `dotab-viewer__sheet`, `__sheet--elements`, `__away` | What stands in it: the pages, or the program's own element, whose pages not shown carry `__away`. |
+| `dotab-viewer__page`, `__page--failed`, `__text`, `__more` | A page, white in both themes, with the layer of its text; one that could not be drawn; the line after the last page shown. |

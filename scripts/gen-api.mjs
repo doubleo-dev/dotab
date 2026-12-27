@@ -17,6 +17,7 @@ const ENTRIES = [
   ['dotab/react', 'src/react/index.ts', 'The provider, the desk, the top bar and the hooks.'],
   ['dotab/vanilla', 'src/vanilla/index.ts', 'The desk for a page that is not a React program, and the theme as plain functions.'],
   ['dotab/locales', 'src/locales/index.ts', 'The desk\'s words in five languages.'],
+  ['dotab/viewer', 'src/viewer/index.ts', 'The file viewer\'s bar, keys, wheel and fingers over what a program draws; no React.'],
 ];
 
 const configFile = ts.readConfigFile(join(root, 'tsconfig.json'), ts.sys.readFile);

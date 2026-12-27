@@ -497,3 +497,39 @@ The desk's words in five languages.
 ### `src/locales/vi.ts`
 
 - **`vi`** (constant): Vietnamese.
+
+## `dotab/viewer`
+
+The file viewer's bar, keys, wheel and fingers over what a program draws; no React.
+
+### `src/locales/viewer.ts`
+
+- **`VIEWER_LABELS`** (constant): The viewer's words by language; `en` is what a language not held here falls back to.
+- **`ViewerLabels`** (interface): The file viewer's words in five languages, apart from the desk's: a page with a viewer alone loads no other.
+- **`viewerLabelsFor(locale)`** (function): The viewer's words for a locale tag (`ko`, `ko-KR`), English for a language not held here.
+
+### `src/viewer/model.ts`
+
+- **`DEFAULT_VIEWER_LOOK`** (constant): What a viewer begins with when nothing was kept.
+- **`isViewerCommand(value)`** (function): Whether `value`, from anywhere, is a command a viewer knows.
+- **`readViewerLook(value)`** (function): The look in `value`, from a store or another window: each part by itself, the default where it is none.
+- **`VIEWER_ZOOM_LEAST`** (constant): The smallest scale a person can choose.
+- **`VIEWER_ZOOM_MOST`** (constant): The largest.
+- **`VIEWER_ZOOM_STEP`** (constant): One press of a zoom button, or of its key.
+- **`VIEWER_ZOOMS`** (constant): The scales the zoom's menu offers.
+- **`ViewerCommand`** (type): What a viewer can be told to do, by a word or by the number of a page (from 1).
+- **`ViewerLook`** (interface): What a person chose, for a program to keep and hand back to the next viewer.
+- **`ViewerMode`** (type): How the pages stand: all of them one under another, or one at a time.
+- **`ViewerPageSize`** (interface): A page's size in CSS pixels at scale 1.
+- **`ViewerZoom`** (type): The size of what is shown: a scale (1 is its own size), or fitted to the width or whole into the room.
+
+### `src/viewer/shell.ts`
+
+- **`ElementDocument`** (interface): A document built of elements, laid out by the browser: it is scaled as a whole.
+- **`MediaDocument`** (interface): A video, or sound: an element the program made and gave its file.
+- **`mountViewer(root, source, options)`** (function): Shows `source` in `root`, which it fills and empties again on `destroy`.
+- **`PagedDocument`** (interface): A document of pages the program draws one by one, as they come into view; a picture is one page.
+- **`ViewerDocument`** (type): What a viewer shows.
+- **`ViewerDrawing`** (type): A drawing of one page.
+- **`ViewerHandle`** (interface): A viewer that stands, for the program that made it.
+- **`ViewerOptions`** (interface): The words, what was chosen before, and what the program does itself.

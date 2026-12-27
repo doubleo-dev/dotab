@@ -44,6 +44,10 @@
       "types": "./dist/locales/index.d.ts",
       "default": "./dist/locales/index.js"
     },
+    "./viewer": {
+      "types": "./dist/viewer/index.d.ts",
+      "default": "./dist/viewer/index.js"
+    },
     "./styles.css": "./dist/styles/index.css",
     "./styles/*.css": "./dist/styles/*.css",
     "./dotab.config.schema.json": "./dotab.config.schema.json",
