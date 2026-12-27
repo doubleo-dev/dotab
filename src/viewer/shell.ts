@@ -20,7 +20,9 @@ export interface PagedDocument {
   readonly count?: number;
   /** Page `page` (from 0) with `scale` pixels for one CSS pixel at scale 1. */
   readonly draw: (page: number, scale: number) => ViewerDrawing | Promise<ViewerDrawing>;
-  /** Fills `layer`, which lies over the page at `scale`, with the page's text, to select. */
+  /** Fills `layer`, which lies over the page at `scale`, with the page's text, to select. A layer
+   *  that sizes itself by `var(--dotab-viewer-scale)`, the scale in force, stays over its words
+   *  where the page's drawing is at its bound and is not made again. */
   readonly text?: (page: number, scale: number, layer: HTMLElement) => void | Promise<void>;
 }
 
@@ -316,6 +318,8 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
         leaf.box.hidden = mode === 'one' && at !== current;
         leaf.box.style.width = `${size.width * scale}px`;
         leaf.box.style.height = `${size.height * scale}px`;
+        // What lies over the page grows with it, also where the page is not drawn again.
+        leaf.box.style.setProperty('--dotab-viewer-scale', String(scale));
       });
       tops = pageTops(sizes, scale);
       if (rest) rest.hidden = mode === 'one';

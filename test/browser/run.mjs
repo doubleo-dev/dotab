@@ -3708,6 +3708,8 @@ const suites = {
       if (kind === 'pages') {
         const last = await page.evaluate('viewerDemo.seen.drawn.at(-1)');
         rec.check('viewer.pages.sharp', 'the pages are drawn at the size the gesture ended with', near(last[1], zoomed.zoom / 100, 0.02), last);
+        rec.check('viewer.pages.told', 'and what lies over a page is told the scale in force',
+          near(await page.evaluate(`Number(getComputedStyle(document.querySelector('.dotab-viewer__page')).getPropertyValue('--dotab-viewer-scale'))`), zoomed.zoom / 100, 0.01));
         rec.check('viewer.pages.kept', 'a few pages hold a drawing, not thirty', zoomed.canvases >= 1 && zoomed.canvases <= 6, zoomed);
       } else {
         rec.check('viewer.elements.laid', 'the stretch of the gesture is gone', await page.evaluate(`document.querySelector('.dotab-viewer__sheet').style.transform`) === '');
