@@ -300,7 +300,10 @@ export async function run() {
     next.focus();
     next.click();
     next.click();
-    const stays = document.activeElement === next && next.getAttribute('aria-disabled') === 'true' && one.number === 6;
+    // A disabled button loses the focus when the page is drawn next.
+    await frames();
+    await wait(50);
+    const stays = document.activeElement === next && !next.disabled && next.getAttribute('aria-disabled') === 'true' && one.number === 6;
     one.press('ArrowLeft', {}, next);
     check('keys.last', 'the button that reached the last page keeps the focus, and the keys go on', stays && one.number === 5, [stays, one.number]);
   });
