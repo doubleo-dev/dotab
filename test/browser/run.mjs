@@ -3625,11 +3625,18 @@ const suites = {
       boxes.copy.w === 24 && boxes.copy.h === boxes.strip.h && boxes.strip.h === 26 && near(boxes.name.x + boxes.name.w, boxes.copy.x) && near(boxes.copy.x + boxes.copy.w, boxes.close.x), boxes);
     rec.check('address.names', 'it is called after its tab, whose own name stays its own',
       await page.accessibleName(copyOf('tab-1')) === 'Copy the address of Alpha' && await page.accessibleName(`dt.tab('tab-1')`) === 'Alpha', [await page.accessibleName(copyOf('tab-1')), await page.accessibleName(`dt.tab('tab-1')`)]);
+    await page.evaluate(`window.heard = [], new MutationObserver(() => heard.push(document.querySelector('.dotab-desk__said').textContent)).observe(document.querySelector('.dotab-desk__said'), { childList: true, characterData: true, subtree: true })`);
     await click(page, copyOf('tab-3'));
     await page.waitFor('the copy', `${copyOf('tab-3')}.classList.contains('dotab-tab-strip__copy--done')`);
     rec.check('address.copies', 'a click copies the address of that tab, says so on the button and to a screen reader, and shows no note',
       await clipboard(page) === `${secure}/counter/tab-3?count=2` && await said(page) === 'Address copied' && await page.evaluate(`document.querySelector('.dotab-note') === null`), [await clipboard(page), await said(page)]);
+    // The desk is drawn anew meanwhile: a tab's state changes, and a window's size.
+    for (let again = 0; again < 3; again += 1) {
+      await page.evaluate(`dt.body('tab-3').querySelector('[data-role="add"]').click()`);
+      await page.frames();
+    }
     await page.waitFor('the end of it', `!document.querySelector('.dotab-tab-strip__copy--done')`);
+    rec.check('address.once', 'a screen reader is told once, however often the desk is drawn meanwhile', same(await page.evaluate('heard'), ['Address copied', '']), await page.evaluate('heard'));
     rec.check('address.moment', 'for a moment alone', await said(page) === '', await said(page));
     await page.evaluate(`dt.body('tab-1').querySelector('[data-role="add"]').click()`);
     await page.frames();
@@ -3682,9 +3689,21 @@ const suites = {
     const address = `${plain}/counter/tab-1?count=0`;
     rec.check('address.refused', 'where it cannot be copied the address is shown, selected, and the person is told',
       same(refused, { value: address, selected: address, focus: true, inside: true, done: false }) && await said(http) === 'The address could not be copied. Copy it here:', refused);
+    // Pressed elsewhere it goes as well, and the press does what it does there.
+    await http.tap(...await middle(http, `dt.tab('tab-2').querySelector('.dotab-tab-strip__select')`));
+    rec.check('address.elsewhere', 'a press elsewhere puts it away and is no less a press', await http.evaluate(`document.querySelector('.dotab-note') === null && dt.windows()[0].active === 'tab-2'`));
+    await http.viewport(360, 740);
+    await http.evaluate(`dt.tab('tab-2').focus()`);
+    await http.press('F10', { shift: true });
+    await http.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="tab"]')`);
+    await http.tap(...await middle(http, `document.querySelector('[data-menu-item="copy-address"]')`));
+    await http.waitFor('the note', `!!document.querySelector('.dotab-note input')`);
+    await http.frames();
+    const small = await http.evaluate(`(() => { const n = document.querySelector('.dotab-note').getBoundingClientRect(), f = document.querySelector('.dotab-note input').getBoundingClientRect(); return [n.left >= 0, n.right <= innerWidth, n.top >= 0, n.bottom <= innerHeight, f.left >= n.left, f.right <= n.right, document.documentElement.scrollWidth <= innerWidth]; })()`);
+    rec.check('address.note-360', 'at 360 pixels the note and its address stand inside the page', small.every(Boolean), small);
     await http.press('Escape');
     await http.frames();
-    rec.check('address.escape', 'Escape puts it away and gives the keyboard back to the tab', await http.evaluate(`document.querySelector('.dotab-note') === null && document.activeElement === dt.tab('tab-1')`));
+    rec.check('address.escape', 'Escape puts it away and gives the keyboard back to the tab', await http.evaluate(`document.querySelector('.dotab-note') === null && document.activeElement === dt.tab('tab-2')`));
     quiet(http, 'address.plain-http');
     await http.close();
 
@@ -3750,6 +3769,22 @@ const suites = {
       await each.close();
     }
     rec.check('address.scrolls-alike', 'a full strip is scrolled to its tab in front as it is without the button', near(scrolled[0], scrolled[1], 0.5) && scrolled[1] > 0, scrolled);
+
+    /* The other way in a wide heading: every tab keeps the button's place. */
+    const moves = {};
+    for (const kept of [false, true]) {
+      const each = await desk({ width: 1300, height: 800 });
+      if (kept) await each.evaluate(`document.documentElement.style.setProperty('--dotab-tab-copy-behind', 'inline-flex')`);
+      await each.frames();
+      const lefts = () => each.evaluate(`dt.all('.dotab-window[data-window-id="win-1"] [role="tab"], .dotab-window[data-window-id="win-1"] .dotab-launcher').map((e) => Math.round(e.getBoundingClientRect().left))`);
+      const before = await lefts();
+      await click(each, `dt.tab('tab-2').querySelector('.dotab-tab-strip__select')`);
+      const after = await lefts();
+      moves[kept] = { by: after.map((left, at) => left - before[at]), shown: (await inView(each)).includes('tab-2') && !(await inView(each)).includes('tab-1') };
+      await each.close();
+    }
+    rec.check('address.behind-none', 'by default the tab that comes to the front grows by the button, and the tabs between move', moves.false.shown && moves.false.by[1] === -24 && moves.false.by[2] === 0, moves.false);
+    rec.check('address.behind-kept', 'where the sheet has a tab behind keep the place, no tab moves and the button is still on the front one alone', moves.true.shown && moves.true.by.every((by) => by === 0), moves.true);
 
     /* A program without addresses, and one whose function fails. */
     for (const query of ['?narrow=divide', '?address=throws&narrow=divide']) {

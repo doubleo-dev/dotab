@@ -18,7 +18,10 @@ Added or changed:
   there are the entries only. The clipboard API is used where there is one, else the browser's copy command,
   so it works over plain HTTP; where neither does, the address is shown, selected, to be copied by hand.
   What became of it is said once to a screen reader, and shown on the button for two seconds
-- the labels `copyAddress`, `copyAddressOf`, `addressCopied` and `addressNotCopied`, in the five languages
+- `--dotab-tab-copy-behind`: `none` (the default), or `inline-flex` to have a tab behind keep the button's
+  place in a heading that is not narrow, so that no tab moves there either
+- the labels `copyAddress`, `copyAddressOf`, `addressCopied` and `addressNotCopied`, in the five languages. The
+  Kazakh, Uzbek and Vietnamese ones are translations that no speaker has read yet
 
 For a program built on dotab:
 
