@@ -603,8 +603,9 @@ a.dotab-topbar__identity {
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  /* The height of the line along the top of a tab (a pixel more on a linked tab in front). */
-  --dotab-tab-line: 2px;
+  /* What stands above a tab's name and marks: the line along the tab's top, 2 pixels (one more on a
+     linked tab in front), and a pixel for the letters, whose ink is higher than the middle of their line. */
+  --dotab-tab-line: 3px;
   font-size: var(--dotab-tab-name-size);
 }
 .dotab-tab-strip::-webkit-scrollbar {
