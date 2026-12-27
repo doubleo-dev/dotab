@@ -662,8 +662,18 @@ const suites = {
       await page.evaluate(`document.body.append(Object.assign(document.createElement('input'), { id: 'typed', style: 'position: fixed; top: 0' })), document.querySelector('#typed').focus()`);
       await page.viewport(806, 620);
       await place('typing');
-      await page.viewport(806, 1189);
+      // The field left and something else pressed, with the keyboard still up.
       await page.evaluate(`document.querySelector('#typed').remove()`);
+      await place('left');
+      await page.evaluate(`dt.tab('tab-1').click()`);
+      await page.frames();
+      await show(page, 't2');
+      await place('pressed under the keyboard');
+      await page.evaluate(`dt.all('.dotab-tab-strip__close').at(-1).click()`);
+      await page.frames();
+      await show(page, 't3');
+      await place('opened under the keyboard');
+      await page.viewport(806, 1189);
       await place('typed');
       const upright = seen.map(([, stands]) => stands);
       await page.viewport(1189, 806);

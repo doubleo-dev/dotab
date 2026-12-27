@@ -180,20 +180,22 @@ export function Desk(props: DeskProps) {
   // each new size of the plane, and with each new tree or as the desk is stacked or no longer.
   const { tree } = handle.session;
   const sized = useRef({ width: 0, height: 0 });
-  const turnNow = useRef(() => {});
+  const turnNow = useRef((_resized: boolean) => {});
   useLayoutEffect(() => {
-    turnNow.current = () => {
+    turnNow.current = (resized) => {
       const box = deskRef.current?.querySelector('.dotab-plane')?.getBoundingClientRect();
       if (box === undefined || collapsed) return;
       // A plane that lost height alone while somebody types under a finger made room for the
       // on-screen keyboard: nothing turns under what is being typed.
-      const keyboard = box.width === sized.current.width && box.height < sized.current.height && isTypingByTouch();
-      const plane = keyboard ? sized.current : { width: box.width, height: box.height };
+      const keyboard = box.height < sized.current.height && isTypingByTouch();
+      // The size held then stands until the plane's next resize, not until the field is left: what is
+      // pressed next is pressed while the keyboard is still up.
+      const plane = box.width === sized.current.width && (keyboard || !resized) ? sized.current : { width: box.width, height: box.height };
       sized.current = plane;
       handle.turnSplits?.({ plane, stacked });
     };
   });
-  useLayoutEffect(() => turnNow.current(), [tree, stacked, collapsed]);
+  useLayoutEffect(() => turnNow.current(false), [tree, stacked, collapsed]);
   useLayoutEffect(() => {
     const plane = deskRef.current?.querySelector('.dotab-plane') ?? null;
     if (plane === null) return;
@@ -201,7 +203,7 @@ export function Desk(props: DeskProps) {
     if (typeof ResizeObserver === 'undefined') return;
     // Drawn in the frame that shows the new size, not in the one after it.
     const observer = new ResizeObserver(() => {
-      flushSync(() => turnNow.current());
+      flushSync(() => turnNow.current(true));
       if (readPlane.current(plane.getBoundingClientRect().width)) flushSync(drawAgain);
     });
     observer.observe(plane);
