@@ -124,6 +124,42 @@ whole (the geometry of a floating panel, say). A rule tying such a value to the 
 is docked exactly when its tab is open) goes in the provider's `reconcile`, which runs after every
 operation.
 
+## A file viewer
+
+`dotab/viewer` is the bar, the keys, the wheel and the fingers over a file; the program reads the file and
+draws it. It needs no React and nothing of the desk but the tokens, so a page that holds a viewer alone, in a
+sandboxed frame say, loads its script and two sheets.
+
+```ts
+import 'dotab/styles/tokens.css';
+import 'dotab/styles/viewer.css';
+import { mountViewer, readViewerLook, viewerLabelsFor } from 'dotab/viewer';
+
+const viewer = mountViewer(element, {
+  kind: 'pages',
+  pages: [{ width: 794, height: 1123 }],
+  draw: (page, scale) => drawPage(page, scale), // an ImageBitmap or a canvas, `scale` pixels for a CSS pixel
+}, {
+  labels: viewerLabelsFor('ko'),
+  look: readViewerLook(kept),
+  onLook: (look) => keep(look),
+  print: () => printFile(),
+});
+await viewer.ready; // refused with the error of the first page that could not be drawn
+```
+
+- **Three kinds of document.** `pages` are drawn as they come into view and given back when they are far; a
+  picture is a document of one page. `elements` is an element the browser lays out, scaled as a whole: a gesture
+  stretches it and lays it out once at its end; name its `pages` to have one at a time. `media` is a video or an
+  audio element the program made; it never plays by itself.
+- **Where the keys are heard** is the viewer's own element, or what `keys` names: the window, for a page that is
+  a viewer alone. Ctrl with the wheel, `+`, `-` or `0` over the viewer is the viewer's and no longer zooms the
+  browser's page; elsewhere it still does.
+- **A viewer in another window** is told by `do(command)`. Read what comes from there with `isViewerCommand` and
+  `readViewerLook`, which let nothing else through.
+- **What stays the program's:** reading a file, how much of the computer it may take (`maxPixels` bounds one
+  page's drawing, no more), where a stranger's file may be read, saving it, and printing.
+
 ## Coming from the CELLTRACE application's shell
 
 dotab is that shell made generic. What follows is for the day the application takes dotab in

@@ -5,6 +5,29 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## Unreleased
+
+A file viewer's shell: the bar, the keys, the wheel and the fingers over what a program draws.
+
+Added or changed:
+
+- `dotab/viewer`, an entry of its own without React, and its sheet `dotab/styles/viewer.css`:
+  `mountViewer(element, document, options)` shows a document of pages the program draws one by one
+  (`kind: 'pages'`; a picture is one page), one built of elements (`'elements'`) or a video or sound
+  (`'media'`). Zoom from 25 to 500% by the buttons, a menu, Ctrl with the wheel about the pointer, Ctrl with
+  `+`, `-` and `0`, and two fingers; fitted to the width or whole; one page at a time or all under one
+  another; a page number to type; print, which the program does; for media play, the place in time, the
+  level, full screen and their keys
+- `do(command)` for a program that holds the viewer in another window, `isViewerCommand` and `readViewerLook`
+  for what comes from there or from a store
+- its words in the five languages, `viewerLabelsFor`, apart from the desk's
+
+For a program built on dotab:
+
+- nothing to follow: no entry that was there reaches the viewer, and the desk's sheet does not hold it
+- the viewer draws no file and bounds none but by `maxPixels` for one page's drawing: what a file may cost, and
+  where a stranger's file is read, stay the program's
+
 ## 4.4.0 (2026-12-27)
 
 A division made for an item beside its list follows the shape of its room and no longer turns
