@@ -605,6 +605,10 @@ a.dotab-topbar__identity {
   scrollbar-width: none;
   /* The height of the line along the top of a tab (a pixel more on a linked tab in front). */
   --dotab-tab-line: 2px;
+  /* How wide the two marks of a tab are to press: the least a target has. They stand side by side, and
+     there is no room beside them that is not theirs. */
+  --dotab-tab-mark: 24px;
+  font-size: var(--dotab-tab-name-size);
 }
 .dotab-tab-strip::-webkit-scrollbar {
   display: none;
@@ -671,7 +675,7 @@ a.dotab-topbar__identity {
   align-self: stretch;
   /* The line along a tab's top is no room of the name's: the glyph, the name and the close mark stand
      in the middle of what is under it, on one line in every tab, with a line or without. */
-  padding: var(--dotab-tab-line) 4px 0 8px;
+  padding: var(--dotab-tab-line) 0 0 8px;
   white-space: nowrap;
 }
 .dotab-tab-strip__tab--active .dotab-tab-strip__select {
@@ -739,7 +743,7 @@ a.dotab-topbar__identity {
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: 0.02em;
-  padding: 1px 4px;
+  padding: 0 3px;
   border-radius: var(--dotab-radius);
   background: var(--dotab-bg-panel-muted);
   border: 1px solid var(--dotab-border);
@@ -763,14 +767,14 @@ a.dotab-topbar__identity {
   align-items: center;
   justify-content: center;
   align-self: stretch;
-  min-width: 24px;
+  flex: none;
+  width: var(--dotab-tab-mark);
   min-height: 24px;
-  margin-right: 2px;
   background: none;
   border: none;
   color: var(--dotab-text-faint);
   cursor: pointer;
-  padding: var(--dotab-tab-line) 4px 0;
+  padding: var(--dotab-tab-line) 0 0;
 }
 /* The button that copies a tab's address, on every tab that has one, before the close mark and as wide,
    in the inks of that mark. The strip of a narrow heading without the room for it on all its tabs has it on none
@@ -781,7 +785,7 @@ a.dotab-topbar__identity {
   justify-content: center;
   align-self: stretch;
   flex: none;
-  width: 24px;
+  width: var(--dotab-tab-mark);
   padding: var(--dotab-tab-line) 0 0;
   background: none;
   border: none;
