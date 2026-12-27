@@ -2329,6 +2329,17 @@ const suites = {
     rec.check('links.rename-enter', 'the name of a group is a field only once its pen is pressed: Enter and leaving it keep what was typed, Escape does not, and a key gives the keyboard back to the pen',
       /^Rename /.test(shut) && dropped.name !== 'Not this' && !dropped.open && dropped.onPen && same(left, { name: 'On leaving', open: false, onPen: false }) && same(kept, { name: 'Second glance', open: false, onPen: true }) && (await stored(page)).linkGroups.some((group) => group.name === 'Second glance'), { shut, dropped, left, kept });
 
+    // The desk's own key goes on to the next window from the field, which keeps the name as it is left.
+    const windowOf = `document.activeElement.closest('.dotab-window')?.dataset.windowId`;
+    await page.evaluate(`${pen}.click()`);
+    await page.frames();
+    await page.type('By F6');
+    const from = await page.evaluate(windowOf);
+    await page.press('F6');
+    await page.frames();
+    const to = await page.evaluate(windowOf);
+    rec.check('links.rename-f6', 'F6 goes from the field to the next window, and the name is kept', to !== undefined && to !== from && (await page.evaluate(`dt.link(${JSON.stringify(secondId)})`)).name === 'By F6', { from, to });
+
     await retype('Second look', 'Enter');
     session = await stored(page);
     rec.check('links.rename', 'a group renamed in the control is renamed on the strip and in the stored desk',

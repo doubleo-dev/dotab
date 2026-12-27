@@ -229,6 +229,8 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
           tabIndex={-1}
           style={placement === null ? { left: 0, top: 0, visibility: 'hidden' } : { left: placement.left, top: placement.top, maxHeight: placement.maxHeight }}
           onKeyDown={(event) => {
+            // What is typed in the field is the field's, but for the Tab that leaves the menu.
+            if (event.target instanceof HTMLInputElement && event.key !== 'Tab') return;
             const all = entries();
             const at = all.indexOf(document.activeElement as HTMLElement);
             const go = (index: number) => all[(index + all.length) % all.length]?.focus();
@@ -318,10 +320,9 @@ function RenameField({ name, onDone }: { readonly name: string; readonly onDone:
         }
         if (event.key === 'Enter' || event.key === 'Escape') {
           event.preventDefault();
+          event.stopPropagation();
           done(event.key === 'Enter', true);
         }
-        // What is typed is the field's, not the menu's around it.
-        if (event.key !== 'Tab') event.stopPropagation();
       }}
     />
   );
