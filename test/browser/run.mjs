@@ -3588,6 +3588,152 @@ const suites = {
     await plain.close();
   },
 
+  /* ── The address of a tab ──────────────────────────────────────────────────────────────── */
+  async address() {
+    const PLAIN = 'dotab.demo.plain.v1';
+    const secure = demo.base, plain = demo.base.replace('127.0.0.1', 'plain.test');
+    const leaf = (id, tabIds) => ({ type: 'leaf', id, tabIds, activeTabId: tabIds[0] });
+    const counters = (names) => names.map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'counter', title, state: { kind: 'counter', count: at } }));
+    /** The plain desk: Alpha and Beta in one window, Gamma and the page about it in another. */
+    const desk = async (size, { base = secure, query = '?address=on&narrow=divide', names = ['Alpha', 'Beta', 'Gamma'] } = {}) => {
+      const page = await chrome.newPage(size);
+      if (base === secure) await page.allowClipboard(secure);
+      await page.navigate(`${base}/vanilla.html${query}`);
+      const tree = { type: 'split', id: 'held-1', direction: 'row', ratio: 0.5, first: leaf('win-1', ['tab-1', 'tab-2']), second: leaf('win-2', ['tab-3', 'tab-4']) };
+      const tabs = [...counters(names), { id: 'tab-4', typeId: 'about', title: null, state: null }];
+      await page.evaluate(`localStorage.setItem('${PLAIN}', ${JSON.stringify(JSON.stringify({ version: 1, tree, tabs, linkGroups: [], focusedTabId: 'tab-1' }))})`);
+      await page.reload();
+      // What the old way copies is read off the selection the copy command is given.
+      await page.evaluate(`window.commanded = [], document.addEventListener('copy', () => { const f = document.activeElement; window.commanded.push(f.value?.slice(f.selectionStart, f.selectionEnd) ?? String(getSelection())); })`);
+      return page;
+    };
+    const copyOf = (tabId) => `dt.tab(${JSON.stringify(tabId)}).querySelector('.dotab-tab-strip__copy')`;
+    const inView = (page) => page.evaluate(`dt.all('.dotab-tab-strip__copy').filter((b) => b.getClientRects().length > 0).map((b) => b.closest('[role="tab"]').dataset.tabId)`);
+    const middle = (page, expression) => page.evaluate(`(() => { const r = ${expression}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    const click = async (page, expression, button = 'left') => {
+      const [x, y] = await middle(page, expression);
+      for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await page.mouse(type, x, y, button === 'middle' ? 4 : 1, button);
+      await page.frames();
+    };
+    const said = (page) => page.evaluate(`document.querySelector('.dotab-desk__said').textContent`);
+    const clipboard = (page) => page.evaluate('navigator.clipboard.readText()');
+
+    const page = await desk({ width: 1300, height: 800 });
+    rec.check('address.where', 'the tab in front of each window has the button, and no tab behind', same(await inView(page), ['tab-1', 'tab-3']), await inView(page));
+    const boxes = await page.evaluate(`(() => { const tab = dt.tab('tab-1'), of = (s) => dt.box(tab.querySelector(s)); return { name: of('.dotab-tab-strip__select'), copy: of('.dotab-tab-strip__copy'), close: of('.dotab-tab-strip__close'), strip: dt.box(tab.parentElement) }; })()`);
+    rec.check('address.size', 'it stands between the name and the close mark, 24 pixels wide, as high as the strip and over neither',
+      boxes.copy.w === 24 && boxes.copy.h === boxes.strip.h && boxes.strip.h === 26 && near(boxes.name.x + boxes.name.w, boxes.copy.x) && near(boxes.copy.x + boxes.copy.w, boxes.close.x), boxes);
+    rec.check('address.names', 'it is called after its tab, whose own name stays its own',
+      await page.accessibleName(copyOf('tab-1')) === 'Copy the address of Alpha' && await page.accessibleName(`dt.tab('tab-1')`) === 'Alpha', [await page.accessibleName(copyOf('tab-1')), await page.accessibleName(`dt.tab('tab-1')`)]);
+    await click(page, copyOf('tab-3'));
+    await page.waitFor('the copy', `${copyOf('tab-3')}.classList.contains('dotab-tab-strip__copy--done')`);
+    rec.check('address.copies', 'a click copies the address of that tab, says so on the button and to a screen reader, and shows no note',
+      await clipboard(page) === `${secure}/counter/tab-3?count=2` && await said(page) === 'Address copied' && await page.evaluate(`document.querySelector('.dotab-note') === null`), [await clipboard(page), await said(page)]);
+    await page.waitFor('the end of it', `!document.querySelector('.dotab-tab-strip__copy--done')`);
+    rec.check('address.moment', 'for a moment alone', await said(page) === '', await said(page));
+    await page.evaluate(`dt.body('tab-1').querySelector('[data-role="add"]').click()`);
+    await page.frames();
+    await page.evaluate(`dt.tab('tab-1').focus()`);
+    await page.press('Tab');
+    const stop = await page.evaluate(`document.activeElement === ${copyOf('tab-1')}`);
+    await page.press('Enter');
+    await page.waitFor('the copy', `${copyOf('tab-1')}.classList.contains('dotab-tab-strip__copy--done')`);
+    rec.check('address.keyboard', 'Tab goes from the tab to its button, Enter copies the address as it is now, and the keyboard stays',
+      stop && await clipboard(page) === `${secure}/counter/tab-1?count=1` && await page.evaluate(`document.activeElement === ${copyOf('tab-1')}`), [stop, await clipboard(page)]);
+    await page.press('ArrowRight');
+    rec.check('address.arrows', 'and an arrow goes on along the strip', await page.evaluate(`document.activeElement === dt.tab('tab-2')`));
+    await page.press('F10', { shift: true });
+    await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="tab"]')`);
+    await page.evaluate(`document.querySelector('[data-menu-item="copy-address"]').click()`);
+    await page.waitFor('the note', `!!document.querySelector('.dotab-note')`);
+    rec.check('address.behind', 'the menu of a tab behind copies that tab\'s, and a note says so, since no button does',
+      await clipboard(page) === `${secure}/counter/tab-2?count=1` && await page.evaluate(`document.querySelector('.dotab-note').textContent`) === 'Address copied' && await page.evaluate(`dt.windows()[0].active`) === 'tab-1', await clipboard(page));
+    await page.waitFor('the note\'s end', `!document.querySelector('.dotab-note')`);
+    const drop = await page.evaluate(`dt.drag(${copyOf('tab-1')}, document.querySelector('.dotab-window[data-window-id="win-2"] .dotab-tab-strip'), 'centre')`).catch((error) => String(error));
+    await page.frames();
+    rec.check('address.drag', 'a drag begun on it moves the tab', (await windows(page))[1].tabs.includes('tab-1'), [drop, (await windows(page)).map((w) => w.tabs)]);
+    const front = (await windows(page))[1].active;
+    await click(page, copyOf(front), 'middle');
+    await page.frames();
+    rec.check('address.middle', 'and the middle button on it closes the tab', !(await windows(page)).some((w) => w.tabs.includes(front)), front);
+    await page.evaluate(`dt.tab('tab-4').querySelector('.dotab-tab-strip__select').click()`);
+    await page.frames();
+    rec.check('address.none', 'a tab the program gives no address has no button and no entry', !(await inView(page)).includes('tab-4') && await page.evaluate(`${copyOf('tab-4')} === null`), await inView(page));
+    await page.shot('address');
+    quiet(page, 'address');
+    await page.close();
+
+    /* The old way: a page over plain HTTP has no Clipboard API at all. */
+    const http = await desk({ width: 1300, height: 800, touch: true }, { base: plain });
+    const context = await http.evaluate(`[isSecureContext, 'clipboard' in navigator]`);
+    await http.tap(...await middle(http, copyOf('tab-1')));
+    await http.waitFor('the copy', `${copyOf('tab-1')}.classList.contains('dotab-tab-strip__copy--done')`);
+    rec.check('address.plain-http', 'over plain HTTP, where there is no clipboard API, a finger copies it too, and nothing is left on the page',
+      same(context, [false, false]) && same(await http.evaluate('commanded'), [`${plain}/counter/tab-1?count=0`]) && await http.evaluate(`document.querySelector('body > textarea') === null`) && await said(http) === 'Address copied', { context, commanded: await http.evaluate('commanded') });
+    const touch = await http.evaluate(`(() => { const b = ${copyOf('tab-1')}, r = b.getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y); return { w: r.width, h: r.height, before: b.contains(at(r.x - 1, r.y + 14)), after: b.contains(at(r.right + 1, r.y + 14)), under: b.contains(at(r.x + 12, r.bottom + 1)) }; })()`);
+    rec.check('address.touch', 'under a finger it is 24 by 28 pixels and takes no tap beside or under it', same(touch, { w: 24, h: 28, before: false, after: false, under: false }), touch);
+    /* Both ways refused: the address is shown, selected. */
+    await http.evaluate(`document.execCommand = () => false`);
+    await http.waitFor('the end of it', `!document.querySelector('.dotab-tab-strip__copy--done')`);
+    await http.tap(...await middle(http, copyOf('tab-1')));
+    await http.waitFor('the note', `!!document.querySelector('.dotab-note input')`);
+    await http.frames();
+    const refused = await http.evaluate(`(() => { const f = document.querySelector('.dotab-note input'), n = dt.box(document.querySelector('.dotab-note')); return { value: f.value, selected: f.value.slice(f.selectionStart, f.selectionEnd), focus: document.activeElement === f, inside: n.x >= 0 && n.x + n.w <= innerWidth, done: !!document.querySelector('.dotab-tab-strip__copy--done') }; })()`);
+    const address = `${plain}/counter/tab-1?count=0`;
+    rec.check('address.refused', 'where it cannot be copied the address is shown, selected, and the person is told',
+      same(refused, { value: address, selected: address, focus: true, inside: true, done: false }) && await said(http) === 'The address could not be copied. Copy it here:', refused);
+    await http.press('Escape');
+    await http.frames();
+    rec.check('address.escape', 'Escape puts it away and gives the keyboard back to the tab', await http.evaluate(`document.querySelector('.dotab-note') === null && document.activeElement === dt.tab('tab-1')`));
+    quiet(http, 'address.plain-http');
+    await http.close();
+
+    /* A clipboard API that refuses: the old way is tried after it. */
+    const denied = await desk({ width: 1300, height: 800 });
+    await denied.evaluate(`navigator.clipboard.writeText = () => Promise.reject(new Error('refused'))`);
+    await click(denied, copyOf('tab-1'));
+    await denied.waitFor('the copy', `${copyOf('tab-1')}.classList.contains('dotab-tab-strip__copy--done')`);
+    rec.check('address.denied', 'where the clipboard API refuses the copy command is tried', same(await denied.evaluate('commanded'), [`${secure}/counter/tab-1?count=0`]));
+    await denied.close();
+
+    /* A narrow heading: the button while there is room for it with the glyphs, else the menu alone. */
+    const LONG = ['Counting the third aisle', 'Counting the fourth aisle', 'Gamma'];
+    const phone = await desk({ width: 360, height: 740, touch: true }, { names: LONG });
+    const seen = [];
+    for (const front of ['tab-1', 'tab-2']) {
+      await phone.evaluate(`dt.tab('${front}').querySelector('.dotab-tab-strip__select').click()`);
+      await phone.frames();
+      seen.push([await phone.evaluate(`dt.tab('${front}').parentElement.classList.contains('dotab-tab-strip--names-alone')`), (await inView(phone)).includes(front)]);
+    }
+    rec.check('address.names-alone', 'a strip of names alone has no button, whichever tab is in front', same(seen, [[true, false], [true, false]]), seen);
+    await phone.tap(...await middle(phone, `document.querySelector('.dotab-window[data-window-id="win-1"] .dotab-window__drag-handle')`));
+    await phone.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="window"]')`);
+    await phone.tap(...await middle(phone, `document.querySelector('[data-menu-item="copy-address"]')`));
+    await phone.waitFor('the note', `!!document.querySelector('.dotab-note')`);
+    rec.check('address.window-menu', 'its window\'s menu copies the address of the tab in front, and a note says so', await clipboard(phone) === `${secure}/counter/tab-2?count=1`, await clipboard(phone));
+    await phone.viewport(1300, 800);
+    await phone.evaluate(`${copyOf('tab-2')}.focus()`);
+    await phone.viewport(360, 740);
+    await phone.frames();
+    rec.check('address.given-up', 'the keyboard on a button the strip gives up goes to its tab', await phone.evaluate(`document.activeElement === dt.tab('tab-2')`), await phone.evaluate('document.activeElement.className'));
+    quiet(phone, 'address.phone');
+    await phone.close();
+    const roomy = await desk({ width: 485, height: 740, touch: true }, { names: ['A', 'B', 'C'] });
+    rec.check('address.narrow', 'a narrow heading with room keeps the button', same(await inView(roomy), ['tab-1', 'tab-3']) && !await roomy.evaluate(`!!document.querySelector('.dotab-tab-strip--names-alone')`), await inView(roomy));
+    await roomy.close();
+
+    /* A program without addresses, and one whose function fails. */
+    for (const query of ['?narrow=divide', '?address=throws&narrow=divide']) {
+      const none = await desk({ width: 1300, height: 800 }, { query });
+      await none.evaluate(`dt.tab('tab-1').focus()`);
+      await none.press('F10', { shift: true });
+      await none.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="tab"]')`);
+      rec.check(`address.without${query.includes('throws') ? '-throws' : ''}`, 'no button, no entry, no word of it', await none.evaluate(`!document.querySelector('.dotab-tab-strip__copy, [data-menu-item="copy-address"]') && !dt.tab('tab-1').hasAttribute('aria-label')`));
+      quiet(none, 'address.without');
+      await none.close();
+    }
+  },
+
   /* ── The same desk in a page with no React of its own ──────────────────────────────────── */
   async plain() {
     const page = await open('/vanilla.html');

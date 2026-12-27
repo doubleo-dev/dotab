@@ -378,6 +378,17 @@ mountDesk(element, {
 });
 ```
 
+A program whose tabs have an address of their own says it with `tabAddress` (of `mountDesk`, and of
+`Desk`): the tab in front of each window then carries a button that copies it, and the menu of every
+tab an entry. It works over plain HTTP too, and where nothing can copy it shows the address, selected.
+
+```ts
+mountDesk(element, {
+  types,
+  tabAddress: (tab) => (tab.typeId === 'viewer' ? `${location.origin}/open/viewer?doc=${tab.state.docId}` : null),
+});
+```
+
 A page rendered on a server that wants only the look needs no script at all: the stylesheets give
 it the top bar, the panels and the controls under `dotab-` classes (`docs/look.md` has the markup).
 

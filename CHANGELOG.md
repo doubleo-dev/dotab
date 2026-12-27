@@ -5,6 +5,28 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.5.0 (unreleased)
+
+A button copies the address of a tab.
+
+Added or changed:
+
+- `tabAddress`, on `Desk` and `mountDesk`: the address that opens a tab, or `null` for a tab without one.
+  The tab in front of each window then carries a button before its close mark that copies it, and a
+  tab's menu, and the menu of a window with a narrow heading, the entry `copy-address`. A strip of names
+  alone has the entries only. The clipboard API is used where there is one, else the browser's copy command,
+  so it works over plain HTTP; where neither does, the address is shown, selected, to be copied by hand.
+  What became of it is said once to a screen reader, and shown on the button for two seconds
+- the labels `copyAddress`, `copyAddressOf`, `addressCopied` and `addressNotCopied`, in the five languages
+
+For a program built on dotab:
+
+- nothing to follow: without `tabAddress` a desk is drawn as with 4.4.0
+- with it, `tabAddress` is called while the desk renders and again at the press, so it must be pure and
+  cheap; the tab in front is 24 pixels wider than behind, and so the tabs between the one that comes to the
+  front and the one that leaves it move by that; the button is a stop of the Tab key after its tab
+- a full dictionary of a program's own (`DotabAllLabels`) needs the four labels; a partial one is as good as before
+
 ## 4.4.0 (unreleased)
 
 A division made for an item beside its list follows the shape of its room and no longer turns

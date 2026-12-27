@@ -76,7 +76,10 @@ export async function startChrome() {
   const scratch = mkdtempSync(join(process.env.DOTAB_SCRATCH ?? tmpdir(), 'dotab-chrome-'));
   const chrome = spawn(findChrome(), [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${scratch}`,
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars=false', '--window-size=1440,900', 'about:blank',
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars=false', '--window-size=1440,900',
+    // A name that is no loopback one, answered by this machine: a page read there over plain HTTP is no
+    // secure context, as on a server of an internal network.
+    '--host-resolver-rules=MAP plain.test 127.0.0.1', 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   chrome.stderr.on('data', (chunk) => { stderr += chunk; });
@@ -230,6 +233,10 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       for (const [x, y] of points.slice(1)) await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
       await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await page.frames();
+    },
+    /** Lets the page read the clipboard, as a check does to see what was copied. */
+    async allowClipboard(origin) {
+      await browserSend('Browser.grantPermissions', { origin, browserContextId, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] });
     },
     async tap(x, y) { await page.swipe([x, y]); },
     /** A key pressed and let go on the focused element, as a keyboard sends it; `shift` held with it when asked. */
