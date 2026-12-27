@@ -3689,6 +3689,11 @@ const suites = {
       const page = await show(`/viewer.html?mode=${mode}&lang=ko`, { width, height: 520, touch: width < 900 });
       await ready(page);
       rec.check(`viewer.bar.${mode}.${width}`, 'the bar holds all its parts', (await state(page)).over <= 0, await state(page));
+      if (width < 900) {
+        const reach = await page.evaluate(`(() => { const b = document.querySelector('[data-act="one"]'), box = b.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+          const on = (dx, dy) => document.elementFromPoint(x + dx, y + dy) === b; return [on(0, -19.5), on(0, 19.5), on(-15.5, 0), box.height]; })()`);
+        rec.check(`viewer.reach.${mode}.${width}`, 'under a finger a button is drawn as low as with a mouse and reached over 40 pixels', same(reach, [true, true, true, 26]), reach);
+      }
       await page.close();
     }
 

@@ -142,7 +142,7 @@ export async function run() {
       for (let turn = 0; turn < 4; turn += 1) one.wheel(-100, { ctrlKey: true });
       one.viewer.do('actual');
       await wait(300);
-      check(`gesture.${kind}.overtaken`, '100% chosen within a gesture stays', one.zoom === 100, one.zoom);
+      check(`gesture.${kind}.overtaken`, '100% chosen within a gesture stays, and the program is told of it alone', one.zoom === 100 && one.seen.looks.length === 2, [one.zoom, one.seen.looks]);
       for (let turn = 0; turn < 4; turn += 1) one.wheel(-100, { ctrlKey: true });
       await wait(400);
       const wide = one.q('.dotab-viewer__page, section').getBoundingClientRect().width;

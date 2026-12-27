@@ -38,7 +38,7 @@
 /* Under a finger the bar's parts are drawn as with a mouse and reached further. */
 @media (pointer: coarse) {
   .dotab-viewer__bar { padding-block: 7px; }
-  .dotab-viewer__button::before { content: ""; position: absolute; inset: -7px -2px; }
+  .dotab-viewer__button::before { content: ""; position: absolute; inset: -8px -3px; }
   .dotab-viewer__number, .dotab-viewer__zoom { height: 32px; }
 }
 /* A bar without room for all: the arrows go where all pages stand under one another, and the zoom's
