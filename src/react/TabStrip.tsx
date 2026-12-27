@@ -241,6 +241,8 @@ export function TabStrip(props: TabStripProps) {
     }
     copiesStand.current = next;
   }, []);
+  // Where a finger went down whose tap the browser gave to a close mark.
+  const closePress = useRef<number | null>(null);
   // The last press of the pointer anywhere, and the first of the series the browser counts it in.
   const pressed = useRef({ at: 0, first: 0 });
   useEffect(() => {
@@ -638,8 +640,17 @@ export function TabStrip(props: TabStripProps) {
                 aria-hidden="true"
                 aria-label={labels.closeTab}
                 title={labels.closeTab}
+                // Where the finger really was: a browser may give a tap beside a mark to that mark.
+                onPointerDown={(event) => { closePress.current = event.pointerType === 'touch' ? event.clientX : null; }}
                 onClick={(event) => {
                   event.stopPropagation();
+                  const copyButton = event.currentTarget.previousElementSibling;
+                  const at = event.detail > 0 ? closePress.current : null;
+                  closePress.current = null;
+                  if (at !== null && copyButton?.matches('.dotab-tab-strip__copy') === true && copyButton.getClientRects().length > 0 && at < copyButton.getBoundingClientRect().right) {
+                    if (isPressMeant(event, tabId)) props.onCopyAddress?.(tabId);
+                    return;
+                  }
                   props.onCloseTab(tabId);
                 }}
               >
