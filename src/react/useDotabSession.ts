@@ -28,6 +28,7 @@ import {
   splitWindowEmpty,
   splitWindowWithTab,
   swapWindows,
+  turnSplits,
   updateTabState,
   type MoveTabArgs,
   type MoveTabIntoSplitArgs,
@@ -36,7 +37,7 @@ import {
   type SplitWindowWithTabArgs,
   type TabTypeLookup,
 } from '../core/session.ts';
-import type { SplitDirection } from '../core/windowTree.ts';
+import type { SplitDirection, SplitKind } from '../core/windowTree.ts';
 import type { TabTypeDefinition } from './types.ts';
 
 /** A value, or the way to it from the value held now: what React's own setters take. */
@@ -74,10 +75,18 @@ export interface DotabActions<S = unknown, G = unknown> {
    * desk measures itself. Optional, as `closeOtherTabs` is; the session hook's always has it.
    */
   readonly openListItem?: (args: OpenListItemArgs<S, G>) => void;
-  /** Splits a window with an empty one beside it, which invites its first tab. */
-  readonly splitWindow: (windowId: string, direction: SplitDirection) => void;
+  /**
+   * Splits a window with an empty one beside it, which invites its first tab. The split keeps its
+   * direction, unless `kind` is `'follow'`: it then follows the shape of its room.
+   */
+  readonly splitWindow: (windowId: string, direction: SplitDirection, kind?: SplitKind) => void;
   readonly swapWindows: (sourceWindowId: string, targetWindowId: string) => void;
   readonly closeWindow: (windowId: string) => void;
+  /**
+   * Turns the divisions that follow the shape of their room, for a plane of that size; the desk
+   * calls it as its plane changes. Optional, as `closeOtherTabs` is: without it nothing turns.
+   */
+  readonly turnSplits?: (args: { readonly plane: { readonly width: number; readonly height: number }; readonly stacked?: boolean }) => void;
   readonly resizeWindow: (splitId: string, ratio: number) => void;
   /** A title a person gives a tab; `null` brings back its type's own. */
   readonly renameTab: (tabId: string, title: string | null) => void;
@@ -201,9 +210,10 @@ export function useDotabSession<S = unknown, G = unknown>(options: UseDotabSessi
       const palette = latest.current.linkGroupPalette?.();
       dispatch((prev) => openListItem(prev, { palette, ...args }, lookup));
     },
-    splitWindow: (windowId, direction) => dispatch((prev) => splitWindowEmpty(prev, { windowId, direction })),
+    splitWindow: (windowId, direction, kind) => dispatch((prev) => splitWindowEmpty(prev, { windowId, direction, kind })),
     swapWindows: (sourceWindowId, targetWindowId) =>
       dispatch((prev) => swapWindows(prev, { sourceWindowId, targetWindowId })),
+    turnSplits: (args) => dispatch((prev) => turnSplits(prev, args)),
     closeWindow: (windowId) => dispatch((prev) => closeWindow(prev, { windowId })),
     resizeWindow: (splitId, ratio) => dispatch((prev) => resizeWindow(prev, { splitId, ratio })),
     renameTab: (tabId, title) => dispatch((prev) => renameTab(prev, { tabId, title })),

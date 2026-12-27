@@ -11,7 +11,14 @@
  * window's fractions (`besidePlaceIn`); the window drawn is a little less, by its half of the
  * dividers, so half of a plane of 2,400 pixels would miss its step of 1,200. On a stacked desk
  * (`stackTree`) every division is down, so there the window's height alone counts, as it is drawn,
- * and an item opens below, by a division kept as one across: side by side once the desk is wide.
+ * and an item opens below.
+ *
+ * A division made at such a place goes on following the shape of its room (`kind: 'follow'`,
+ * `SplitKind`): the desk turns it (`turnSplits`) where the window it divides, screen and all, has
+ * become longer the other way, and not otherwise, whether or not the desk was stacked when it was
+ * made. A place of a program's own keeps its direction unless it says the same, and so does the
+ * right half taken with no place at all.
+ *
  * Steps of a program's own reach down to a narrow screen.
  *
  * ## The link is marked as made, not chosen
@@ -57,7 +64,7 @@ import {
   type TabTypeLookup,
 } from './session.ts';
 import { stackTree } from './collapse.ts';
-import { layoutWindowTree, listWindows, parentSplit, windowHoldingTab, type SplitDirection } from './windowTree.ts';
+import { layoutWindowTree, listWindows, parentSplit, windowHoldingTab, type SplitDirection, type SplitKind } from './windowTree.ts';
 
 /** One step of the room a list's window has: from `from` pixels on its longer side, an item beside the list takes `share` of it. */
 export interface BesideStep {
@@ -79,6 +86,12 @@ export const BESIDE_STEPS: readonly BesideStep[] = [
 export interface BesidePlace {
   readonly direction: SplitDirection;
   readonly share: number;
+  /**
+   * Whether the division keeps `direction` whatever becomes of the window (`'held'`, the default),
+   * or follows the shape of its room as the desk changes its size (`'follow'`, which the places
+   * computed here say; `SplitKind`).
+   */
+  readonly kind?: SplitKind;
 }
 
 /**
@@ -93,7 +106,7 @@ export function besidePlace(width: number, height: number, steps: readonly Besid
   const room = Math.round(across ? width : height);
   let reached: BesideStep | null = null;
   for (const step of steps) if (room >= step.from && (reached === null || step.from > reached.from)) reached = step;
-  return reached === null ? null : { direction: across ? 'row' : 'column', share: reached.share };
+  return reached === null ? null : { direction: across ? 'row' : 'column', share: reached.share, kind: 'follow' };
 }
 
 /**
@@ -265,7 +278,7 @@ function titled<S, G>(session: Session<S, G>, items: readonly string[], title: s
 
 /** What `openLinkedBeside` takes: the item, and where it opens. */
 export interface OpenLinkedBesideArgs<S = unknown, G = unknown> extends ListItemArgs<S, G> {
-  /** The side and the share of the list's window; the right half unless given. Unused where the item opens in a window that stands at its side already (`alongside`, `shareWith`). */
+  /** The side and the share of the list's window; the right half, which then keeps its direction, unless given. Unused where the item opens in a window that stands at its side already (`alongside`, `shareWith`). */
   readonly place?: BesidePlace | null;
 }
 
@@ -337,7 +350,7 @@ export function openLinkedBeside<S, G>(session: Session<S, G>, args: OpenLinkedB
     ? openTab(linked, { typeId, windowId: side, state: args.state, title: args.title }, types)
     : splitWindowWithTab(
       linked,
-      { windowId: holder.id, direction: args.place?.direction ?? 'row', typeId, state: args.state, title: args.title },
+      { windowId: holder.id, direction: args.place?.direction ?? 'row', kind: args.place?.kind, typeId, state: args.state, title: args.title },
       types,
     );
   const item = next.focusedTabId;

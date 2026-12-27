@@ -89,8 +89,8 @@ Three rules of the model are easy to miss from the operations' names:
   write the state it already holds on every render; nothing renders again and nothing is written
   to storage. Payloads are compared structurally (`sameValue`), so they must be plain data.
 - **Ids are minted clear of the session they join.** The id counters restart at 1 on every page
-  load while a stored session carries ids from earlier loads, so every fresh `tab-N`, `window-N`
-  or `split-N` is checked against the session before it is used.
+  load while a stored session carries ids from earlier loads, so every fresh `tab-N`, `window-N`,
+  `held-N` or `follow-N` is checked against the session before it is used.
 - **An emptied window with a neighbour leaves the desk.** `closeTab`, `moveTab` and
   `moveTabIntoSplit` collapse the split whose window they emptied. The tree-level operations in
   `windowTree.ts` keep an empty window; the session decides.
@@ -204,10 +204,22 @@ A program's own steps may reach down to a narrow screen, where those above give 
 that draws every division down (section 7) the item goes below the list, and the height of the list's
 window as it stands there is what the steps are held against, whatever its width (`stacked`).
 **The least step is the floor**: under it an item opens as a tab. To pick one, think of what must
-still be read in each half: a heading of 40 pixels under a finger, and enough rows of the list to
+still be read in each half: a heading of 28 pixels under a finger, and enough rows of the list to
 press the next one. A half from 400 pixels leaves the list some 200, its heading and four rows;
 with less, a tab serves better. On a screen wider than tall the same number is a width, and half of
 it is what a surface must be readable in.
+
+**The division follows the shape of its room.** A place taken from `besidePlaceIn` says how things
+stand at the press; the desk then turns the division it made (`turnSplits`) when the room it divides
+has become longer the other way by a tenth (`TURN_MARGIN`): side by side in room wider than tall, one
+above the other in room taller than wide. A page zoomed, or a window made wider that is still taller
+than wide, turns nothing; a screen turned on its side does. Nothing turns while somebody types under a
+finger and the page only loses height, which is the on-screen keyboard's doing. The split says so by
+its id, `follow-N`. A split a person makes on a stacked desk, where no side is offered, follows too.
+Every other split is `held-N` and keeps the direction it was given; a program has that for an item
+too with a place of its own, or none; one that wants its own place to follow says `kind: 'follow'` in it. A `split-N` is one an earlier
+version stored: one across that parts a list from the item opened beside it is read as one that
+follows, any other as held.
 
 **The link is marked by its id alone**: `beside-N`, where a group a person makes is `lg-N`. It takes
 the list's name, numbered where another group has the name ("Orders 2"), and the last tint no other
@@ -346,8 +358,9 @@ its width. Renaming a group waits for a wider heading, or for the control a surf
 The window's own actions stand in one menu, which the move control opens when it is pressed: split
 right and down, trade places with another window, even, wider, narrower, taller, shorter, close, as
 far as each applies. The keyboard on a button that goes as the window narrows is on that control
-afterwards, and back on the button when the window widens. Under a finger the heading, its control
-and every entry of the desk's menus are 40 pixels high.
+afterwards, and back on the button when the window widens. Under a finger the control is 40 pixels
+wide and every entry of the desk's menus 40 pixels high; the heading itself is 28, as in any window
+there (26 with a mouse), and its tabs and buttons answer over the whole of it.
 
 ### A desk that divides on a narrow screen
 

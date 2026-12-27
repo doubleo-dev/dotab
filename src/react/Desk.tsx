@@ -34,6 +34,7 @@ import {
   retainLaidOutWindows,
   type SplitAround,
   type SplitDirection,
+  type SplitKind,
   type SplitSlot,
   type WindowLeaf,
   type WindowNode,
@@ -152,6 +153,8 @@ export function Desk(props: DeskProps) {
   const collapsed = useViewportCollapsed(props.collapseQuery === undefined ? COLLAPSE_MEDIA_QUERY : props.collapseQuery);
   const stacked = useViewportCollapsed(props.stackQuery ?? null);
   const plan = projectSession(handle.session, { collapsed, stacked });
+  // A person who divides a stacked desk is offered one split and names no side: it follows the screen.
+  const splitKind: SplitKind = plan.stacked ? 'follow' : 'held';
   const layout = useMemo(() => layoutWindowTree(plan.tree), [plan.tree]);
   const deskRef = useRef<HTMLDivElement | null>(null);
 
@@ -173,13 +176,34 @@ export function Desk(props: DeskProps) {
       return layout.windows.some((slot) => narrowIn(width)(slot) !== narrowWindows.has(slot.id));
     };
   });
+  // The divisions that follow the shape of their room are turned as it changes, before the paint: at
+  // each new size of the plane, and with each new tree or as the desk is stacked or no longer.
+  const { tree } = handle.session;
+  const sized = useRef({ width: 0, height: 0 });
+  const turnNow = useRef((_resized: boolean) => {});
+  useLayoutEffect(() => {
+    turnNow.current = (resized) => {
+      const box = deskRef.current?.querySelector('.dotab-plane')?.getBoundingClientRect();
+      if (box === undefined || collapsed) return;
+      // A plane that lost height alone while somebody types under a finger made room for the
+      // on-screen keyboard: nothing turns under what is being typed.
+      const keyboard = box.height < sized.current.height && isTypingByTouch();
+      // The size held then stands until the plane's next resize, not until the field is left: what is
+      // pressed next is pressed while the keyboard is still up.
+      const plane = box.width === sized.current.width && (keyboard || !resized) ? sized.current : { width: box.width, height: box.height };
+      sized.current = plane;
+      handle.turnSplits?.({ plane, stacked });
+    };
+  });
+  useLayoutEffect(() => turnNow.current(false), [tree, stacked, collapsed]);
   useLayoutEffect(() => {
     const plane = deskRef.current?.querySelector('.dotab-plane') ?? null;
     if (plane === null) return;
     if (readPlane.current(plane.getBoundingClientRect().width)) drawAgain();
     if (typeof ResizeObserver === 'undefined') return;
-    // Drawn in the frame that shows the new width, not in the one after it.
+    // Drawn in the frame that shows the new size, not in the one after it.
     const observer = new ResizeObserver(() => {
+      flushSync(() => turnNow.current(true));
       if (readPlane.current(plane.getBoundingClientRect().width)) flushSync(drawAgain);
     });
     observer.observe(plane);
@@ -389,7 +413,7 @@ export function Desk(props: DeskProps) {
         if (plan.stacked) {
           items.push({
             id: 'split', label: labels.splitTab, disabled: alone,
-            onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'row', placement: 'after' })),
+            onSelect: thenFocus(() => handle.moveTabIntoSplit({ tabId, windowId: window.id, direction: 'row', placement: 'after', kind: 'follow' })),
           });
         } else {
           items.push({
@@ -470,7 +494,7 @@ export function Desk(props: DeskProps) {
     })();
     const enabled = entries.filter((entry) => entry.disabled !== true);
     if (!narrow) return enabled.length > 0 ? () => entries : undefined;
-    const split = (direction: SplitDirection, id: string, label: string): DeskMenuItem => ({ id, label, onSelect: () => handle.splitWindow(window.id, direction) });
+    const split = (direction: SplitDirection, id: string, label: string): DeskMenuItem => ({ id, label, onSelect: () => handle.splitWindow(window.id, direction, splitKind) });
     const all: readonly DeskMenuItem[] = [
       ...(plan.stacked
         ? [split('row', 'split', labels.splitWindow)]
@@ -572,9 +596,9 @@ export function Desk(props: DeskProps) {
           // The collapsed strip offers the centre alone (`offeredDropZone`); asked again here, so no edge splits it whatever was lit.
           const split = splitForZone(offeredDropZone(zone, plan.collapsed, plan.stacked), plan.stacked);
           if (split === null) handle.moveTab({ tabId, toWindowId: own(window.id) });
-          else handle.moveTabIntoSplit({ tabId, windowId: own(window.id), ...split });
+          else handle.moveTabIntoSplit({ tabId, windowId: own(window.id), ...split, kind: splitKind });
         }}
-        onSplit={(direction) => handle.splitWindow(own(window.id), direction)}
+        onSplit={(direction) => handle.splitWindow(own(window.id), direction, splitKind)}
         onCloseWindow={() => {
           // The button goes with its window: the keyboard, if it was there, goes on as after a menu's action.
           const held = document.activeElement?.closest<HTMLElement>('.dotab-window')?.dataset.windowId === window.id;
@@ -637,6 +661,13 @@ export function Desk(props: DeskProps) {
  * screen under the stylesheet's own breakpoint every heading is.)
  */
 export const NARROW_HEADING = 600;
+
+/** Whether the keyboard is in something that takes text, on a device pressed with a finger. */
+function isTypingByTouch(): boolean {
+  if (typeof window.matchMedia !== 'function' || !window.matchMedia('(pointer: coarse)').matches) return false;
+  const held = document.activeElement;
+  return held instanceof HTMLElement && (held.isContentEditable || held.matches('input, textarea'));
+}
 
 /** No entry: what the launchers of empty windows are handed when there is none of them to draw. */
 const NO_ENTRIES: readonly LauncherEntry[] = [];

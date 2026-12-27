@@ -24,6 +24,13 @@ export type SplitDirection = 'row' | 'column';
 /** Which side of the split the NEW window takes: `after` is right/below, `before` left/above. */
 export type SplitPlacement = 'after' | 'before';
 
+/**
+ * Whose a split's direction is: the shape of the room it divides (`follow`: side by side in room
+ * wider than tall, one above the other in room taller than wide, `followShape`), or the one it was
+ * made with (`held`), which nothing but another split changes.
+ */
+export type SplitKind = 'follow' | 'held';
+
 /** A window: a strip of tab ids and the one in front. */
 export interface WindowLeaf {
   readonly type: 'leaf';
@@ -101,7 +108,7 @@ export function repairNodeIds(root: WindowNode): WindowNode {
   function visit(node: WindowNode): WindowNode {
     let id = node.id;
     if (seen.has(id)) {
-      id = generateNodeId(node.type === 'leaf' ? 'window' : 'split', taken);
+      id = generateNodeId(node.type === 'leaf' ? 'window' : /^(follow|held)-\d+$/.exec(node.id)?.[1] ?? 'split', taken);
       taken.add(id);
     }
     seen.add(id);
@@ -178,6 +185,11 @@ export function enclosingSplit(root: WindowNode, windowId: string, direction: Sp
  * holding `newTabIds` opens beside them — `second` (right or below) by default, `first` (left or
  * above) with `placement: 'before'`. Returns `root` unchanged (same reference) if
  * `targetWindowId` isn't found. The new ids are minted clear of every id already in the tree.
+ *
+ * `kind` says whether the split keeps `direction` (`held`, the default) or follows the shape of its
+ * room from there on (`follow`). It is marked in the split's id alone (`follow-N`, `held-N`), so the
+ * stored tree gains no field and an earlier build reads it as it is. An id `split-N` is one of a
+ * build before the mark: its direction is held too, but for what `repairSession` finds.
  */
 export function splitWindow(
   root: WindowNode,
@@ -185,10 +197,11 @@ export function splitWindow(
   direction: SplitDirection,
   newTabIds: readonly string[] = [],
   placement: SplitPlacement = 'after',
+  kind: SplitKind = 'held',
 ): WindowNode {
   if (!findWindow(root, targetWindowId)) return root;
   const taken = collectNodeIds(root, new Set());
-  const splitId = generateNodeId('split', taken);
+  const splitId = generateNodeId(kind, taken);
   taken.add(splitId);
   const fresh = makeLeaf(newTabIds, taken);
   return updateWindow(root, targetWindowId, (leaf) => ({
@@ -281,6 +294,73 @@ export function resizeSplit(root: WindowNode, splitId: string, ratio: number): W
   const second = resizeSplit(root.second, splitId, ratio);
   if (first === root.first && second === root.second) return root;
   return { ...root, first, second };
+}
+
+/* ── Splits that follow the shape of their room ──────────────────────────────────────────────── */
+
+/** Whether the split follows the shape of its room (`SplitKind`); told by its id. */
+export function followsShape(split: Pick<WindowSplit, 'id'>): boolean {
+  return /^follow-\d+$/.test(split.id);
+}
+
+/**
+ * How much longer the other side of its room must be before a split that follows turns: a tenth.
+ * Nearly square room would otherwise turn a desk at every few pixels (a browser's bar that comes
+ * and goes, a divider dragged past the middle).
+ */
+export const TURN_MARGIN = 1.1;
+
+/**
+ * The tree with every split that follows the shape of its room (`followsShape`) standing as that
+ * shape has it now, on a plane of `plane` pixels: side by side in room wider than tall, one above
+ * the other in room taller than wide, and as it stands while neither side is longer by
+ * `TURN_MARGIN`. Every other split keeps its direction, and every split its id and its ratio. With
+ * `stacked` (a desk that draws every division down) those that follow stand down too, so that the
+ * desk, widened, turns them by its shape alone. The same reference where nothing turns, and for a
+ * plane without a size.
+ */
+export function followShape(root: WindowNode, plane: { readonly width: number; readonly height: number }, stacked = false): WindowNode {
+  if (!(plane.width > 0) || !(plane.height > 0)) return root;
+  function visit(node: WindowNode, width: number, height: number): WindowNode {
+    if (node.type === 'leaf') return node;
+    let { direction } = node;
+    if (followsShape(node)) {
+      if (stacked || height > width * TURN_MARGIN) direction = 'column';
+      else if (width > height * TURN_MARGIN) direction = 'row';
+    }
+    const across = direction === 'row' && !stacked;
+    const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, node.ratio));
+    const first = across ? visit(node.first, width * ratio, height) : visit(node.first, width, height * ratio);
+    const second = across ? visit(node.second, width * (1 - ratio), height) : visit(node.second, width, height * (1 - ratio));
+    if (direction === node.direction && first === node.first && second === node.second) return node;
+    return { ...node, direction, first, second };
+  }
+  return visit(root, plane.width, plane.height);
+}
+
+/**
+ * The tree with the splits that a build before the mark made for an item beside its list marked as
+ * ones that follow the shape of their room: each `split-N` across that parts two tabs of one group
+ * of `groups` (the links made for such items). One down is left as it is: a person may have made it,
+ * and that build never made one for a stacked desk, where every division was kept as one across.
+ * This build makes no `split-N`, so one found is always an earlier build's. The same reference for a
+ * tree that has none.
+ */
+export function adoptEarlierSplits(root: WindowNode, groups: readonly (readonly string[])[]): WindowNode {
+  const taken = collectNodeIds(root, new Set());
+  const holds = (node: WindowNode, tabIds: readonly string[]) => tabIds.some((id) => windowHoldingTab(node, id) !== null);
+  function visit(node: WindowNode): WindowNode {
+    if (node.type === 'leaf') return node;
+    const first = visit(node.first);
+    const second = visit(node.second);
+    let { id } = node;
+    if (node.direction === 'row' && /^split-\d+$/.test(id) && groups.some((tabIds) => holds(node.first, tabIds) && holds(node.second, tabIds))) {
+      id = generateNodeId('follow', taken);
+      taken.add(id);
+    }
+    return id === node.id && first === node.first && second === node.second ? node : { ...node, id, first, second };
+  }
+  return visit(root);
 }
 
 /* ── Layout ──────────────────────────────────────────────────────────────────────────────────── */

@@ -317,7 +317,7 @@ a.dotab-topbar__identity {
   .dotab-desk--narrow-headings .dotab-divider::before {
     content: '';
     position: absolute;
-    inset: 41px -8px 0 0;
+    inset: var(--dotab-window-header-height) -8px 0 0;
   }
   .dotab-desk--narrow-headings .dotab-divider--column::before {
     inset: -8px 0 0;
@@ -397,21 +397,14 @@ a.dotab-topbar__identity {
     padding: 4px 6px;
   }
 }
-/* Under a finger the heading is 40 pixels high above its rule, its control as wide. */
+/* Under a finger its control is 40 pixels wide and answers over the whole height of the heading. */
 @media (pointer: coarse) {
-  .dotab-window--narrow .dotab-window__header {
-    min-height: 41px;
-  }
   .dotab-window--narrow .dotab-window__controls {
     align-items: stretch;
     padding: 0;
   }
   .dotab-window--narrow .dotab-window__control {
     min-width: 40px;
-  }
-  /* A tab answers over the whole height, as its close mark does. */
-  .dotab-window--narrow .dotab-tab-strip__select {
-    align-self: stretch;
   }
   .dotab-window--narrow .dotab-launcher,
   .dotab-window--narrow .dotab-launcher__toggle {
@@ -610,6 +603,8 @@ a.dotab-topbar__identity {
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  /* The height of the line along the top of a tab (a pixel more on a linked tab in front). */
+  --dotab-tab-line: 2px;
 }
 .dotab-tab-strip::-webkit-scrollbar {
   display: none;
@@ -671,7 +666,12 @@ a.dotab-topbar__identity {
   border: none;
   color: var(--dotab-text-muted);
   cursor: pointer;
-  padding: 6px 4px 6px 8px;
+  /* A tab answers over the whole height of the heading, which is the heading's own
+     (`--dotab-window-header-height`), not the tab's. */
+  align-self: stretch;
+  /* The line along a tab's top is no room of the name's: the glyph, the name and the close mark stand
+     in the middle of what is under it, on one line in every tab, with a line or without. */
+  padding: var(--dotab-tab-line) 4px 0 8px;
   white-space: nowrap;
 }
 .dotab-tab-strip__tab--active .dotab-tab-strip__select {
@@ -749,11 +749,6 @@ a.dotab-topbar__identity {
 .dotab-tab-strip--names-alone .dotab-tab-strip__glyph {
   display: none;
 }
-/* As high as with a glyph (its 19 pixels and the padding), which in some faces is higher than the
-   name: the heading keeps its height, and the tab's body its place, as the glyphs go and come. */
-.dotab-tab-strip--names-alone .dotab-tab-strip__select {
-  min-height: 31px;
-}
 /* The row while the strip measures what it has room for, never painted: the buttons of a full strip
    take no room in it, and a tab behind is at its least width. */
 .dotab-tab-bar--measured > :is(.dotab-tab-bar__scroll, .dotab-tab-bar__list) {
@@ -775,7 +770,7 @@ a.dotab-topbar__identity {
   border: none;
   color: var(--dotab-text-faint);
   cursor: pointer;
-  padding: 0 4px;
+  padding: var(--dotab-tab-line) 4px 0;
 }
 /* On a group's tint the faint ink falls under 4.5:1: a linked tab's close mark takes the muted one. */
 .dotab-tab-strip__tab--linked .dotab-tab-strip__close {
@@ -939,11 +934,14 @@ a.dotab-topbar__identity {
 /* Named with the field, so that it outweighs the field's own padding in the controls' sheet. */
 .dotab-link-control--heading .dotab-field select {
   max-width: 9rem;
-  min-height: 24px;
-  padding: 2px 6px;
+  /* Its height is given, not its text's: the heading is no higher with it than without. */
+  height: 24px;
+  padding: 0 6px;
 }
 .dotab-link-control--heading .dotab-link-control__rename {
   width: 6.5rem;
+  height: 24px;
+  padding: 0 6px;
 }
 .dotab-link-control__rename {
   width: 110px;

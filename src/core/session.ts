@@ -33,8 +33,10 @@
 import { sameValue } from './equality.ts';
 import {
   addTabToWindow,
+  adoptEarlierSplits,
   createInitialWindowTree,
   findWindow,
+  followShape,
   listWindows,
   mapWindows,
   moveTabBetweenWindows,
@@ -49,6 +51,7 @@ import {
   closeWindow as closeTreeWindow,
   windowHoldingTab,
   type SplitDirection,
+  type SplitKind,
   type SplitPlacement,
   type WindowNode,
 } from './windowTree.ts';
@@ -351,6 +354,8 @@ export interface MoveTabIntoSplitArgs {
   readonly windowId: string;
   readonly direction: SplitDirection;
   readonly placement: SplitPlacement;
+  /** Whether the split keeps `direction` (`'held'`, the default) or follows the shape of its room (`'follow'`). */
+  readonly kind?: SplitKind;
 }
 
 /**
@@ -367,7 +372,7 @@ export function moveTabIntoSplit<S, G>(session: Session<S, G>, args: MoveTabInto
   if (holder.id === target.id && holder.tabIds.length === 1) return session;
   let tree = removeTabFromWindow(session.tree, holder.id, args.tabId);
   if (holder.id !== target.id) tree = collapseIfEmptied(tree, holder.id);
-  tree = splitTreeWindow(tree, args.windowId, args.direction, [args.tabId], args.placement);
+  tree = splitTreeWindow(tree, args.windowId, args.direction, [args.tabId], args.placement, args.kind);
   return { ...session, tree, focusedTabId: args.tabId };
 }
 
@@ -380,6 +385,8 @@ export interface SplitWindowWithTabArgs<S = unknown> {
   readonly direction: SplitDirection;
   /** Which side the new window takes: right or below (`'after'`, the default), left or above. */
   readonly placement?: SplitPlacement;
+  /** Whether the split keeps `direction` (`'held'`, the default) or follows the shape of its room (`'follow'`). */
+  readonly kind?: SplitKind;
   readonly typeId: string;
   readonly state?: S;
   readonly title?: string | null;
@@ -411,7 +418,7 @@ export function splitWindowWithTab<S, G>(
   const tab = newTabRecord(session, rule, args);
   return {
     ...session,
-    tree: splitTreeWindow(session.tree, args.windowId, args.direction, [tab.id], args.placement ?? 'after'),
+    tree: splitTreeWindow(session.tree, args.windowId, args.direction, [tab.id], args.placement ?? 'after', args.kind),
     tabs: [...session.tabs, tab],
     focusedTabId: tab.id,
   };
@@ -424,11 +431,24 @@ export function splitWindowWithTab<S, G>(
  */
 export function splitWindowEmpty<S, G>(
   session: Session<S, G>,
-  args: { readonly windowId: string; readonly direction: SplitDirection },
+  args: { readonly windowId: string; readonly direction: SplitDirection; readonly kind?: SplitKind },
 ): Session<S, G> {
-  const tree = splitTreeWindow(session.tree, args.windowId, args.direction, []);
+  const tree = splitTreeWindow(session.tree, args.windowId, args.direction, [], 'after', args.kind);
   if (tree === session.tree) return session;
   return { ...session, tree };
+}
+
+/**
+ * Stands every split that follows the shape of its room as that shape has it now (`followShape`),
+ * on a desk whose plane is `plane` pixels. The desk does this whenever its plane or its tree
+ * changes. The same reference where nothing turns.
+ */
+export function turnSplits<S, G>(
+  session: Session<S, G>,
+  args: { readonly plane: { readonly width: number; readonly height: number }; readonly stacked?: boolean },
+): Session<S, G> {
+  const tree = followShape(session.tree, args.plane, args.stacked);
+  return tree === session.tree ? session : { ...session, tree };
 }
 
 /**
@@ -648,7 +668,8 @@ function repairLinkGroups<G>(groups: readonly LinkGroup<G>[], open: ReadonlySet<
  * showing none shows its first); a record no window holds joins the first window, so no tab is
  * lost; a link group names only open tabs, each tab is in one group and listed once, and a group
  * left without a member is pruned; and a focus that names no open tab falls to the first tab
- * shown. A session already sound is returned as it is (same reference).
+ * shown. A split an earlier build made for an item beside its list is marked as one that follows the
+ * shape of its room (`adoptEarlierSplits`). A session already sound is returned as it is (same reference).
  */
 export function repairSession<S, G>(session: Session<S, G>): Session<S, G> {
   const unique = repairDuplicateTabIds(session);
@@ -683,6 +704,7 @@ export function repairSession<S, G>(session: Session<S, G>): Session<S, G> {
   }
 
   const linkGroups = repairLinkGroups(unique.linkGroups, known);
+  tree = adoptEarlierSplits(tree, linkGroups.filter((group) => /^beside-\d+$/.test(group.id)).map((group) => group.members));
 
   // No focus at all is a state the operations themselves leave (an empty desk); a focus naming a
   // tab that is not open is not.

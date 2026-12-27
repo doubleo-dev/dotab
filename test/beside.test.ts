@@ -46,7 +46,7 @@ function resetIds(): void {
 }
 beforeEach(resetIds);
 
-const HALF = { direction: 'row', share: 1 / 2 } as const;
+const HALF = { direction: 'row', share: 1 / 2, kind: 'follow' } as const;
 const LIST = 'tab-1';
 
 /** A desk of its own whose one window holds the list, `tab-1`. */
@@ -82,7 +82,7 @@ describe('besidePlace', () => {
   test('a half from 1,200 pixels of the longer side, a third from 1,800, a quarter from 2,400, nothing under', () => {
     const steps = [[1199, null], [1200, 1 / 2], [1799, 1 / 2], [1800, 1 / 3], [2399, 1 / 3], [2400, 1 / 4], [9000, 1 / 4]] as const;
     for (const [px, share] of steps) {
-      const at = (direction: 'row' | 'column') => (share === null ? null : { direction, share });
+      const at = (direction: 'row' | 'column') => (share === null ? null : { direction, share, kind: 'follow' });
       assert.deepEqual(besidePlace(px, 700), at('row'), `${px} wide`);
       assert.deepEqual(besidePlace(px, px), at('row'), `${px} square`);
       assert.deepEqual(besidePlace(700, px), at('column'), `${px} tall`);
@@ -98,8 +98,8 @@ describe('besidePlace', () => {
 
   test('steps of a program\'s own, in any order; a size that is none reaches no step', () => {
     const steps = [{ from: 500, share: 0.4 }, { from: 900, share: 0.2 }];
-    assert.deepEqual(besidePlace(899, 10, steps), { direction: 'row', share: 0.4 });
-    assert.deepEqual(besidePlace(900, 10, steps), { direction: 'row', share: 0.2 });
+    assert.deepEqual(besidePlace(899, 10, steps), { direction: 'row', share: 0.4, kind: 'follow' });
+    assert.deepEqual(besidePlace(900, 10, steps), { direction: 'row', share: 0.2, kind: 'follow' });
     assert.equal(besidePlace(4000, 10, []), null);
     assert.equal(besidePlace(Number.NaN, 10), null);
     assert.deepEqual(BESIDE_STEPS.map((step) => step.from), [2400, 1800, 1200]);
@@ -114,8 +114,8 @@ describe('besidePlaceIn', () => {
     assert.deepEqual(besidePlaceIn(alone, LIST, { width: 1200, height: 900 }), HALF);
     assert.equal(besidePlaceIn(split, LIST, { width: 1200, height: 900 }), null);
     assert.deepEqual(besidePlaceIn(split, LIST, { width: 2400, height: 900 }), HALF, 'half of 2,400 is its 1,200, dividers or not');
-    assert.deepEqual(besidePlaceIn(split, LIST, { width: 2400, height: 1800 }), { direction: 'column', share: 1 / 3 });
-    assert.deepEqual(besidePlaceIn(split, LIST, { width: 1000, height: 300 }, [{ from: 500, share: 0.3 }]), { direction: 'row', share: 0.3 });
+    assert.deepEqual(besidePlaceIn(split, LIST, { width: 2400, height: 1800 }), { direction: 'column', share: 1 / 3, kind: 'follow' });
+    assert.deepEqual(besidePlaceIn(split, LIST, { width: 1000, height: 300 }, [{ from: 500, share: 0.3 }]), { direction: 'row', share: 0.3, kind: 'follow' });
   });
 
   test('on a stacked desk the place is by the height the list\'s window has there, and kept as one across', () => {
@@ -123,10 +123,10 @@ describe('besidePlaceIn', () => {
     const alone = withList();
     const split = splitWindowWithTab(alone, { windowId: listWindows(alone.tree)[0]!.id, direction: 'row', typeId: 'notes' }, TYPES);
     const place = (session: Desk, width: number, height: number) => besidePlaceIn(session, LIST, { width, height }, steps, true);
-    assert.deepEqual(place(alone, 460, 800), { direction: 'row', share: 1 / 3 });
-    assert.deepEqual(place(alone, 576, 560), { direction: 'row', share: 1 / 2 }, 'drawn down there, side by side on a wide desk');
+    assert.deepEqual(place(alone, 460, 800), { direction: 'row', share: 1 / 3, kind: 'follow' });
+    assert.deepEqual(place(alone, 576, 560), { direction: 'row', share: 1 / 2, kind: 'follow' }, 'drawn down there, side by side on a wide desk');
     assert.equal(place(alone, 576, 390), null, 'the width does not count');
-    assert.deepEqual(place(split, 460, 800), { direction: 'row', share: 1 / 2 }, 'half of the height, though across in the session');
+    assert.deepEqual(place(split, 460, 800), { direction: 'row', share: 1 / 2, kind: 'follow' }, 'half of the height, though across in the session');
     assert.equal(place(split, 460, 700), null);
     assert.equal(besidePlaceIn(alone, LIST, { width: 460, height: 800 }, undefined, true), null, 'the steps unless given reach no narrow screen');
   });
@@ -799,7 +799,7 @@ describe('openListItem', () => {
   };
 
   test('the item opens beside the list where the plane has room, in the steps given', () => {
-    assert.deepEqual(open(withList(), 1, 1800), press(withList(), 1, { place: { direction: 'row', share: 1 / 3 } }).session);
+    assert.deepEqual(open(withList(), 1, 1800), press(withList(), 1, { place: { direction: 'row', share: 1 / 3, kind: 'follow' } }).session);
     assert.equal(listWindows(open(withList(), 1, 900, { steps: [{ from: 900, share: 0.5 }] }).tree).length, 2);
   });
 
