@@ -19,8 +19,8 @@ import { listWindows } from './windowTree.ts';
 export type TabRefreshResult = 'refreshed' | 'held' | 'failed';
 
 /**
- * How a program refreshes one tab. Nothing answered counts as `'refreshed'`, a throw or a rejection
- * as `'failed'`. A tab must never lose what a person typed: answer `'held'` and leave it as it is.
+ * How a program refreshes one tab. Nothing answered, or anything but the three words, counts as
+ * `'refreshed'`, a throw or a rejection as `'failed'`. A tab must never lose what a person typed: answer `'held'` and leave it as it is.
  */
 export type RefreshTab<S = unknown> = (tab: TabRecord<S>) => TabRefreshResult | void | Promise<TabRefreshResult | void>;
 
@@ -54,7 +54,8 @@ async function askOne<S>(tab: TabRecord<S>, refreshTab: RefreshTab<S>, timeout: 
     timer = setTimeout(() => done('failed'), timeout);
   });
   try {
-    return (await Promise.race([refreshTab(tab), late])) ?? 'refreshed';
+    const answer = await Promise.race([refreshTab(tab), late]);
+    return answer === 'held' || answer === 'failed' ? answer : 'refreshed';
   } catch {
     return 'failed';
   } finally {

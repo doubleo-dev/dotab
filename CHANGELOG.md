@@ -18,6 +18,8 @@ Added or changed:
   heading. For a tab that cannot be linked it does nothing, and says so
 - there the control has a second form, a dot in the group's colour (a ring for none) that opens the groups as
   a menu; the program's sheet says where it is shown (`dotab-common` in `docs/look.md`)
+- the element of `outside.link` and of `outside.refresh` stays the program's: it may be emptied or filled anew
+  (what is dotab's comes back into it) and taken away, when the link control stands in the headings again
 - the field that renames a link group is opened by a pen beside the select and stands in its place: Enter and
   leaving it keep the name, Escape leaves it as it was. Until now the field always stood open
 - `RefreshTabsButton` (React) and `refreshTab`, `onRefresh` and `outside.refresh` of `mountDesk`: a button

@@ -3757,6 +3757,52 @@ const suites = {
       composing.length === 6 && composing.every(Boolean) && during.every((seen) => same(seen, ['재고', true])) && after === '재고' && (await groups(hangul))[0][0] === '재고', { composing, during, after, groups: await groups(hangul) });
     quiet(hangul, 'outside.hangul');
     await hangul.close();
+
+    /* What else the dot's menu does: the keys that open it, a letter, a long name, another tab in front. */
+    const more = await desk({ width: 700, height: 640 }, '?outside=dot'), panelOf = `document.querySelector('.dotab-link-panel')`;
+    const opened = [];
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      await more.evaluate(`${dotOf}.focus()`);
+      await more.press(key);
+      await more.frames();
+      opened.push(await more.evaluate(`document.activeElement.textContent`));
+      if (key === 'ArrowDown') await more.press('Escape');
+      await more.frames();
+    }
+    const letters = [];
+    for (const key of ['c', 'n', 'N', 'z']) {
+      await more.press(key);
+      letters.push(await more.evaluate(`document.activeElement.textContent`));
+    }
+    rec.check('outside.opens-by-arrow', 'Down and Up open the menu, and a letter goes to the next entry that begins with it', same(opened, ['Amber', 'Amber']) && same(letters, ['Counts', 'New group', 'No link group', 'No link group']), { opened, letters });
+    await openField(more);
+    const roles = [await more.evaluate(`[${panelOf}.getAttribute('role'), dt.all('.dotab-link-panel [role]').length]`)];
+    await more.type('Long '.repeat(100));
+    await more.press('Enter');
+    await more.frames();
+    roles.push(await more.evaluate(`${panelOf}.getAttribute('role')`));
+    rec.check('outside.role', 'it is a menu but while it holds the field, a group then', same(roles, [['group', 1], 'menu']) || same(roles, [['group', 0], 'menu']), roles);
+    const long = await more.evaluate(`({ panel: dt.box(${panelOf}), pen: dt.box(${panelOf}.querySelector('.dotab-link-control__pen')), wide: ${panelOf}.scrollWidth - ${panelOf}.clientWidth })`);
+    rec.check('outside.long-name', 'a name of five hundred letters is cut, and its pen stays in the menu', long.pen.x + long.pen.w <= long.panel.x + long.panel.w && long.wide <= 0, long);
+    const closes = [];
+    for (const tab of ['tab-2', 'tab-4']) {
+      if (await more.evaluate(`${panelOf} === null`)) await openPanel(more);
+      await more.evaluate(`plainDemo.desk.actions.focusTab('${tab}')`);
+      await more.frames();
+      closes.push(await more.evaluate(`${panelOf} === null`));
+    }
+    rec.check('outside.other-tab', 'the menu closes as another tab comes in front, one that cannot be linked too', same(closes, [true, true]), closes);
+    quiet(more, 'outside.more');
+    await more.close();
+
+    /* Under a finger the dot takes nothing from what stands beside it, and the menu's pen is a finger's. */
+    const finger = await desk({ width: 700, height: 640, touch: true }, '?outside=dot');
+    // How far from the dot's edges a press finds it, pixel by pixel from its own left edge.
+    const reach = await finger.evaluate(`(() => { const b = ${dotOf}.getBoundingClientRect(), found = []; for (let by = -10; by < b.width + 10; by += 1) if (document.elementFromPoint(b.left + by, b.top + 16)?.closest('.dotab-link-control__dot')) found.push(by); return [found[0], found.at(-1)]; })()`);
+    await openPanel(finger);
+    const penSize = await finger.evaluate(`(({ w, h }) => [w, h])(dt.box(${panelOf}.querySelector('.dotab-link-control__pen')))`);
+    rec.check('outside.finger', 'a finger reaches 3 pixels beside the dot and no further, and the pen in its menu is 40 by 40', same(reach, [-3, 26]) && same(penSize, [40, 40]), { reach, penSize });
+    await finger.close();
   },
 
   /* ── The address of a tab ──────────────────────────────────────────────────────────────── */
@@ -4121,6 +4167,13 @@ const suites = {
       mixed.asked.length === 3 && mixed.said === 'Tabs refreshed: 1. Left as they are, being edited: 1. Could not be refreshed: 1.', { mixed, three });
     const told = await page.evaluate(`plainDemo.desk.refreshTabsInView()`);
     rec.check('refresh.command', 'the command without the button answers the tabs by what became of them', same(told, { refreshed: [three], held: [one], failed: [two] }), told);
+
+    // The page's own reading fails: said in the console, and the tabs are read all the same.
+    await page.evaluate(`plainDemo.refreshes.answer.page = 'failed'`);
+    const before = page.problems.length, thrown = await press(), said = page.problems.splice(before);
+    await page.evaluate(`delete plainDemo.refreshes.answer.page`);
+    rec.check('refresh.page-fails', 'a page whose own reading throws has its tabs read, and its error in the console, once',
+      thrown.asked.length === 3 && said.length === 1 && said[0].startsWith('console.error') && said[0].includes('told to fail'), { thrown, said });
 
     // Busy: a second press, by the pointer and by the keyboard, starts nothing; the focus stays.
     await page.evaluate(`plainDemo.refreshes.takes = 1200; plainDemo.refreshes.asked.length = 0; ${BUTTON}.focus()`);

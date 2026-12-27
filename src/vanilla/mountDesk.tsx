@@ -208,7 +208,7 @@ export function mountDesk<S = unknown, G = unknown>(container: HTMLElement, opti
           launcher={options.launcher}
           tabAddress={options.tabAddress as DeskProps['tabAddress']}
         />
-        <Outside element={options.outside?.refresh}>
+        <Outside element={options.refreshTab && options.outside?.refresh}>
           <RefreshTabsButton<S> refreshTab={options.refreshTab} onRefresh={options.onRefresh} collapseQuery={options.collapseQuery} />
         </Outside>
       </DotabProvider>,

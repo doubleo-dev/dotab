@@ -176,7 +176,7 @@ export function Desk(props: DeskProps) {
   const splitKind: SplitKind = plan.stacked ? 'follow' : 'held';
   const layout = useMemo(() => layoutWindowTree(plan.tree), [plan.tree]);
   const deskRef = useRef<HTMLDivElement | null>(null);
-  const linkHost = useOutside(props.outside?.link);
+  const linkHost = useOutside(props.linkControl && props.outside?.link);
 
   // Which headings are narrow: the one strip of a collapsed desk, and, where the program has them
   // (`narrowHeadings`), every one on a narrow screen, and on a wider one those of windows
@@ -631,6 +631,7 @@ export function Desk(props: DeskProps) {
     return (
       <Control
         inHeading
+        tabId={tab.id}
         tabName={tabTitle(tab, typeOf(tab.typeId)?.title ?? tab.typeId, tabNameOf(typeOf(tab.typeId), tab)).text}
         compact={inHeading && narrowWindows.has(window.id)}
         linkGroups={handle.session.linkGroups.filter((group) => group.id === current?.id || canJoinLinkGroup(group, scope))}
@@ -651,7 +652,7 @@ export function Desk(props: DeskProps) {
 
   const inertLink = (dot: boolean) => {
     const Control = dot ? LinkGroupDot : LinkGroupControl;
-    return <Control inHeading disabled tabName={frontName} linkGroups={[]} currentGroupId={null} onSetGroup={() => {}} onCreateGroup={() => {}} onRenameGroup={() => {}} />;
+    return <Control inHeading disabled tabId={frontTab?.id} tabName={frontName} linkGroups={[]} currentGroupId={null} onSetGroup={() => {}} onCreateGroup={() => {}} onRenameGroup={() => {}} />;
   };
 
   function renderWindow(window: WindowLeaf) {
@@ -735,7 +736,7 @@ export function Desk(props: DeskProps) {
         />
        </LoadingContext.Provider>
       </WindowPlane>
-      {linkHost !== null && props.linkControl !== undefined && createPortal(
+      {linkHost !== null && createPortal(
         <div className="dotab-common">
           {(ownWindow === undefined ? null : linkControlFor(ownWindow, false)) ?? inertLink(false)}
           {(ownWindow === undefined ? null : linkControlFor(ownWindow, false, true)) ?? inertLink(true)}

@@ -111,7 +111,7 @@ The model: plain data and pure functions, with no React and no DOM.
 ### `src/core/refresh.ts`
 
 - **`RefreshedTabs`** (interface): The ids of the tabs that were asked, by what became of them.
-- **`RefreshTab`** (type): How a program refreshes one tab. Nothing answered counts as `'refreshed'`, a throw or a rejection as `'failed'`. A tab must never lose what a person typed: answer `'held'` and leave it as it is.
+- **`RefreshTab`** (type): How a program refreshes one tab. Nothing answered, or anything but the three words, counts as `'refreshed'`, a throw or a rejection as `'failed'`. A tab must never lose what a person typed: answer `'held'` and leave it as it is.
 - **`refreshTabs(tabs, refreshTab, options)`** (function): Asks each of `tabs` through the program's hook, side by side, and says what became of each. It never rejects.
 - **`RefreshTabsOptions`** (interface): How `refreshTabs` asks: how many tabs at once, and how long it waits for one.
 - **`TabRefreshResult`** (type): What became of a tab that was asked: it shows what is current; it was left as it is, since it holds something a person has not finished (typed text, an open dialog); or it could not be read.
@@ -406,7 +406,7 @@ The desk for a page that is not a React program, and the theme as plain function
 ### `src/core/refresh.ts`
 
 - **`RefreshedTabs`** (interface): The ids of the tabs that were asked, by what became of them.
-- **`RefreshTab`** (type): How a program refreshes one tab. Nothing answered counts as `'refreshed'`, a throw or a rejection as `'failed'`. A tab must never lose what a person typed: answer `'held'` and leave it as it is.
+- **`RefreshTab`** (type): How a program refreshes one tab. Nothing answered, or anything but the three words, counts as `'refreshed'`, a throw or a rejection as `'failed'`. A tab must never lose what a person typed: answer `'held'` and leave it as it is.
 - **`TabRefreshResult`** (type): What became of a tab that was asked: it shows what is current; it was left as it is, since it holds something a person has not finished (typed text, an open dialog); or it could not be read.
 
 ### `src/core/settings.ts`

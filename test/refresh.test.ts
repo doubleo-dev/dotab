@@ -84,3 +84,9 @@ describe('refreshTabs', () => {
     assert.deepEqual(await refreshTabs([], () => { throw new Error('asked'); }), { refreshed: [], held: [], failed: [] });
   });
 });
+
+test('a hook that answers something else has refreshed its tab', async () => {
+  const tabs = tabsInView(desk(1));
+  const done = await refreshTabs(tabs, (() => true) as unknown as RefreshTab);
+  assert.deepEqual(done, { refreshed: ids(tabs), held: [], failed: [] });
+});

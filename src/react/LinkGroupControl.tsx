@@ -37,6 +37,8 @@ export interface LinkGroupControlProps {
   readonly compact?: boolean;
   /** Shown but not to be used: there is no tab it could link. Its tooltip says so. */
   readonly disabled?: boolean;
+  /** The tab it speaks of, where it stands apart from it: a menu open for one tab closes as another takes its place. */
+  readonly tabId?: string;
   /** The name of the tab it speaks of, where it stands apart from it. */
   readonly tabName?: string;
 }
@@ -123,8 +125,10 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
 /**
  * The control as one dot in the group's colour, a ring for none (`dotab-link-control--dot`), for a place
  * without room for the whole one: pressed, it opens the groups to choose from as a menu, with a pen beside
- * the one in force that turns its line into a field. Up and Down go through the entries, the pen among them,
- * Home and End to the ends, Enter chooses; Escape and Tab close it and give the keyboard back to the dot.
+ * the one in force that turns its line into a field. Up and Down open it too, and go through the entries, the
+ * pen among them, Home and End to the ends, a letter to the next entry that begins with it, Enter chooses;
+ * Escape and Tab close it and give the keyboard back to the dot. While the field is open it is a group, not a
+ * menu, which may hold no field.
  */
 export function LinkGroupDot(props: LinkGroupControlProps) {
   const labels = useDotabLabels();
@@ -165,6 +169,10 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
     else if (panelRef.current !== null && placement !== null && !panelRef.current.contains(document.activeElement)) panelRef.current.focus();
     toPen.current = false;
   }, [name]);
+  // What it was opened for is gone: another tab is in front, or one that cannot be linked.
+  useEffect(() => {
+    if (anchor !== null) close(panelRef.current?.contains(document.activeElement) === true);
+  }, [props.tabId, props.disabled]);
   useEffect(() => {
     if (anchor === null) return;
     const onPress = (event: PointerEvent) => {
@@ -185,8 +193,8 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
     <button
       key={id}
       type="button"
-      role={checked === undefined ? 'menuitem' : 'menuitemradio'}
-      aria-checked={checked}
+      role={name !== null ? undefined : checked === undefined ? 'menuitem' : 'menuitemradio'}
+      aria-checked={name !== null ? undefined : checked}
       tabIndex={-1}
       className="dotab-menu__item"
       data-menu-item={id}
@@ -216,6 +224,11 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
           if (anchor === null) setAnchor(event.currentTarget.getBoundingClientRect());
           else close(true);
         }}
+        onKeyDown={(event) => {
+          if (props.disabled || anchor !== null || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
+          event.preventDefault();
+          setAnchor(event.currentTarget.getBoundingClientRect());
+        }}
       >
         <span className={`dotab-link-badge dotab-link-badge--${current === null ? 'none' : paletteSlot(current.paletteIndex, palette.length)}`} aria-hidden="true" />
       </button>
@@ -223,7 +236,7 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
         <div
           ref={panelRef}
           className="dotab-menu dotab-menu--roomy dotab-link-panel"
-          role="menu"
+          role={name === null ? 'menu' : 'group'}
           aria-label={labels.linkGroup}
           data-menu="link"
           tabIndex={-1}
@@ -243,6 +256,9 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
               // On from the dot, as from any menu: this one stands at the end of the page.
               close(true);
               return;
+            } else if (event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+              const begins = (item: HTMLElement) => item.textContent?.toLocaleLowerCase().startsWith(event.key.toLocaleLowerCase()) === true;
+              [...all.slice(at + 1), ...all.slice(0, at + 1)].find(begins)?.focus();
             } else return;
             event.preventDefault();
             event.stopPropagation();

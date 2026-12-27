@@ -317,13 +317,15 @@ export function RefreshTabsButton<S = unknown>({ refreshTab, onRefresh, collapse
     const turned = new Promise<void>((done) => { window.setTimeout(done, REFRESH_REST_MS); });
     try {
       onRefresh?.();
-    } finally {
-      const done = await refreshTabs(tabsInView(session, { collapsed }), hook);
-      await turned;
-      running.current = false;
-      setBusy(false);
-      setSaid(refreshedWords(done, labels));
+    } catch (error) {
+      // The program's own mistake, told where it is looked for; the tabs are read all the same.
+      console.error(error);
     }
+    const done = await refreshTabs(tabsInView(session, { collapsed }), hook);
+    await turned;
+    running.current = false;
+    setBusy(false);
+    setSaid(refreshedWords(done, labels));
   }
 
   return (

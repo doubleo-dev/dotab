@@ -116,6 +116,7 @@ const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   // it is refreshed, and so has no button.
   onRefresh: () => {
     refreshes.pressed += 1;
+    if (refreshes.answer['page'] === 'failed') throw new Error('the demo page was told to fail');
   },
   refreshTab: search.get('refresh') === 'none' ? undefined : async (tab) => {
     refreshes.asked.push(tab.id);
