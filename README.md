@@ -77,7 +77,7 @@ npm install git+ssh://git@github.com/doubleo-dev/dotab.git#<tag or commit>
 The package builds itself on installation (`prepare`), so the program imports compiled modules
 with their type declarations.
 
-dotab's versions are semantic, and each is an annotated tag on `main` (`v4.4.0`): a change that
+dotab's versions are semantic, and each is an annotated tag on `main` (`v4.5.0`): a change that
 breaks a program built on dotab is a major version, a feature a minor one, a fix released on its
 own a patch. `CHANGELOG.md` says what each version brought and what a program must follow. Pin
 a tag, or the commit a tag names.
@@ -378,6 +378,17 @@ the tab in front. A collapsed desk, or a narrow heading, draws it as one small b
 mountDesk(element, {
   types,
   linkControl: (tab) => (tab.typeId === 'viewer' ? { scope: `doc:${tab.state.docId}`, shared: () => ({ line: tab.state.line }) } : null),
+});
+```
+
+A program whose tabs have an address of their own says it with `tabAddress` (of `mountDesk`, and of
+`Desk`): each tab then carries a button that copies its own, a tab behind without coming forward, and the
+menu of every tab an entry. It works over plain HTTP too, and where nothing can copy it shows the address, selected.
+
+```ts
+mountDesk(element, {
+  types,
+  tabAddress: (tab) => (tab.typeId === 'viewer' ? `${location.origin}/open/viewer?doc=${tab.state.docId}` : null),
 });
 ```
 

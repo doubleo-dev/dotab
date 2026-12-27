@@ -91,7 +91,10 @@ export async function startChrome() {
   const scratch = mkdtempSync(join(process.env.DOTAB_SCRATCH ?? tmpdir(), 'dotab-chrome-'));
   const chrome = spawn(findChrome(), [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${scratch}`,
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars=false', '--window-size=1440,900', 'about:blank',
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars=false', '--window-size=1440,900',
+    // A name that is no loopback one, answered by this machine: a page read there over plain HTTP is no
+    // secure context, as on a server of an internal network.
+    '--host-resolver-rules=MAP plain.test 127.0.0.1', 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   chrome.stderr.on('data', (chunk) => { stderr += chunk; });
@@ -263,8 +266,8 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       await page.frames();
     },
     /** A press of the real mouse at a point of the viewport, by its main button or the one named. */
-    async mouse(type, x, y, buttons = 1, button = 'left') {
-      await send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
+    async mouse(type, x, y, buttons = 1, button = 'left', count = 1) {
+      await send('Input.dispatchMouseEvent', { type, x, y, button, buttons: type === 'mouseReleased' ? 0 : buttons, clickCount: type === 'mouseMoved' ? 0 : count, pointerType: 'mouse' });
     },
     /** A turn of the wheel at a point, with Ctrl held when asked. */
     async wheel(x, y, deltaY, { ctrl = false } = {}) {
@@ -284,6 +287,10 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       for (const [x, y] of points.slice(1)) await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
       await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await page.frames();
+    },
+    /** Lets the page read the clipboard, as a check does to see what was copied. */
+    async allowClipboard(origin) {
+      await browserSend('Browser.grantPermissions', { origin, browserContextId, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] });
     },
     async tap(x, y) { await page.swipe([x, y]); },
     /** A key pressed and let go on the focused element, as a keyboard sends it; `shift` held with it when asked. */
@@ -329,6 +336,32 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
         return document.visibilityState;
       })()`);
       await page.frames();
+    },
+    /**
+     * The runs of ink along a box of the page, in its pixels from the box's left: the columns, `from` pixels
+     * below its top and down to one above its foot, where a pixel of a picture four times enlarged differs
+     * from the box's commonest colour by over 40 of 255 in a channel.
+     */
+    async ink({ x, y, w, h }, from) {
+      await send('Page.bringToFront');
+      const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x, y, width: w, height: h, scale: 4 } });
+      return page.evaluate(`(async () => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,${data}';
+        await image.decode();
+        const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), pen = canvas.getContext('2d');
+        pen.drawImage(image, 0, 0);
+        const top = Math.ceil(${from} * 4), high = image.height - 4 - top, { data } = pen.getImageData(0, top, image.width, high), counts = new Map();
+        for (let at = 0; at < data.length; at += 4) { const key = data[at] << 16 | data[at + 1] << 8 | data[at + 2]; counts.set(key, (counts.get(key) ?? 0) + 1); }
+        const ground = [...counts].sort((a, b) => b[1] - a[1])[0][0], tone = [ground >> 16, ground >> 8 & 255, ground & 255], runs = [];
+        for (let across = 0; across < image.width; across += 1) {
+          let on = false;
+          for (let down = 0; down < high && !on; down += 1) { const at = (down * image.width + across) * 4; on = tone.some((level, channel) => Math.abs(level - data[at + channel]) > 40); }
+          if (!on) continue;
+          if (runs.length > 0 && runs.at(-1)[1] === across / 4) runs.at(-1)[1] = (across + 1) / 4; else runs.push([across / 4, (across + 1) / 4]);
+        }
+        return runs;
+      })()`);
     },
     async shot(name) {
       mkdirSync(OUT, { recursive: true });

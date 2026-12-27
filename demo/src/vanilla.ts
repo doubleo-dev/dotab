@@ -93,6 +93,14 @@ const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   // `?narrow=headings`: narrow headings alone.
   ...(['divide', 'headings'].includes(new URLSearchParams(window.location.search).get('narrow') ?? '') ? { narrowHeadings: true } : {}),
   ...(new URLSearchParams(window.location.search).get('narrow') === 'divide' ? { collapseQuery: null, stackQuery: STACK_MEDIA_QUERY } : {}),
+  // `?address=on`: a counter has an address, which says its count as it is when it is asked for; the page
+  // about it has none. `?address=throws`: the program's own function fails.
+  ...(search.has('address') ? {
+    tabAddress: (tab) => {
+      if (search.get('address') === 'throws') throw new Error('The demo gives no address on purpose.');
+      return tab.typeId === 'counter' ? `${window.location.origin}/counter/${tab.id}?count=${tab.state?.count ?? 0}` : null;
+    },
+  } : {}),
   settings: (asked === 'plum' ? plum : asked === 'dots' ? dots : asked === 'harbour' ? harbour : undefined) as DotabSettingsFile | undefined,
   locale: search.get('locale') ?? undefined,
   labels: search.get('locale') === 'ko' ? ko : undefined,

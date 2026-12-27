@@ -87,6 +87,17 @@ export interface DotabExtraLabels {
   readonly shortenWindow: string;
   /** The divider between two windows, for a screen reader; `{window}` is the window before it. */
   readonly resizeWindow: string;
+  /**
+   * The control that copies a tab's address (`DeskProps.tabAddress`): in a menu, on the tab itself
+   * (`{tab}` is its name), and what is said once it was copied, or was not and is shown to be copied
+   * by hand.
+   */
+  readonly copyAddress: string;
+  readonly copyAddressOf: string;
+  readonly addressCopied: string;
+  readonly addressNotCopied: string;
+  /** The field that then holds the address. */
+  readonly address: string;
   /** A launcher of a program's own entries (`LauncherOptions`) that has none to list. */
   readonly launcherEmpty: string;
   /**
@@ -166,6 +177,11 @@ export const DEFAULT_EXTRA_LABELS: DotabExtraLabels = {
   heightenWindow: 'Make taller',
   shortenWindow: 'Make shorter',
   resizeWindow: 'Size of {window}',
+  copyAddress: 'Copy address',
+  copyAddressOf: 'Copy the address of {tab}',
+  addressCopied: 'Address copied',
+  addressNotCopied: 'The address could not be copied. Copy it here:',
+  address: 'Address',
   launcherEmpty: 'Nothing to open',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

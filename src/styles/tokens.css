@@ -75,8 +75,10 @@
      header's height. The tab-body layer starts this far below a window's top until the window
      reports its rendered header. */
   --dotab-divider-thickness: 6px;
-  /* The heading's own height, its rule counted: 26 pixels for a tab. Under a finger 28 (at the end of this file). */
-  --dotab-window-header-height: 27px;
+  /* The heading's own height, its rule counted: 24 pixels for a tab. Under a finger 26 (at the end of this file). */
+  --dotab-window-header-height: 25px;
+  /* A tab's name, a little under the text of the page beneath it. */
+  --dotab-tab-name-size: 13px;
   /* What a tab's name keeps of itself in a full strip: a name shorter than this stays whole, a
      longer one is cut no shorter, and the strip scrolls instead. Measured in the tab's own type
      (eight Hangul letters, about twelve Latin ones). */
@@ -197,6 +199,6 @@
    its whole height, and nothing reaches out of it into what a tab shows. */
 @media (pointer: coarse) {
   :root {
-    --dotab-window-header-height: 29px;
+    --dotab-window-header-height: 27px;
   }
 }

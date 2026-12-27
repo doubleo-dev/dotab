@@ -56,6 +56,10 @@ export interface DeskWindowProps {
   readonly narrow?: boolean;
   /** Every division of the desk is drawn down: the window has one split, kept as a division across. */
   readonly stacked?: boolean;
+  /** See `TabStripProps`: the button that copies the address of the tab in front. */
+  readonly hasAddress?: (tabId: string) => boolean;
+  readonly onCopyAddress?: (tabId: string) => void;
+  readonly copiedTabId?: string | null;
   /** Another window's drag handle dropped onto this window: the two trade places. */
   readonly onSwapWindows: (sourceWindowId: string) => void;
   /** The tab strip's trailing "+" launcher widget. */
@@ -263,6 +267,9 @@ export function DeskWindow(props: DeskWindowProps) {
           windowName={props.name}
           idPrefix={props.idPrefix}
           tabMenu={props.tabMenu}
+          hasAddress={props.hasAddress}
+          onCopyAddress={props.onCopyAddress}
+          copiedTabId={props.copiedTabId}
           onKeyboardLeft={props.onKeyboardLeft}
         />
         {/* The place alone is empty: nothing there to press, and nothing for a screen reader to say. */}
