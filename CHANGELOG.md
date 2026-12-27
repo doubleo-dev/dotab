@@ -21,8 +21,8 @@ Put right:
   made on a desk that is not stacked keeps its direction. `turnSplits`, `followShape`, `followsShape`
   and `TURN_MARGIN` are the pure parts; `kind` (`SplitKind`) on a place and on the operations that split
   says which a split is
-- a window's heading is 26 pixels high above its rule with a mouse and 28 under a finger (it was 31 or more, and
-  40 in a narrow heading under a finger), and a tab's name stands in the middle of what is under the
+- a window's heading is 26 pixels high above its rule with a mouse and 28 under a finger (it was 33 with
+  the link control in it and 31 without, and 40 in a narrow heading under a finger), and a tab's name stands in the middle of what is under the
   line along the tab's top, on one line in every tab. A tab, its close mark and the heading's buttons
   answer over the heading's whole height, and nothing of them reaches out of it
 
