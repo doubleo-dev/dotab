@@ -64,7 +64,7 @@ export interface TabStripProps {
    * on it. Without it a tab has no menu and the browser's own is left alone.
    */
   readonly tabMenu?: (tabId: string) => readonly DeskMenuItem[];
-  /** Whether a tab has an address to copy: the tab in front of the window then carries a button for it. */
+  /** Whether a tab has an address to copy: the tab then carries a button for it. */
   readonly hasAddress?: (tabId: string) => boolean;
   readonly onCopyAddress?: (tabId: string) => void;
   /** The tab whose address was just copied: its button says so for a moment. */
@@ -90,17 +90,12 @@ interface StripScroll {
   readonly atEnd: boolean;
   /** The strip of a narrow heading whose tabs do not fit with their glyphs: it draws none. */
   readonly namesAlone: boolean;
-  /**
-   * The button that copies an address, in the strip of a narrow heading: with its place kept on every
-   * tab, or on none. `null` in any other heading, where the sheet says whether a tab behind keeps one,
-   * and where no tab has an address.
-   */
-  readonly copyPlaces: boolean | null;
+  /** The strip of a narrow heading without room for the button that copies an address on all its tabs: none has it. */
+  readonly noCopy: boolean;
 }
 
-const FITS: StripScroll = { overflows: false, atStart: true, atEnd: true, namesAlone: false, copyPlaces: null };
+const FITS: StripScroll = { overflows: false, atStart: true, atEnd: true, namesAlone: false, noCopy: false };
 const NAMES_ALONE = 'dotab-tab-strip--names-alone';
-const COPY_PLACES = 'dotab-tab-strip--copy-places';
 const NO_COPY = 'dotab-tab-strip--no-copy';
 const IN_FRONT = 'dotab-tab-strip__tab--active';
 
@@ -115,15 +110,10 @@ function preventMiddleDefault(event: ReactMouseEvent) {
   if (event.button === MIDDLE_BUTTON) event.preventDefault();
 }
 
-/** Whether an element is drawn: it has a box, and one that is seen. */
-export function isDrawn(element: Element): boolean {
-  return element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden';
-}
-
 /**
- * How long, in milliseconds, after it came to stand where it is, the button that copies an address takes no
- * press of a pointer: the time within which two presses are a double one (a system set to a longer one
- * counts them itself, in the press's `detail`).
+ * How long, in milliseconds, after it came to stand where it is, a button that copies an address takes no
+ * press of a pointer: the time within which two presses are a double one. A system set to a longer one
+ * counts the second itself (the press's `detail`).
  */
 const DOUBLE_PRESS = 500;
 
@@ -194,6 +184,8 @@ export function TabStrip(props: TabStripProps) {
     }];
   });
 
+  const addressed = entries.some((entry) => entry.addressed);
+
   // The tab in front, brought wholly into view within the strip alone: nothing around it (the
   // plane, the page) is scrolled for it. Read through a ref, so the observer below always finds
   // the tab in front now.
@@ -215,7 +207,7 @@ export function TabStrip(props: TabStripProps) {
 
   // What the strip of a narrow heading has room for, `null` in any other: the glyphs, and all its
   // tabs at once.
-  const roomRef = useRef<{ readonly namesAlone: boolean; readonly overflows: boolean; readonly copyPlaces: boolean | null } | null>(null);
+  const roomRef = useRef<{ readonly namesAlone: boolean; readonly overflows: boolean; readonly noCopy: boolean } | null>(null);
   // The tab in front as the strip last stood: when its own width changes (it is given its name, or
   // its type comes late) it is brought into view again, but only if it was wholly in view before:
   // a strip scrolled away from it since is left where the person put it.
@@ -235,27 +227,50 @@ export function TabStrip(props: TabStripProps) {
     const rect = tab.getBoundingClientRect();
     frontRef.current = { tabId, width, inView: rect.left >= box.left - 1 && rect.right <= box.right + 1 };
   }, [revealActive]);
+  // Where each button that copies an address stands, and since when. One comes under a pointer that pressed
+  // something else (a name, a close mark, a row of a list) as tabs open, close, take their names or scroll.
+  const copiesStand = useRef<ReadonlyMap<string, { readonly place: string; readonly at: number }>>(new Map());
+  const trackCopies = useCallback(() => {
+    const next = new Map<string, { readonly place: string; readonly at: number }>();
+    for (const button of stripRef.current?.querySelectorAll('.dotab-tab-strip__copy') ?? []) {
+      const { tabId } = (button.parentElement as HTMLElement).dataset;
+      const { left, top } = button.getBoundingClientRect();
+      const place = `${Math.round(left)} ${Math.round(top)}`;
+      const known = copiesStand.current.get(tabId!);
+      next.set(tabId!, known?.place === place ? known : { place, at: performance.now() });
+    }
+    copiesStand.current = next;
+  }, []);
+  // The last press of the pointer anywhere, and the first of the series the browser counts it in.
+  const pressed = useRef({ at: 0, first: 0 });
+  useEffect(() => {
+    if (!addressed) return;
+    const onPress = (event: MouseEvent) => {
+      pressed.current = { at: event.timeStamp, first: event.detail > 1 ? pressed.current.first : event.timeStamp };
+    };
+    document.addEventListener('mousedown', onPress, true);
+    return () => document.removeEventListener('mousedown', onPress, true);
+  }, [addressed]);
   const measure = useCallback(() => {
     const strip = stripRef.current;
     if (strip === null) return;
+    trackCopies();
     keepFrontInView();
-    const { overflows, namesAlone, copyPlaces } = roomRef.current ?? { overflows: strip.scrollWidth > strip.clientWidth + 1, namesAlone: false, copyPlaces: null };
+    const { overflows, namesAlone, noCopy } = roomRef.current ?? { overflows: strip.scrollWidth > strip.clientWidth + 1, namesAlone: false, noCopy: false };
     const next = overflows
-      ? { overflows, atStart: strip.scrollLeft <= 1, atEnd: strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1, namesAlone, copyPlaces }
-      : { ...FITS, namesAlone, copyPlaces };
-    setScroll((previous) => (previous.overflows === next.overflows && previous.atStart === next.atStart && previous.atEnd === next.atEnd && previous.namesAlone === next.namesAlone && previous.copyPlaces === next.copyPlaces ? previous : next));
-  }, [keepFrontInView]);
+      ? { overflows, atStart: strip.scrollLeft <= 1, atEnd: strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1, namesAlone, noCopy }
+      : { ...FITS, namesAlone, noCopy };
+    setScroll((previous) => (previous.overflows === next.overflows && previous.atStart === next.atStart && previous.atEnd === next.atEnd && previous.namesAlone === next.namesAlone && previous.noCopy === next.noCopy ? previous : next));
+  }, [keepFrontInView, trackCopies]);
 
   // Decided on the strip laid out as if nothing had been decided: every glyph drawn, and the
   // buttons of a full strip out of the row. The glyphs stay while there is room for every tab at
   // its least width and for the one that gains most in front to be there: so they hang on the tabs
   // and the row's width alone, neither on what the strip shows now nor on which tab is in front,
   // and a press on a tab never drops them or brings them back. Whether the names alone overflow is
-  // asked of the tab in front as it is. The button that copies an address has a place only where the
-  // glyphs do and every tab can keep one for it: so it costs no glyph and no scrolling, and a press on a
-  // tab moves no other. The strip is put back before the browser paints.
+  // asked of the tab in front as it is. The button that copies an address stands on every tab, and only
+  // where the glyphs do and there is room for all of them: so it costs no glyph and no scrolling there. The strip is put back before the browser paints.
   const narrow = props.narrow ?? props.collapsed ?? false;
-  const addressed = entries.some((entry) => entry.addressed);
   const decideRoom = useCallback(() => {
     const strip = stripRef.current;
     if (strip === null) return;
@@ -281,23 +296,21 @@ export function TabStrip(props: TabStripProps) {
       return least.reduce((sum, width) => sum + width, Math.max(0, ...least.map((width, at) => front[at]! - width)));
     };
     bar.classList.add('dotab-tab-bar--measured');
-    strip.classList.remove(NAMES_ALONE, COPY_PLACES);
+    strip.classList.remove(NAMES_ALONE);
     strip.classList.toggle(NO_COPY, addressed);
     const namesAlone = tooLong(longest());
-    strip.classList.toggle(COPY_PLACES, addressed && !namesAlone);
     strip.classList.toggle(NO_COPY, addressed && namesAlone);
-    const copyPlaces = addressed ? !namesAlone && !tooLong(longest()) : null;
+    const noCopy = addressed && (namesAlone || tooLong(longest()));
     tabs.forEach((tab, at) => { tab.className = drawn[at]!; });
     strip.classList.toggle(NAMES_ALONE, namesAlone);
     const overflows = namesAlone && tooLong(tabs.reduce((sum, tab) => sum + tab.getBoundingClientRect().width, 0));
     strip.className = drawnStrip;
     // But for the button, which the next render draws as decided here: the tab in front is brought into
     // view before that, by the width it will have.
-    strip.classList.toggle(COPY_PLACES, copyPlaces === true);
-    strip.classList.toggle(NO_COPY, copyPlaces === false);
+    strip.classList.toggle(NO_COPY, noCopy);
     bar.classList.remove('dotab-tab-bar--measured');
     if (strip.scrollLeft !== scrollLeft) strip.scrollLeft = scrollLeft;
-    roomRef.current = { namesAlone, overflows, copyPlaces };
+    roomRef.current = { namesAlone, overflows, noCopy };
   }, [narrow, addressed]);
 
   // The room is decided again when what the tabs are drawn from changes, and when the row or a tab
@@ -390,23 +403,21 @@ export function TabStrip(props: TabStripProps) {
     if (onButton && !holding.isConnected && tabbable !== null) tabElement(tabbable)?.focus();
   });
 
-  // The keyboard on the button that copies an address, as the strip gives it up (names alone, or
-  // another tab in front): it goes to the tab.
+  // The keyboard on the button that copies an address, as the strip gives it up: it goes to the tab.
   const onCopy = holding !== null && holding.matches('.dotab-tab-strip__copy') && stripRef.current?.contains(holding) === true;
   useLayoutEffect(() => {
-    if (onCopy && holding.isConnected && !isDrawn(holding)) holding.closest<HTMLElement>('[role="tab"]')?.focus();
+    if (onCopy && holding.isConnected && holding.getClientRects().length === 0) holding.closest<HTMLElement>('[role="tab"]')?.focus();
   });
 
-  // Where the button that copies an address stands, and since when. It comes under a pointer that pressed
-  // something else (a tab's name, a close mark) as tabs come to the front, close or take their names: the
-  // second press of a double one is then no press on it.
-  const copyCame = useRef<{ readonly place: string | null; readonly at: number }>({ place: null, at: -Infinity });
-  const copyPress = useRef(Infinity);
-  useLayoutEffect(() => {
-    const button = stripRef.current?.querySelector(`.${IN_FRONT} .dotab-tab-strip__copy`) ?? null;
-    const place = button === null ? '' : `${props.activeTabId} ${Math.round(button.getBoundingClientRect().left)}`;
-    if (place !== copyCame.current.place) copyCame.current = { place, at: copyCame.current.place === null ? -Infinity : performance.now() };
-  });
+  useLayoutEffect(trackCopies);
+
+  /** Whether a press on the button of a tab is meant for it, and not the second of a double one on what stood there. */
+  function isPressMeant(event: ReactMouseEvent, tabId: string): boolean {
+    // The keyboard's press and a script's have no count.
+    if (event.detail === 0) return true;
+    const came = copiesStand.current.get(tabId)?.at ?? 0;
+    return pressed.current.at - came >= DOUBLE_PRESS && !(event.detail === 2 && pressed.current.first < came);
+  }
 
   function tabElement(tabId: string): HTMLElement | null {
     const strip = stripRef.current;
@@ -525,7 +536,7 @@ export function TabStrip(props: TabStripProps) {
       )}
       <div
         ref={stripRef}
-        className={`dotab-tab-strip${scroll.namesAlone ? ` ${NAMES_ALONE}` : ''}${scroll.copyPlaces === null ? '' : ` ${scroll.copyPlaces ? COPY_PLACES : NO_COPY}`}`}
+        className={`dotab-tab-strip${scroll.namesAlone ? ` ${NAMES_ALONE}` : ''}${scroll.noCopy ? ` ${NO_COPY}` : ''}`}
         role="tablist"
         // A scroller is a Tab stop of its own in some browsers (Firefox): one that scrolls is taken
         // out of the order, which its roving tab and the buttons beside it keep. One that fits is left be.
@@ -574,7 +585,6 @@ export function TabStrip(props: TabStripProps) {
               className={[
                 'dotab-tab-strip__tab',
                 active ? 'dotab-tab-strip__tab--active' : '',
-                addressed ? 'dotab-tab-strip__tab--addressed' : '',
                 group === null ? '' : sign === 'dot' ? 'dotab-tab-strip__tab--dotted' : 'dotab-tab-strip__tab--linked',
                 dropIndex === index ? 'dotab-tab-strip__tab--drop-target' : '',
               ].filter(Boolean).join(' ')}
@@ -603,19 +613,16 @@ export function TabStrip(props: TabStripProps) {
                 </span>
                 {slot !== undefined && sign === 'dot' && <span className={`dotab-link-badge dotab-link-badge--${slot}`} aria-hidden="true" />}
               </button>
-              {/* On every tab that has an address, drawn by the sheet on the one in front: what the
-                  strip has room for is asked with each of them in front in turn. */}
+              {/* The keyboard comes to it from its tab: the one the arrows are on is the strip's stop, its button the next. */}
               {addressed && (
                 <button
                   type="button"
                   className={`dotab-tab-strip__copy${props.copiedTabId === tabId ? ' dotab-tab-strip__copy--done' : ''}`}
                   aria-label={formatLabel(labels.copyAddressOf, { tab: title.text })}
                   title={props.copiedTabId === tabId ? labels.addressCopied : labels.copyAddress}
-                  onPointerDown={(event) => { copyPress.current = event.timeStamp - copyCame.current.at; }}
+                  tabIndex={tabId === tabbable ? 0 : -1}
                   onClick={(event) => {
-                    // The keyboard's press and a script's have no count.
-                    if (event.detail > 1 || (event.detail === 1 && copyPress.current < DOUBLE_PRESS)) return;
-                    props.onCopyAddress?.(tabId);
+                    if (isPressMeant(event, tabId)) props.onCopyAddress?.(tabId);
                   }}
                 >
                   <svg className="dotab-tab-strip__copy-mark" viewBox="0 0 16 16" aria-hidden="true">

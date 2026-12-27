@@ -49,7 +49,6 @@ import { LinkGroupControl } from './LinkGroupControl.tsx';
 import { TabProvider, type TabHandle } from './tab.tsx';
 import { TabBodyLayer } from './TabBodyLayer.tsx';
 import { TabErrorBoundary } from './TabErrorBoundary.tsx';
-import { isDrawn } from './TabStrip.tsx';
 import { TabLauncher } from './TabLauncher.tsx';
 import {
   drawableLauncherEntries,
@@ -115,8 +114,8 @@ export interface DeskProps {
   readonly linkControl?: (tab: TabRecord) => HeadingLinkControl | null | undefined;
   /**
    * The address that opens a tab, whole ("https://…/orders/12"), for a program whose tabs have one;
-   * `null` for a tab without. The tab in front of each window then carries a button that copies it,
-   * and so does the menu of a tab, and of a window with a narrow heading.
+   * `null` for a tab without. Each such tab then carries a button that copies it, unless a
+   * narrow heading has no room for that; the menu of a tab has it too, and of a window with a narrow heading.
    *
    * It is called while the desk renders, for whether a tab has an address, and again when the button is
    * pressed, for the address as it is then: it must be pure and cheap. One that throws gives none.
@@ -411,7 +410,9 @@ export function Desk(props: DeskProps) {
     setCopy({ tabId, address, copied });
     // The button itself says that it copied; where there is none in view a note does.
     const button = document.getElementById(tabElementIds(idPrefix, tabId).tab)?.querySelector('.dotab-tab-strip__copy') ?? null;
-    const shown = button !== null && isDrawn(button);
+    const at = button?.getClientRects()[0];
+    const strip = button?.closest('.dotab-tab-strip')?.getBoundingClientRect();
+    const shown = at !== undefined && strip !== undefined && at.left >= strip.left - 1 && at.right <= strip.right + 1;
     if (!copied || !shown) setNoteAt((shown ? button : opener ?? deskRef.current)?.getBoundingClientRect() ?? null);
   }
   useEffect(() => {

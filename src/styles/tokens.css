@@ -81,11 +81,6 @@
      longer one is cut no shorter, and the strip scrolls instead. Measured in the tab's own type
      (eight Hangul letters, about twelve Latin ones). */
   --dotab-tab-name-floor: 8em;
-  /* The room a tab behind keeps, as a part of its name's button, for the button that copies an address, in
-     a heading that is not narrow. `0px`: none, and the tab that comes to the front grows by the button.
-     `24px`, the button's width: no tab moves, each has that much room before its close mark, and a strip
-     is full so much sooner. */
-  --dotab-tab-copy-behind: 0px;
 
   /* The link groups' colours, pastels a person tells apart without reading: eight, in the order of
      the palette's names (Amber, Cyan, Violet, Lime, Rose, Slate, Teal, Coral). A strong tone of each is

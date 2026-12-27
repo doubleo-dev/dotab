@@ -772,14 +772,11 @@ a.dotab-topbar__identity {
   cursor: pointer;
   padding: var(--dotab-tab-line) 4px 0;
 }
-/* The button that copies the address of the tab in front, before its close mark and as wide. A tab
-   behind has none. Whether it keeps the room for one is `--dotab-tab-copy-behind`'s to say, but for a
-   narrow heading, where a press on a tab moves no other: there every tab keeps it (`--copy-places`), or,
-   without the room for that, none has the button (`--no-copy`) and the menus alone do. The room is the
-   name's own button's: a press on it brings the tab forward, as one on the name does. In the label's ink,
-   as the close mark of that tab. */
+/* The button that copies a tab's address, on every tab that has one, before the close mark and as wide,
+   in the inks of that mark. The strip of a narrow heading without the room for it on all its tabs has it on none
+   (`--no-copy`), and the menus alone do. */
 .dotab-tab-strip__copy {
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   align-self: stretch;
@@ -788,23 +785,17 @@ a.dotab-topbar__identity {
   padding: var(--dotab-tab-line) 0 0;
   background: none;
   border: none;
-  color: var(--dotab-text);
+  color: var(--dotab-text-faint);
   cursor: pointer;
 }
-.dotab-tab-strip__tab--active .dotab-tab-strip__copy {
-  display: inline-flex;
-}
-.dotab-tab-strip__tab--addressed:not(.dotab-tab-strip__tab--active) .dotab-tab-strip__select {
-  padding-right: calc(4px + var(--dotab-tab-copy-behind));
-}
-.dotab-tab-strip--copy-places {
-  --dotab-tab-copy-behind: 24px;
-}
-.dotab-tab-strip--no-copy {
-  --dotab-tab-copy-behind: 0px;
-}
-.dotab-tab-strip--no-copy .dotab-tab-strip__tab--active .dotab-tab-strip__copy {
+.dotab-tab-strip--no-copy .dotab-tab-strip__copy {
   display: none;
+}
+.dotab-tab-strip__tab--linked .dotab-tab-strip__copy {
+  color: var(--dotab-text-muted);
+}
+.dotab-tab-strip__tab--active .dotab-tab-strip__copy {
+  color: var(--dotab-text);
 }
 .dotab-tab-strip__copy-mark {
   width: 13px;
@@ -815,8 +806,8 @@ a.dotab-topbar__identity {
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-.dotab-tab-strip__copy:hover,
-.dotab-tab-strip__copy--done {
+.dotab-tab-strip__tab .dotab-tab-strip__copy:hover,
+.dotab-tab-strip__tab .dotab-tab-strip__copy--done {
   color: var(--dotab-accent-strong);
 }
 .dotab-tab-strip__copy--done .dotab-tab-strip__copy-mark {

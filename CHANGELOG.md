@@ -12,16 +12,14 @@ A button copies the address of a tab.
 Added or changed:
 
 - `tabAddress`, on `Desk` and `mountDesk`: the address that opens a tab, or `null` for a tab without one.
-  The tab in front of each window then carries a button before its close mark that copies it, and a
-  tab's menu, and the menu of a window with a narrow heading, the entry `copy-address`. In a narrow heading
-  every tab keeps the button's place, so that a press on a tab moves no other; without the room for that
-  there are the entries only. The clipboard API is used where there is one, else the browser's copy command,
-  so it works over plain HTTP; where neither does, the address is shown, selected, to be copied by hand.
-  What became of it is said once to a screen reader, and shown on the button for two seconds.
-  A press that follows within half a second of the button's coming to stand where it is, as the second of a
-  double press on a tab's name is, copies nothing
-- `--dotab-tab-copy-behind`: `0px` (the default), or `24px` to have a tab behind keep the button's
-  room in a heading that is not narrow, so that no tab moves there either
+  Each tab with an address then carries a button before its close mark that copies it, a tab behind without
+  coming forward, and a tab's menu, and the menu of a window with a narrow heading, the entry
+  `copy-address`. A narrow heading without room for the button on every tab has it on none, and the entries
+  only. The clipboard API is used where there is one, else the browser's copy command, so it works over
+  plain HTTP; where neither does, the address is shown, selected, to be copied by hand. What became of it is
+  said once to a screen reader, and shown on the button for two seconds. A press within half a second of a
+  button's coming to stand where it is, as the second of a double press on a tab's name may be, copies nothing.
+  From the keyboard the arrows go from tab to tab as before, and Tab from the tab they are on to its button
 - the labels `copyAddress`, `copyAddressOf`, `addressCopied`, `addressNotCopied` and `address`, in the five languages. The
   Kazakh, Uzbek and Vietnamese ones are translations that no speaker has read yet
 
@@ -29,8 +27,8 @@ For a program built on dotab:
 
 - nothing to follow: without `tabAddress` a desk is drawn as with 4.4.0
 - with it, `tabAddress` is called while the desk renders and again at the press, so it must be pure and
-  cheap; in a heading that is not narrow the tab in front is 24 pixels wider than behind, and so the tabs between the one that comes to the
-  front and the one that leaves it move by that; the button is a stop of the Tab key after its tab
+  cheap; each tab is 24 pixels wider, so a strip is full, and scrolls, sooner; the button of the tab the arrows
+  are on is a stop of the Tab key after it
 - a full dictionary of a program's own (`DotabAllLabels`) needs the five labels; a partial one is as good as before
 
 ## 4.4.0 (2026-12-27)

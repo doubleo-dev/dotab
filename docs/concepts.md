@@ -355,9 +355,10 @@ the row: it shows the group's mark and opens the choices as a menu. Its place
 stays, empty, while the tab in front is one the program gives no control, so that the strip keeps
 its width. Renaming a group waits for a wider heading, or for the control a surface draws itself.
 
-The button that copies the address of the tab in front (`tabAddress`) stands in a narrow heading too
-while every tab can keep a place for it beside its glyph, so that a press on a tab moves no other; where
-they cannot no tab has it, whichever is in front, and no glyph goes for its sake. The window's menu copies the address of the tab in front in either, and a tab's own menu that tab's.
+The buttons that copy the addresses of the tabs (`tabAddress`) stand in a narrow heading too while there is
+room for one on every tab beside its glyph; where there is not no tab has one, whichever is in front, and no
+glyph goes for their sake. The window's menu copies the address of the tab in front in either case, and a
+tab's own menu that tab's. In a wider heading every tab has its button, and a strip is full so much sooner.
 
 The window's own actions stand in one menu, which the move control opens when it is pressed: split
 right and down, trade places with another window, even, wider, narrower, taller, shorter, close, as
