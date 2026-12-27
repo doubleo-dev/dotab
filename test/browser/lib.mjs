@@ -35,7 +35,20 @@ export async function serveDemo() {
   if (!existsSync(join(DIST, 'index.html'))) {
     throw new Error('the demo is not built: run `npm run demo:build` first');
   }
+  let told = () => {};
   const server = createServer((request, response) => {
+    // The viewer's own checks, which run inside a page and so in any browser (viewer-checks.js).
+    if (request.method === 'POST' && request.url === '/viewer-checks') {
+      let body = '';
+      request.on('data', (piece) => { body += piece; });
+      request.on('end', () => { response.end(); told(JSON.parse(body)); });
+      return;
+    }
+    if (request.url?.split('?')[0] === '/viewer-checks.js') {
+      response.writeHead(200, { 'content-type': CONTENT_TYPES['.js'], 'cache-control': 'no-store' });
+      response.end(readFileSync(join(HERE, 'viewer-checks.js')));
+      return;
+    }
     let file = join(DIST, 'index.html');
     try {
       const asked = join(DIST, normalize(decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname)));
@@ -49,6 +62,8 @@ export async function serveDemo() {
   await new Promise((listening) => server.listen(0, '127.0.0.1', listening));
   return {
     base: `http://127.0.0.1:${server.address().port}`,
+    /** What the page `/viewer.html?checks` tells of its checks. */
+    viewerChecks: () => new Promise((done) => { told = done; }),
     stop: () => new Promise((closed) => server.close(closed)),
   };
 }
@@ -130,6 +145,32 @@ export async function startChrome() {
       for (let waited = 0; waited < 50 && chrome.exitCode === null; waited += 1) await sleep(100);
       if (chrome.exitCode === null) chrome.kill('SIGKILL');
       rmSync(scratch, { recursive: true, force: true });
+    },
+  };
+}
+
+/* ── Firefox ─────────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Opens one address in a headless Firefox (the binary named in the FIREFOX environment variable) and
+ * answers how to end it. It is not driven: the page runs its checks and tells the demo's server. Of
+ * the network it reaches this machine alone, whatever the browser would ask for by itself.
+ */
+export function startFirefox(address) {
+  const scratch = mkdtempSync(join(process.env.DOTAB_SCRATCH ?? tmpdir(), 'dotab-firefox-'));
+  const settings = {
+    'network.proxy.type': 1, 'network.proxy.http': '127.0.0.1', 'network.proxy.http_port': 9, 'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': 9, 'network.proxy.no_proxies_on': '127.0.0.1',
+    'browser.shell.checkDefaultBrowser': false, 'browser.startup.homepage_override.mstone': 'ignore', 'datareporting.policy.dataSubmissionEnabled': false,
+    'toolkit.telemetry.enabled': false, 'app.update.enabled': false, 'dom.w3c_touch_events.enabled': 1,
+  };
+  writeFileSync(join(scratch, 'user.js'), Object.entries(settings).map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});\n`).join(''));
+  const firefox = spawn(process.env.FIREFOX, ['--headless', '--no-remote', '--profile', scratch, address], { stdio: 'ignore' });
+  return {
+    async stop() {
+      if (firefox.exitCode === null) firefox.kill('SIGTERM');
+      for (let waited = 0; waited < 50 && firefox.exitCode === null && firefox.signalCode === null; waited += 1) await sleep(100);
+      if (firefox.exitCode === null && firefox.signalCode === null) firefox.kill('SIGKILL');
+      rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     },
   };
 }

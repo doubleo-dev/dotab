@@ -3,7 +3,7 @@
 // collapse as the viewport narrows, what a reload brings back). Run `npm run demo:build` first,
 // then `npm run test:browser`, or name suites to run only those:
 // `node test/browser/run.mjs links topics`. Results and pictures go to test/browser/out/.
-import { makeRecord, serveDemo, sleep, startChrome } from './lib.mjs';
+import { makeRecord, serveDemo, sleep, startChrome, startFirefox } from './lib.mjs';
 
 const DESK_KEY = 'dotab.demo.desk.v1';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -3785,6 +3785,27 @@ const suites = {
     rec.check('viewer.media.told', 'and so do the commands', (await sound()).muted && (await sound()).paused, await sound());
     quiet(media, 'viewer.media');
     await media.close();
+
+    const forced = await show('/viewer.html?mode=one', { width: 700, height: 420 });
+    await ready(forced);
+    await forced.forcedColours(true);
+    const looks = await forced.evaluate(`['one', 'in', 'previous'].map((name) => { const s = getComputedStyle(document.querySelector('[data-act="' + name + '"]')); return s.backgroundColor + s.color; })`);
+    rec.check('viewer.forced-colours', 'in forced colours a switch that is on looks another than a button, and so does a button that can do nothing', new Set(looks).size === 3, looks);
+    await forced.close();
+
+    const inside = await show('/viewer.html', { width: 1000, height: 800 });
+    for (const { id, says, holds, saw } of (await inside.evaluate(`import('/viewer-checks.js').then((checks) => checks.run())`)).found) rec.check(`viewer.chrome.${id}`, says, holds, saw);
+    quiet(inside, 'viewer.chrome');
+    await inside.close();
+    if (!process.env.FIREFOX) console.log('Firefox is not tried: name its binary in the FIREFOX environment variable');
+    else {
+      const told = demo.viewerChecks();
+      const firefox = startFirefox(`${demo.base}/viewer.html?checks`);
+      const answer = await Promise.race([told, sleep(120_000).then(() => null)]);
+      await firefox.stop();
+      rec.check('viewer.firefox.ran', 'the checks ran in Firefox', /Firefox/.test(answer?.browser ?? ''), answer?.browser);
+      for (const { id, says, holds, saw } of answer?.found ?? []) rec.check(`viewer.firefox.${id}`, says, holds, saw);
+    }
   },
 };
 

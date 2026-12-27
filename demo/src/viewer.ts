@@ -78,4 +78,11 @@ const viewer = mountViewer(document.getElementById('viewer')!, source(), {
   print: () => { seen.printed += 1; },
   keys: window,
 });
-Object.assign(window, { viewerDemo: { viewer, seen } });
+Object.assign(window, { viewerDemo: { viewer, seen, mountViewer, sound } });
+// `?checks`: the page tries the viewer by itself, in whatever browser it is open in (test/browser/viewer-checks.js).
+if (asked.has('checks')) {
+  const script = document.createElement('script');
+  script.type = 'module';
+  script.src = '/viewer-checks.js?tell';
+  document.head.append(script);
+}
