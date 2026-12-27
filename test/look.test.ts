@@ -189,9 +189,22 @@ describe('room', () => {
 describe('targets', () => {
   test('a close mark, a window control and the "+" offer the pointer at least 24 by 24 pixels', () => {
     for (const selector of ['.dotab-tab-strip__close', '.dotab-window__control', '.dotab-launcher__toggle']) {
-      assert.equal(declared(shell, selector, 'min-width'), '24px', `${selector} min-width`);
+      // The close mark's width is given, for it is less on a tab that can be copied (the next test).
+      assert.equal(declared(shell, selector, selector.endsWith('__close') ? 'width' : 'min-width'), '24px', `${selector} width`);
       assert.equal(declared(shell, selector, 'min-height'), '24px', `${selector} min-height`);
     }
+  });
+
+  // The one exception to 24 pixels, for these two marks alone, and the user's decision of 2026-12-28, told
+  // that each is then about 15 pixels wide, under a finger too: "터치도 마우스와 똑같이" (the finger's as
+  // the mouse's). They asked for the marks close to the name and to each other, measured in ink; there
+  // are some 30 pixels for the two. A tab's menu, the Delete key and the middle button do what they do.
+  test('the copy button and the close mark beside it are as wide as decided, and no less', () => {
+    const beside = '.dotab-tab-strip:not(.dotab-tab-strip--no-copy) .dotab-tab-strip__copy + .dotab-tab-strip__close';
+    assert.equal(declared(shell, '.dotab-tab-strip__copy', 'width'), '15.25px');
+    assert.equal(declared(shell, beside, 'width'), '15px');
+    const finger = /@media \(pointer: coarse\) \{\s*\.dotab-tab-strip__copy \{\s*width: ([\d.]+)px;\s*\}[^{]*\{\s*width: ([\d.]+)px;/.exec(read('shell.css'));
+    assert.deepEqual(finger?.slice(1).map(Number), [16.25, 14], 'under a finger the same room, the border nearer the close mark');
   });
 
   test("the bar's selects and the link control's field are at least 24 pixels high", () => {

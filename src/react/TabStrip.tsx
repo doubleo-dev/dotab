@@ -647,6 +647,12 @@ export function TabStrip(props: TabStripProps) {
                   const copyButton = event.currentTarget.previousElementSibling;
                   const at = event.detail > 0 ? closePress.current : null;
                   closePress.current = null;
+                  // Beside its tab the finger was on the next one's name.
+                  const next = event.currentTarget.parentElement!.nextElementSibling as HTMLElement | null;
+                  if (at !== null && next !== null && at >= next.getBoundingClientRect().left) {
+                    props.onFocusTab(next.dataset.tabId!);
+                    return;
+                  }
                   if (at !== null && copyButton?.matches('.dotab-tab-strip__copy') === true && copyButton.getClientRects().length > 0 && at < copyButton.getBoundingClientRect().right) {
                     if (isPressMeant(event, tabId)) props.onCopyAddress?.(tabId);
                     return;

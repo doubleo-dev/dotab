@@ -283,6 +283,32 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       })()`);
       await page.frames();
     },
+    /**
+     * The runs of ink along a box of the page, in its pixels from the box's left: the columns, `from` pixels
+     * below its top and down to one above its foot, where a pixel of a picture four times enlarged differs
+     * from the box's commonest colour by over 40 of 255 in a channel.
+     */
+    async ink({ x, y, w, h }, from) {
+      await send('Page.bringToFront');
+      const { data } = await send('Page.captureScreenshot', { format: 'png', clip: { x, y, width: w, height: h, scale: 4 } });
+      return page.evaluate(`(async () => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,${data}';
+        await image.decode();
+        const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), pen = canvas.getContext('2d');
+        pen.drawImage(image, 0, 0);
+        const top = Math.ceil(${from} * 4), high = image.height - 4 - top, { data } = pen.getImageData(0, top, image.width, high), counts = new Map();
+        for (let at = 0; at < data.length; at += 4) { const key = data[at] << 16 | data[at + 1] << 8 | data[at + 2]; counts.set(key, (counts.get(key) ?? 0) + 1); }
+        const ground = [...counts].sort((a, b) => b[1] - a[1])[0][0], tone = [ground >> 16, ground >> 8 & 255, ground & 255], runs = [];
+        for (let across = 0; across < image.width; across += 1) {
+          let on = false;
+          for (let down = 0; down < high && !on; down += 1) { const at = (down * image.width + across) * 4; on = tone.some((level, channel) => Math.abs(level - data[at + channel]) > 40); }
+          if (!on) continue;
+          if (runs.length > 0 && runs.at(-1)[1] === across / 4) runs.at(-1)[1] = (across + 1) / 4; else runs.push([across / 4, (across + 1) / 4]);
+        }
+        return runs;
+      })()`);
+    },
     async shot(name) {
       mkdirSync(OUT, { recursive: true });
       await send('Page.bringToFront');

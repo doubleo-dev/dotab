@@ -840,14 +840,14 @@ a.dotab-topbar__identity {
   outline: 2px solid var(--dotab-accent-strong);
   outline-offset: -2px;
 }
-/* A finger is less sure of its place, and a tab closed by mistake is the costly slip: two pixels more
-   between the marks and after them, and most of the room between them is the copy button's. */
+/* Under a finger the drawing is the same, and the border between the two stands close to the close mark: a
+   tab closed by mistake is the costly slip. */
 @media (pointer: coarse) {
   .dotab-tab-strip__copy {
-    width: 18.25px;
+    width: 16.25px;
   }
   .dotab-tab-strip:not(.dotab-tab-strip--no-copy) .dotab-tab-strip__copy + .dotab-tab-strip__close {
-    width: 16px;
+    width: 14px;
     padding-left: 2px;
   }
 }
