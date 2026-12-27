@@ -164,9 +164,9 @@ export function sharedSharpness(
   return most > maxPixels ? Math.sqrt(maxPixels / most) : 1;
 }
 
-/** Whether a width or a height, from a file, is one. */
+/** Whether a width or a height, from a file, is one: positive, and not so long that it cannot be reckoned with. */
 export function isLength(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+  return typeof value === 'number' && value > 0 && value <= 1e9;
 }
 
 /** What the wheel did up to now, where one page is shown at a time. */

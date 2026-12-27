@@ -75,7 +75,7 @@ describe('sizes', () => {
 
   test('a length is a positive finite number', () => {
     assert.ok(isLength(0.5));
-    for (const wrong of [0, -1, NaN, Infinity, '3', null, undefined]) assert.ok(!isLength(wrong), String(wrong));
+    for (const wrong of [0, -1, NaN, Infinity, 1e155, '3', null, undefined]) assert.ok(!isLength(wrong), String(wrong));
   });
 });
 

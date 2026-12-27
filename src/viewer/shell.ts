@@ -649,6 +649,7 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
   function setMode(to: ViewerMode): void {
     if (to === mode || turnable() === 0) return;
     const at = current;
+    endGesture();
     mode = to;
     lay();
     goTo(at);

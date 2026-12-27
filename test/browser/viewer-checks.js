@@ -158,6 +158,10 @@ export async function run() {
     one.viewer.refresh();
     const open = [...source.element.children].filter((section) => section.offsetHeight > 0).length;
     check('arriving.refresh', 'pages that came later are counted, and one stands open', one.q('.dotab-viewer__count').textContent === '/ 6' && open === 1, [one.q('.dotab-viewer__count').textContent, open]);
+    one.viewer.do('last');
+    while (source.element.children.length > 2) source.element.lastChild.remove();
+    one.viewer.refresh();
+    check('arriving.fewer', 'where the page in view has gone, the last one left is shown', one.number === 2 && source.element.lastChild.offsetHeight > 0, one.number);
     source.element.style.color = 'red';
     one.viewer.destroy();
     check('arriving.left', 'the program\'s element is given back as it was', source.element.style.cssText === 'color: red;' && !source.element.querySelector('.dotab-viewer__away'), source.element.style.cssText);
@@ -166,7 +170,7 @@ export async function run() {
   await part('refused', async () => {
     const answers = {};
     for (const mode of ['all', 'one']) {
-      for (const [name, list] of Object.entries({ none: [], endless: [A4, { width: Infinity, height: 1 }], nan: [{ width: NaN, height: 5 }], zero: [{ width: 0, height: 5 }], hole: [undefined] })) {
+      for (const [name, list] of Object.entries({ none: [], endless: [A4, { width: Infinity, height: 1 }], nan: [{ width: NaN, height: 5 }], zero: [{ width: 0, height: 5 }], hole: [undefined], vast: [{ width: 1e200, height: 1e200 }] })) {
         const one = mount({ pages: list }, { look: { mode, zoom: 'page' } });
         answers[`${mode} ${name}`] = one.thrown ? String(one.thrown) : (await one.settled()).refused;
         one.viewer?.do('in');
@@ -188,6 +192,29 @@ export async function run() {
     await one.settled();
     await wait(900);
     check('late.next', 'a page that never comes says so, and the next is drawn', one.all('.dotab-viewer__page--failed').length === 1 && one.q('[data-page="3"] canvas') !== null, one.all('.dotab-viewer__page').slice(0, 3).map((page) => page.textContent || page.children.length));
+  });
+
+  await part('failed', async () => {
+    const one = mount({ ...pages(3), draw: (page, scale) => { if (page === 1) throw new Error('no'); return bitmap(scale); } }, {}, { width: 700, height: 1500 });
+    await one.settled();
+    await wait(200);
+    for (let at = 0; at < 5; at += 1) { one.room.scrollTop += 5; await wait(40); }
+    // A scrollbar that comes makes another size of it.
+    const asked = one.seen.drawn.filter(([page]) => page === 1).map(([, scale]) => scale);
+    check('failed.once', 'a page that could not be drawn is not asked for again at the same size', asked.length > 0 && new Set(asked).size === asked.length, one.seen.drawn);
+  });
+
+  await part('looks', async () => {
+    const one = mount(pages(3));
+    await one.settled();
+    one.viewer.do('one');
+    one.viewer.do('one');
+    check('looks.mode', 'the program is told of one page at a time, once', JSON.stringify(one.seen.looks) === '[{"mode":"one","zoom":"width"}]', one.seen.looks);
+    one.seen.looks.length = 0;
+    one.wheel(-100, { ctrlKey: true });
+    one.viewer.do('all');
+    await wait(300);
+    check('looks.gesture', 'and once where it is chosen within a gesture', one.seen.looks.length === 1 && one.seen.looks[0].mode === 'all' && typeof one.seen.looks[0].zoom === 'number', one.seen.looks);
   });
 
   await part('budget', async () => {
