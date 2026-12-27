@@ -468,7 +468,7 @@ const suites = {
           // How high the tab in front, its close mark, the "+" and the menu control answer to a press.
           const answers = ['.dotab-tab-strip__tab--active .dotab-tab-strip__select', '.dotab-tab-strip__tab--active .dotab-tab-strip__close', '.dotab-launcher__toggle', '.dotab-window__control'].map((selector) => {
             const b = w.querySelector(selector);
-            if (b === null) return 40;
+            if (b === null) return 28;
             const r = b.getBoundingClientRect(), x = r.x + r.width / 2;
             return Array.from({ length: Math.round(r.height) }, (_, at) => b.contains(document.elementFromPoint(x, r.y + at + 0.5))).filter(Boolean).length;
           });
@@ -506,14 +506,14 @@ const suites = {
         const strips = [];
         for (const id of ids) strips.push(await readStrip(page, id));
         const holds = shown.page.every(Boolean) && shown.stacked === tall && same(shown.windows.map((w) => w.id), ids) && (tall ? down : across)
-          && shown.windows.every((w) => w.narrow && w.head >= 40 && w.controls.length === 1 && w.controls[0].every((side) => side >= 40) && w.answers.every((high) => high >= 40) && w.inside && w.front.every((room) => room >= -1) && w.name > 30)
+          && shown.windows.every((w) => w.narrow && w.head === 29 && w.controls.length === 1 && w.controls[0][0] >= 40 && w.controls[0][1] >= 24 && w.answers.every((high) => high >= 24 && high <= 28) && w.inside && w.front.every((room) => room >= -1) && w.name > 30)
           && strips.every(stripHolds) && same(await treeOf(page), tree);
         seen.push([many, holds, holds ? null : { shown, strips }]);
         quiet(page, `narrow.${width}x${height}-${many}`);
         if (many === 'two') await page.shot(`narrow-${width}x${height}`);
         await page.close();
       }
-      rec.check(`narrow.${width}x${height}`, `at ${width} by ${height} one, two and three windows stand ${tall ? 'one below the other, each the whole width' : 'as they were divided'}; the page does not scroll, every heading has its front tab in view and its one control of 40 pixels, and the session is as it was`,
+      rec.check(`narrow.${width}x${height}`, `at ${width} by ${height} one, two and three windows stand ${tall ? 'one below the other, each the whole width' : 'as they were divided'}; the page does not scroll, every heading has its front tab in view and its one control of 40 pixels' width, is 28 pixels high, and the session is as it was`,
         seen.every(([, holds]) => holds), seen.filter(([, holds]) => !holds));
     }
 
@@ -536,6 +536,14 @@ const suites = {
     quiet(folding, 'narrow.folds');
     await folding.close();
 
+    /** Whether every split that follows stands by the shape of its room (nearly square room, either way). */
+    const byShape = (node, w, h) => {
+      if (node.type === 'leaf') return true;
+      const across = node.direction === 'row', part = node.ratio;
+      const stands = !node.id.startsWith('follow-') || (across ? w * 1.1 >= h : h * 1.1 >= w);
+      return stands && byShape(node.first, across ? w * part : w, across ? h : h * part) && byShape(node.second, across ? w * (1 - part) : w, across ? h : h * (1 - part));
+    };
+
     /* Every action of a heading, by a finger and by the keyboard. */
     const actions = await desk(TREES.two, { width: 485, height: 900, touch: true });
     await openMenu(actions, 'win-1');
@@ -554,8 +562,8 @@ const suites = {
     const three = await look(actions);
     const divided = await treeOf(actions);
     const empty = three.windows.length === 3 ? null : three;
-    rec.check('narrow.actions', 'each does what it says: taller by a step, the places traded, the window split in two, one below the other there and side by side in the session',
-      near(taller, 0.45, 0.001) && same(swapped, ['Warehouse handbook', 'Notes']) && empty === null && three.windows.every((w) => near(w.w, three.plane.w)) && !JSON.stringify(divided).includes('"column"'), { taller, swapped, divided, empty });
+    rec.check('narrow.actions', 'each does what it says: taller by a step, the places traded, the window split in two, one below the other, by a split that follows the shape of its room',
+      near(taller, 0.45, 0.001) && same(swapped, ['Warehouse handbook', 'Notes']) && empty === null && three.windows.every((w) => near(w.w, three.plane.w)) && divided.id === 'split-1' && divided.direction === 'row' && (JSON.stringify(divided).match(/"follow-\d+","direction":"column"/g) ?? []).length === 1, { taller, swapped, divided, empty });
     const fresh = (await windows(actions)).find((w) => w.empty);
     await openMenu(actions, fresh.id);
     await tapItem(actions, 'close');
@@ -583,8 +591,8 @@ const suites = {
     const before = (await windows(actions)).map((w) => w.id);
     await actions.viewport(1300, 800);
     const opened = await look(actions);
-    rec.check('narrow.unfolds', 'on a wide desk every window made there stands beside the others, in the same order', !opened.stacked && before.length === 5 && same(opened.windows.map((w) => w.id), before)
-      && opened.windows.every((w, at) => near(w.h, opened.plane.h) && (at === 0 || w.x > opened.windows[at - 1].x)), { before, opened });
+    rec.check('narrow.unfolds', 'on a wide desk every division made there stands as the shape of its room has it, the windows in the same order', !opened.stacked && before.length === 5 && same(opened.windows.map((w) => w.id), before)
+      && byShape(await treeOf(actions), opened.plane.w, opened.plane.h), { before, opened, tree: await treeOf(actions) });
     quiet(actions, 'narrow.actions');
     await actions.close();
     const landscape = await desk(TREES.one, { width: 767, height: 485, touch: true });
@@ -636,6 +644,35 @@ const suites = {
       await page.frames();
       return look(page);
     };
+    /* The page zoomed: its size changes, its shape does not, and no division turns. */
+    for (const from of [[720, 1062], [806, 1189]]) {
+      const page = await list({ width: from[0], height: from[1], touch: true });
+      const seen = [];
+      const place = async (at) => {
+        const [one, two] = await windows(page);
+        seen.push([at, two.y > one.y && near(two.x, one.x) ? 'below' : two.x > one.x && near(two.y, one.y) ? 'beside' : 'neither']);
+      };
+      await show(page, 't1');
+      await place('pressed');
+      for (const [width, height] of [[806, 1189], [1067, 1573], [1194, 1761], [720, 1062], [540, 797], [806, 1189]]) {
+        await page.viewport(width, height);
+        await place(`${width}x${height}`);
+      }
+      // The on-screen keyboard of a page that shrinks for it, while somebody types and after.
+      await page.evaluate(`document.body.append(Object.assign(document.createElement('input'), { id: 'typed', style: 'position: fixed; top: 0' })), document.querySelector('#typed').focus()`);
+      await page.viewport(806, 620);
+      await place('typing');
+      await page.viewport(806, 1189);
+      await page.evaluate(`document.querySelector('#typed').remove()`);
+      await place('typed');
+      const upright = seen.map(([, stands]) => stands);
+      await page.viewport(1189, 806);
+      await place('on its side');
+      rec.check(`narrow.zoom-${from[0]}`, `an item opened below its list at ${from[0]} by ${from[1]} stays below as the page is zoomed and while the on-screen keyboard is up, and stands beside it once the screen is turned`,
+        upright.every((stands) => stands === 'below') && seen.at(-1)[1] === 'beside', seen);
+      quiet(page, 'narrow.zoom');
+      await page.close();
+    }
     for (const [width, height, below] of [[485, 900, true], [485, 650, true], [360, 800, true], [640, 660, true], [767, 650, false], [650, 485, false]]) {
       const page = await list({ width, height, touch: true });
       const once = await show(page, 't1');
@@ -645,7 +682,7 @@ const suites = {
       await page.viewport(1100, 800);
       const open_ = await windows(page);
       rec.check(`narrow.beside-${width}x${height}`, `at ${width} by ${height} an item tapped opens ${below ? 'below' : 'beside'} its list, half of it, focused and linked, the next one shows there, and on a wide desk the two stand side by side`,
-        once.windows.length === 2 && twice.windows.length === 2 && session.tree.direction === 'row' && open_[1].x > open_[0].x && near(open_[0].h, open_[1].h) && session.tree.ratio === 0.5 && same(focused, [false, true]) && session.tabs.length === 2
+        once.windows.length === 2 && twice.windows.length === 2 && session.tree.direction === (below ? 'column' : 'row') && /^follow-/.test(session.tree.id) && open_[1].x > open_[0].x && near(open_[0].h, open_[1].h) && session.tree.ratio === 0.5 && same(focused, [false, true]) && session.tabs.length === 2
           && (below ? twice.windows[1].y > twice.windows[0].y && near(twice.windows[1].w, twice.plane.w) : twice.windows[1].x > twice.windows[0].x)
           && session.linkGroups[0].id === 'beside-1' && session.linkGroups[0].shared.taskId === 't2', { once, twice, session, focused });
       quiet(page, 'narrow.beside');
@@ -707,7 +744,7 @@ const suites = {
     await tower.evaluate(`${control('win-1', 'Split in two')}?.click()`);
     await tower.frames();
     const towerLook = await windows(tower);
-    rec.check('narrow.stacked-wide', 'on a wide desk a program stacks, a window has one button to split it in two, kept as a division across and drawn down', same(towerButtons, ['Move window', 'Split in two', 'Close window']) && towerLook.length === 2 && towerLook[1].y > towerLook[0].y && (await treeOf(tower)).direction === 'row', { towerButtons, towerLook });
+    rec.check('narrow.stacked-wide', 'on a wide desk a program stacks, a window has one button to split it in two, by a split that follows and stands down', same(towerButtons, ['Move window', 'Split in two', 'Close window']) && towerLook.length === 2 && towerLook[1].y > towerLook[0].y && (await treeOf(tower)).direction === 'column' && /^follow-/.test((await treeOf(tower)).id), { towerButtons, towerLook });
     await tower.close();
 
     /* The checks of `windows` and `entries` whose windows are narrow, with narrow headings: by the menu. */
