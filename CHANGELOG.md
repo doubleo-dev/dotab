@@ -13,8 +13,9 @@ Added or changed:
 
 - `tabAddress`, on `Desk` and `mountDesk`: the address that opens a tab, or `null` for a tab without one.
   The tab in front of each window then carries a button before its close mark that copies it, and a
-  tab's menu, and the menu of a window with a narrow heading, the entry `copy-address`. A strip of names
-  alone has the entries only. The clipboard API is used where there is one, else the browser's copy command,
+  tab's menu, and the menu of a window with a narrow heading, the entry `copy-address`. In a narrow heading
+  every tab keeps the button's place, so that a press on a tab moves no other; without the room for that
+  there are the entries only. The clipboard API is used where there is one, else the browser's copy command,
   so it works over plain HTTP; where neither does, the address is shown, selected, to be copied by hand.
   What became of it is said once to a screen reader, and shown on the button for two seconds
 - the labels `copyAddress`, `copyAddressOf`, `addressCopied` and `addressNotCopied`, in the five languages
@@ -23,7 +24,7 @@ For a program built on dotab:
 
 - nothing to follow: without `tabAddress` a desk is drawn as with 4.4.0
 - with it, `tabAddress` is called while the desk renders and again at the press, so it must be pure and
-  cheap; the tab in front is 24 pixels wider than behind, and so the tabs between the one that comes to the
+  cheap; in a heading that is not narrow the tab in front is 24 pixels wider than behind, and so the tabs between the one that comes to the
   front and the one that leaves it move by that; the button is a stop of the Tab key after its tab
 - a full dictionary of a program's own (`DotabAllLabels`) needs the four labels; a partial one is as good as before
 

@@ -3608,7 +3608,7 @@ const suites = {
       return page;
     };
     const copyOf = (tabId) => `dt.tab(${JSON.stringify(tabId)}).querySelector('.dotab-tab-strip__copy')`;
-    const inView = (page) => page.evaluate(`dt.all('.dotab-tab-strip__copy').filter((b) => b.getClientRects().length > 0).map((b) => b.closest('[role="tab"]').dataset.tabId)`);
+    const inView = (page) => page.evaluate(`dt.all('.dotab-tab-strip__copy').filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility === 'visible').map((b) => b.closest('[role="tab"]').dataset.tabId)`);
     const middle = (page, expression) => page.evaluate(`(() => { const r = ${expression}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
     const click = async (page, expression, button = 'left') => {
       const [x, y] = await middle(page, expression);
@@ -3720,7 +3720,25 @@ const suites = {
     await phone.close();
     const roomy = await desk({ width: 485, height: 740, touch: true }, { names: ['A', 'B', 'C'] });
     rec.check('address.narrow', 'a narrow heading with room keeps the button', same(await inView(roomy), ['tab-1', 'tab-3']) && !await roomy.evaluate(`!!document.querySelector('.dotab-tab-strip--names-alone')`), await inView(roomy));
+    const lefts = `dt.all('.dotab-window[data-window-id="win-1"] [role="tab"]').map((tab) => tab.getBoundingClientRect().left)`;
+    const still = await roomy.evaluate(lefts);
+    await roomy.tap(...await middle(roomy, `dt.tab('tab-2').querySelector('.dotab-tab-strip__select')`));
+    rec.check('address.still', 'and a tap on the other tab brings the button there and moves neither tab', same(await inView(roomy), ['tab-2', 'tab-3']) && same(await roomy.evaluate(lefts), still), [still, await roomy.evaluate(lefts)]);
     await roomy.close();
+    // The button goes before the glyphs do, and costs none: at every width both strips decide the glyphs alike.
+    const both = [await desk({ width: 600, height: 740, touch: true }), await desk({ width: 600, height: 740, touch: true }, { query: '?narrow=divide' })];
+    const widths = [];
+    for (let width = 600; width >= 240; width -= 12) {
+      const row = [width];
+      for (const each of both) {
+        await each.viewport(width, 740);
+        row.push(await each.evaluate(`dt.tab('tab-1').parentElement.classList.contains('dotab-tab-strip--names-alone')`));
+      }
+      widths.push([...row, (await inView(both[0])).includes('tab-1')]);
+    }
+    rec.check('address.costs-nothing', 'the button goes as a narrow strip loses its room, before the glyphs, which go at the width they went without it',
+      widths.every(([, with_, without, shown]) => with_ === without && !(shown && with_)) && widths[0][3] && widths.some(([, alone, , shown]) => !alone && !shown) && widths.at(-1)[1], widths);
+    for (const each of both) await each.close();
 
     /* A program without addresses, and one whose function fails. */
     for (const query of ['?narrow=divide', '?address=throws&narrow=divide']) {

@@ -90,10 +90,17 @@ interface StripScroll {
   readonly atEnd: boolean;
   /** The strip of a narrow heading whose tabs do not fit with their glyphs: it draws none. */
   readonly namesAlone: boolean;
+  /**
+   * The button that copies an address, in the strip of a narrow heading: with its place kept on every
+   * tab, or on none. `null` in any other heading, where it stands on the tab in front alone.
+   */
+  readonly copyPlaces: boolean | null;
 }
 
-const FITS: StripScroll = { overflows: false, atStart: true, atEnd: true, namesAlone: false };
+const FITS: StripScroll = { overflows: false, atStart: true, atEnd: true, namesAlone: false, copyPlaces: null };
 const NAMES_ALONE = 'dotab-tab-strip--names-alone';
+const COPY_PLACES = 'dotab-tab-strip--copy-places';
+const NO_COPY = 'dotab-tab-strip--no-copy';
 const IN_FRONT = 'dotab-tab-strip__tab--active';
 
 /** The mouse's middle button, as `MouseEvent.button` numbers it. */
@@ -105,6 +112,11 @@ const MIDDLE_BUTTON = 1;
  */
 function preventMiddleDefault(event: ReactMouseEvent) {
   if (event.button === MIDDLE_BUTTON) event.preventDefault();
+}
+
+/** Whether an element is drawn: it has a box, and one that is seen. */
+export function isDrawn(element: Element): boolean {
+  return element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden';
 }
 
 /** How much of the strip's width a press of a scroll button moves it by. */
@@ -195,7 +207,7 @@ export function TabStrip(props: TabStripProps) {
 
   // What the strip of a narrow heading has room for, `null` in any other: the glyphs, and all its
   // tabs at once.
-  const roomRef = useRef<{ readonly namesAlone: boolean; readonly overflows: boolean } | null>(null);
+  const roomRef = useRef<{ readonly namesAlone: boolean; readonly overflows: boolean; readonly copyPlaces: boolean } | null>(null);
   // The tab in front as the strip last stood: when its own width changes (it is given its name, or
   // its type comes late) it is brought into view again, but only if it was wholly in view before:
   // a strip scrolled away from it since is left where the person put it.
@@ -219,11 +231,11 @@ export function TabStrip(props: TabStripProps) {
     const strip = stripRef.current;
     if (strip === null) return;
     keepFrontInView();
-    const { overflows, namesAlone } = roomRef.current ?? { overflows: strip.scrollWidth > strip.clientWidth + 1, namesAlone: false };
+    const { overflows, namesAlone, copyPlaces } = roomRef.current ?? { overflows: strip.scrollWidth > strip.clientWidth + 1, namesAlone: false, copyPlaces: null };
     const next = overflows
-      ? { overflows, atStart: strip.scrollLeft <= 1, atEnd: strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1, namesAlone }
-      : { ...FITS, namesAlone };
-    setScroll((previous) => (previous.overflows === next.overflows && previous.atStart === next.atStart && previous.atEnd === next.atEnd && previous.namesAlone === next.namesAlone ? previous : next));
+      ? { overflows, atStart: strip.scrollLeft <= 1, atEnd: strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1, namesAlone, copyPlaces }
+      : { ...FITS, namesAlone, copyPlaces };
+    setScroll((previous) => (previous.overflows === next.overflows && previous.atStart === next.atStart && previous.atEnd === next.atEnd && previous.namesAlone === next.namesAlone && previous.copyPlaces === next.copyPlaces ? previous : next));
   }, [keepFrontInView]);
 
   // Decided on the strip laid out as if nothing had been decided: every glyph drawn, and the
@@ -231,7 +243,9 @@ export function TabStrip(props: TabStripProps) {
   // its least width and for the one that gains most in front to be there: so they hang on the tabs
   // and the row's width alone, neither on what the strip shows now nor on which tab is in front,
   // and a press on a tab never drops them or brings them back. Whether the names alone overflow is
-  // asked of the tab in front as it is. The strip is put back before the browser paints.
+  // asked of the tab in front as it is. The button that copies an address has a place only where the
+  // glyphs do and every tab can keep one for it: so it costs no glyph and no scrolling, and a press on a
+  // tab moves no other. The strip is put back before the browser paints.
   const narrow = props.narrow ?? props.collapsed ?? false;
   const decideRoom = useCallback(() => {
     const strip = stripRef.current;
@@ -251,20 +265,26 @@ export function TabStrip(props: TabStripProps) {
     // would move by it as another tab comes to the front.
     const tooLong = (width: number) => width > strip.getBoundingClientRect().width + 0.25;
     const { scrollLeft } = strip;
-    const drawnAlone = strip.classList.contains(NAMES_ALONE);
+    const drawnStrip = strip.className;
+    const longest = () => {
+      const least = widths(false);
+      const front = widths(true);
+      return least.reduce((sum, width) => sum + width, Math.max(0, ...least.map((width, at) => front[at]! - width)));
+    };
     bar.classList.add('dotab-tab-bar--measured');
-    strip.classList.remove(NAMES_ALONE);
-    const least = widths(false);
-    const front = widths(true);
-    const gain = Math.max(0, ...least.map((width, at) => front[at]! - width));
-    const namesAlone = tooLong(least.reduce((sum, width) => sum + width, gain));
+    strip.classList.remove(NAMES_ALONE, COPY_PLACES);
+    strip.classList.add(NO_COPY);
+    const namesAlone = tooLong(longest());
+    strip.classList.toggle(COPY_PLACES, !namesAlone);
+    strip.classList.toggle(NO_COPY, namesAlone);
+    const copyPlaces = !namesAlone && !tooLong(longest());
     tabs.forEach((tab, at) => { tab.className = drawn[at]!; });
     strip.classList.toggle(NAMES_ALONE, namesAlone);
     const overflows = namesAlone && tooLong(tabs.reduce((sum, tab) => sum + tab.getBoundingClientRect().width, 0));
-    strip.classList.toggle(NAMES_ALONE, drawnAlone);
+    strip.className = drawnStrip;
     bar.classList.remove('dotab-tab-bar--measured');
     if (strip.scrollLeft !== scrollLeft) strip.scrollLeft = scrollLeft;
-    roomRef.current = { namesAlone, overflows };
+    roomRef.current = { namesAlone, overflows, copyPlaces };
   }, [narrow]);
 
   // The room is decided again when what the tabs are drawn from changes, and when the row or a tab
@@ -361,7 +381,7 @@ export function TabStrip(props: TabStripProps) {
   // another tab in front): it goes to the tab.
   const onCopy = holding !== null && holding.matches('.dotab-tab-strip__copy') && stripRef.current?.contains(holding) === true;
   useLayoutEffect(() => {
-    if (onCopy && holding.isConnected && holding.getClientRects().length === 0) holding.closest<HTMLElement>('[role="tab"]')?.focus();
+    if (onCopy && holding.isConnected && !isDrawn(holding)) holding.closest<HTMLElement>('[role="tab"]')?.focus();
   });
 
   function tabElement(tabId: string): HTMLElement | null {
@@ -481,7 +501,7 @@ export function TabStrip(props: TabStripProps) {
       )}
       <div
         ref={stripRef}
-        className={`dotab-tab-strip${scroll.namesAlone ? ` ${NAMES_ALONE}` : ''}`}
+        className={`dotab-tab-strip${scroll.namesAlone ? ` ${NAMES_ALONE}` : ''}${scroll.copyPlaces === null ? '' : ` ${scroll.copyPlaces ? COPY_PLACES : NO_COPY}`}`}
         role="tablist"
         // A scroller is a Tab stop of its own in some browsers (Firefox): one that scrolls is taken
         // out of the order, which its roving tab and the buttons beside it keep. One that fits is left be.

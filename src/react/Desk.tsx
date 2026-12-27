@@ -49,6 +49,7 @@ import { LinkGroupControl } from './LinkGroupControl.tsx';
 import { TabProvider, type TabHandle } from './tab.tsx';
 import { TabBodyLayer } from './TabBodyLayer.tsx';
 import { TabErrorBoundary } from './TabErrorBoundary.tsx';
+import { isDrawn } from './TabStrip.tsx';
 import { TabLauncher } from './TabLauncher.tsx';
 import {
   drawableLauncherEntries,
@@ -410,7 +411,7 @@ export function Desk(props: DeskProps) {
     setCopy({ tabId, address, copied });
     // The button itself says that it copied; where there is none in view a note does.
     const button = document.getElementById(tabElementIds(idPrefix, tabId).tab)?.querySelector('.dotab-tab-strip__copy') ?? null;
-    const shown = button !== null && button.getClientRects().length > 0;
+    const shown = button !== null && isDrawn(button);
     if (!copied || !shown) setNoteAt((shown ? button : opener ?? deskRef.current)?.getBoundingClientRect() ?? null);
   }
   useEffect(() => {

@@ -772,9 +772,10 @@ a.dotab-topbar__identity {
   cursor: pointer;
   padding: var(--dotab-tab-line) 4px 0;
 }
-/* The button that copies the address of the tab in front, before its close mark and as wide: a tab
-   behind takes no room for it, and a strip that has given up its glyphs none at all (the menus have
-   it there). In the label's ink, as the close mark of that tab. */
+/* The button that copies the address of the tab in front, before its close mark and as wide. A tab
+   behind takes no room for it, but in a narrow heading, where a press on a tab moves no other: there
+   every tab keeps its place, unseen (`--copy-places`), or, without the room for that, none has it
+   (`--no-copy`) and the menus alone do. In the label's ink, as the close mark of that tab. */
 .dotab-tab-strip__copy {
   display: none;
   align-items: center;
@@ -791,8 +792,15 @@ a.dotab-topbar__identity {
 .dotab-tab-strip__tab--active .dotab-tab-strip__copy {
   display: inline-flex;
 }
-.dotab-tab-strip--names-alone .dotab-tab-strip__tab--active .dotab-tab-strip__copy {
+.dotab-tab-strip--no-copy .dotab-tab-strip__tab--active .dotab-tab-strip__copy {
   display: none;
+}
+.dotab-tab-strip--copy-places .dotab-tab-strip__copy {
+  display: inline-flex;
+  visibility: hidden;
+}
+.dotab-tab-strip--copy-places .dotab-tab-strip__tab--active .dotab-tab-strip__copy {
+  visibility: visible;
 }
 .dotab-tab-strip__copy-mark {
   width: 13px;
