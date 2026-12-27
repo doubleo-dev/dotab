@@ -18,9 +18,8 @@ Added or changed:
   heading. For a tab that cannot be linked it does nothing, and says so
 - there the control has a second form, a dot in the group's colour (a ring for none) that opens the groups as
   a menu; the program's sheet says where it is shown (`dotab-common` in `docs/look.md`)
-- the field that renames a link group is opened by a pen beside the select and stands in its place: Enter keeps
-  the name, Escape and a press elsewhere leave it as it was. The field always stood open, and kept what was
-  typed on leaving it
+- the field that renames a link group is opened by a pen beside the select and stands in its place: Enter and
+  leaving it keep the name, Escape leaves it as it was. Until now the field always stood open
 - `RefreshTabsButton` (React) and `refreshTab`, `onRefresh` and `outside.refresh` of `mountDesk`: a button
   that has the tab in front of each window read again, through one hook of the program's (`RefreshTab`:
   `'refreshed'`, `'held'` for a tab with something unfinished in it, `'failed'`), and no tab behind
@@ -38,8 +37,9 @@ Added or changed:
 
 For a program built on dotab:
 
-- nothing to follow, but for a test or a script that types into `.dotab-link-control__rename`: press
-  `.dotab-link-control__pen` first, and Enter to keep the name
+- in every program the field that renames a link group opens by a pen. What was typed is kept on leaving it,
+  as before; Escape, which did nothing there, now drops it. A test or a script that types into
+  `.dotab-link-control__rename` presses `.dotab-link-control__pen` first
 - nothing for the refresh unless it wants the button; `RefreshButton` is as it was. "The refresh of the tabs
   in view" in `docs/adopting.md` says how to take it up, and what the CELLTRACE application would change
 - a full dictionary of a program's own (`DotabAllLabels`) needs the seven labels

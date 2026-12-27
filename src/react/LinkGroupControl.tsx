@@ -281,12 +281,20 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
 }
 
 /**
- * The field that renames a group, opened by its pen: Enter keeps what was typed, Escape and leaving it by
- * any other way leave the name as it was.
+ * The field that renames a group, opened by its pen: Enter keeps what was typed, and so does leaving it (a
+ * press elsewhere, another window of the browser); Escape alone leaves the name as it was. `onDone` hears
+ * the new name, or `null` for none.
  */
 function RenameField({ name, onDone }: { readonly name: string; readonly onDone: (next: string | null, byKey: boolean) => void }) {
   const labels = useDotabLabels();
   const [draft, setDraft] = useState(name);
+  // The field goes as it is done, which some browsers tell as its being left once more.
+  const over = useRef(false);
+  const done = (keep: boolean, byKey: boolean) => {
+    if (over.current) return;
+    over.current = true;
+    onDone(keep && draft.trim() !== '' && draft !== name ? draft : null, byKey);
+  };
   return (
     <input
       className="dotab-link-control__rename"
@@ -295,12 +303,12 @@ function RenameField({ name, onDone }: { readonly name: string; readonly onDone:
       value={draft}
       aria-label={labels.renameLinkGroup}
       onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => onDone(null, false)}
+      onBlur={() => done(true, false)}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === 'Enter' || event.key === 'Escape') {
           event.preventDefault();
-          onDone(event.key === 'Enter' && draft.trim() !== '' && draft !== name ? draft : null, true);
+          done(event.key === 'Enter', true);
         }
         // What is typed is the field's, not the menu's around it.
         if (event.key !== 'Tab') event.stopPropagation();

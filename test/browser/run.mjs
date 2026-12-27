@@ -2325,9 +2325,9 @@ const suites = {
       await page.frames();
       return { name: (await page.evaluate(`dt.link(${JSON.stringify(secondId)})`)).name, open: await page.evaluate(`${rename} !== null`), onPen: await page.evaluate(`document.activeElement === ${pen}`) };
     };
-    const dropped = [await retype('Not this', 'Escape'), await retype('Nor this', null)], kept = await retype('Second glance', 'Enter');
-    rec.check('links.rename-enter', 'the name of a group is a field only once its pen is pressed: Enter keeps what was typed, Escape and leaving it do not, and a key gives the keyboard back to the pen',
-      /^Rename /.test(shut) && dropped.every((seen) => seen.name !== 'Not this' && seen.name !== 'Nor this' && !seen.open) && dropped[0].onPen && same(kept, { name: 'Second glance', open: false, onPen: true }) && (await stored(page)).linkGroups.some((group) => group.name === 'Second glance'), { shut, dropped, kept });
+    const dropped = await retype('Not this', 'Escape'), left = await retype('On leaving', null), kept = await retype('Second glance', 'Enter');
+    rec.check('links.rename-enter', 'the name of a group is a field only once its pen is pressed: Enter and leaving it keep what was typed, Escape does not, and a key gives the keyboard back to the pen',
+      /^Rename /.test(shut) && dropped.name !== 'Not this' && !dropped.open && dropped.onPen && same(left, { name: 'On leaving', open: false, onPen: false }) && same(kept, { name: 'Second glance', open: false, onPen: true }) && (await stored(page)).linkGroups.some((group) => group.name === 'Second glance'), { shut, dropped, left, kept });
 
     await retype('Second look', 'Enter');
     session = await stored(page);
