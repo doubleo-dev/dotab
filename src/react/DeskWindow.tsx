@@ -56,6 +56,8 @@ export interface DeskWindowProps {
   readonly narrow?: boolean;
   /** Every division of the desk is drawn down: the window has one split, kept as a division across. */
   readonly stacked?: boolean;
+  /** The window's own actions stand outside its heading, which then holds the handle alone; an empty window, which has no focus, keeps its close button. */
+  readonly actionsOutside?: boolean;
   /** See `TabStripProps`: the button that copies the address of the tab in front. */
   readonly hasAddress?: (tabId: string) => boolean;
   readonly onCopyAddress?: (tabId: string) => void;
@@ -310,7 +312,12 @@ export function DeskWindow(props: DeskWindowProps) {
               }}
             />
           )}
-          {props.collapsed !== true && !narrow && (
+          {props.actionsOutside === true && props.window.activeTabId === null && (
+            <button type="button" className="dotab-window__control" onClick={props.onCloseWindow} title={labels.closeWindow} aria-label={labels.closeWindow}>
+              ×
+            </button>
+          )}
+          {props.collapsed !== true && !narrow && props.actionsOutside !== true && (
             <>
               {props.stacked !== true && (
                 <button

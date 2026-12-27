@@ -1001,6 +1001,59 @@ a.dotab-topbar__identity {
   font-size: 12.5px;
 }
 
+.dotab-link-control__pen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--dotab-text-muted);
+  cursor: pointer;
+}
+.dotab-link-control__pen:hover {
+  color: var(--dotab-accent-strong);
+}
+.dotab-link-control--heading .dotab-link-control__rename {
+  width: 9rem;
+}
+
+/* The parts of the headings drawn once, in an element of the program's own (`outside`). */
+.dotab-common {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dotab-text);
+  font-family: var(--dotab-font-sans);
+  font-size: 13px;
+}
+.dotab-common__tab {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 9em;
+  overflow: hidden;
+  color: var(--dotab-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dotab-common--window {
+  gap: 0;
+}
+.dotab-common__window {
+  min-height: 24px;
+  padding: 0 6px;
+  background: none;
+  border: none;
+  color: var(--dotab-text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
 /* What the desk says of a copied address, for a screen reader, and the note where no button shows it. */
 .dotab-desk__said {
   position: absolute;

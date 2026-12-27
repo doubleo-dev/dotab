@@ -98,6 +98,10 @@ export interface DotabExtraLabels {
   readonly addressNotCopied: string;
   /** The field that then holds the address. */
   readonly address: string;
+  /** The pen beside a link group's name (`{group}`), which opens the field that renames it. */
+  readonly renameLinkGroupNamed: string;
+  /** The link control where there is no tab to link, or one that cannot be. */
+  readonly cannotLink: string;
   /** A launcher of a program's own entries (`LauncherOptions`) that has none to list. */
   readonly launcherEmpty: string;
   /**
@@ -182,6 +186,8 @@ export const DEFAULT_EXTRA_LABELS: DotabExtraLabels = {
   addressCopied: 'Address copied',
   addressNotCopied: 'The address could not be copied. Copy it here:',
   address: 'Address',
+  renameLinkGroupNamed: 'Rename {group}',
+  cannotLink: 'The tab in front cannot be linked',
   launcherEmpty: 'Nothing to open',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

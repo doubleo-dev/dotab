@@ -55,6 +55,8 @@ export const uz: DotabAllLabels = {
   addressCopied: 'Manzil nusxalandi',
   addressNotCopied: 'Manzilni nusxalab bo‘lmadi. Shu yerdan nusxalang:',
   address: 'Manzil',
+  renameLinkGroupNamed: '{group} nomini o‘zgartirish',
+  cannotLink: 'Oldingi varaqni bog‘lab bo‘lmaydi',
   launcherEmpty: 'Ochiladigan narsa yoʻq',
   linkGroupNames: ['Qahrabo', 'Feruza', 'Binafsha', 'Och yashil', 'Pushti', 'Kulrang', 'Zangori', 'Marjon'],
 };

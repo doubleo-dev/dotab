@@ -55,6 +55,8 @@ export const vi: DotabAllLabels = {
   addressCopied: 'Đã sao chép địa chỉ',
   addressNotCopied: 'Không sao chép được địa chỉ. Hãy sao chép tại đây:',
   address: 'Địa chỉ',
+  renameLinkGroupNamed: 'Đổi tên {group}',
+  cannotLink: 'Thẻ phía trước không thể liên kết',
   launcherEmpty: 'Không có gì để mở',
   linkGroupNames: ['Hổ phách', 'Lục lam', 'Tím', 'Xanh chanh', 'Hồng', 'Xám', 'Xanh mòng két', 'San hô'],
 };

@@ -55,6 +55,8 @@ export const ko: DotabAllLabels = {
   addressCopied: '주소를 복사했습니다',
   addressNotCopied: '주소를 복사하지 못했습니다. 여기서 직접 복사하세요:',
   address: '주소',
+  renameLinkGroupNamed: '{group} 이름 바꾸기',
+  cannotLink: '앞에 있는 탭은 연결할 수 없습니다',
   launcherEmpty: '열 수 있는 항목이 없습니다',
   linkGroupNames: ['호박', '하늘', '보라', '연두', '장미', '회색', '청록', '산호'],
 };

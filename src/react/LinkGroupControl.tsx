@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { canJoinLinkGroup } from '../core/linkGroups.ts';
 import type { LinkGroup } from '../core/session.ts';
+import { formatLabel } from '../locales/labels.ts';
 import { useDotabLabels, useDotabSettings } from './context.tsx';
 import { DeskMenu, type DeskMenuItem } from './DeskMenu.tsx';
 import { useTab } from './tab.tsx';
@@ -32,6 +33,8 @@ export interface LinkGroupControlProps {
    * none, opening a menu of the same choices. A group is renamed where the control is whole.
    */
   readonly compact?: boolean;
+  /** Shown but not to be used: there is no tab it could link. Its tooltip says so. */
+  readonly disabled?: boolean;
 }
 
 /**
@@ -44,57 +47,85 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
   const labels = useDotabLabels();
   const { palette } = useDotabSettings().linkGroups;
   const current = props.linkGroups.find((group) => group.id === props.currentGroupId) ?? null;
-  const [renameDraft, setRenameDraft] = useState<string | null>(null);
-
-  function commitRename() {
-    if (current && renameDraft !== null && renameDraft.trim().length > 0 && renameDraft !== current.name) {
-      props.onRenameGroup(current.id, renameDraft);
-    }
-    setRenameDraft(null);
-  }
+  // The name being typed, of the group it was opened for; `null` while the field is not open.
+  const [draft, setDraft] = useState<{ readonly groupId: string; readonly name: string } | null>(null);
+  const penRef = useRef<HTMLButtonElement | null>(null);
+  const giveBack = useRef(false);
+  const renaming = current !== null && draft?.groupId === current.id ? draft : null;
+  useEffect(() => {
+    if (renaming !== null || !giveBack.current) return;
+    giveBack.current = false;
+    penRef.current?.focus();
+  });
 
   if (props.compact) return <CompactLinkGroupControl {...props} />;
 
+  const penName = current === null ? '' : formatLabel(labels.renameLinkGroupNamed, { group: current.name });
   return (
     <div className={`dotab-link-control${props.inHeading ? ' dotab-link-control--heading' : ''}`}>
-      <label className="dotab-field dotab-field--inline">
-        <span className="dotab-field__label">{labels.linkGroup}</span>
-        {/* A group's option carries its id behind a prefix, so no id a stored session holds can
-            be taken for "none" or for "new". */}
-        <select
-          value={current ? `g:${current.id}` : ''}
-          onChange={(event) => {
-            const chosen = event.target.value;
-            if (chosen === '+new') props.onCreateGroup();
-            else props.onSetGroup(chosen.startsWith('g:') ? chosen.slice(2) : null);
-          }}
-          title={labels.linkGroup}
-        >
-          <option value="">{labels.noLinkGroup}</option>
-          {props.linkGroups.map((group) => (
-            <option key={group.id} value={`g:${group.id}`}>{group.name}</option>
-          ))}
-          <option value="+new">{labels.newLinkGroup}</option>
-        </select>
-      </label>
       {current && (
-        <span className="dotab-link-control__current">
-          <span
-            className={`dotab-link-badge dotab-link-badge--${paletteSlot(current.paletteIndex, palette.length)}`}
-            aria-hidden="true"
-          />
-          <input
-            className="dotab-link-control__rename"
-            value={renameDraft ?? current.name}
-            onChange={(event) => setRenameDraft(event.target.value)}
-            onBlur={commitRename}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') commitRename();
+        <span
+          className={`dotab-link-badge dotab-link-badge--${paletteSlot(current.paletteIndex, palette.length)}`}
+          aria-hidden="true"
+        />
+      )}
+      {renaming !== null && current !== null ? (
+        <input
+          className="dotab-link-control__rename"
+          // Opened by the pen, which had the keyboard.
+          autoFocus
+          onFocus={(event) => event.target.select()}
+          value={renaming.name}
+          onChange={(event) => setDraft({ groupId: current.id, name: event.target.value })}
+          // Left without Enter the name stays as it was.
+          onBlur={() => setDraft(null)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === 'Enter' && renaming.name.trim() !== '' && renaming.name !== current.name) props.onRenameGroup(current.id, renaming.name);
+            giveBack.current = true;
+            setDraft(null);
+          }}
+          aria-label={labels.renameLinkGroup}
+        />
+      ) : (
+        <label className="dotab-field dotab-field--inline">
+          <span className="dotab-field__label">{labels.linkGroup}</span>
+          {/* A group's option carries its id behind a prefix, so no id a stored session holds can
+              be taken for "none" or for "new". */}
+          <select
+            value={current ? `g:${current.id}` : ''}
+            disabled={props.disabled}
+            onChange={(event) => {
+              const chosen = event.target.value;
+              if (chosen === '+new') props.onCreateGroup();
+              else props.onSetGroup(chosen.startsWith('g:') ? chosen.slice(2) : null);
             }}
-            aria-label={labels.renameLinkGroup}
-            title={labels.renameLinkGroup}
-          />
-        </span>
+            title={props.disabled ? labels.cannotLink : current?.name ?? labels.linkGroup}
+          >
+            <option value="">{labels.noLinkGroup}</option>
+            {props.linkGroups.map((group) => (
+              <option key={group.id} value={`g:${group.id}`}>{group.name}</option>
+            ))}
+            <option value="+new">{labels.newLinkGroup}</option>
+          </select>
+        </label>
+      )}
+      {current && renaming === null && (
+        <button
+          ref={penRef}
+          type="button"
+          className="dotab-link-control__pen"
+          aria-label={penName}
+          title={penName}
+          onClick={() => setDraft({ groupId: current.id, name: current.name })}
+        >
+          <svg className="dotab-link-control__mark" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 13l.7-2.9 7-7 2.2 2.2-7 7zM9.4 4.4l2.2 2.2" />
+          </svg>
+        </button>
       )}
     </div>
   );

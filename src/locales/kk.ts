@@ -55,6 +55,8 @@ export const kk: DotabAllLabels = {
   addressCopied: 'Мекенжай көшірілді',
   addressNotCopied: 'Мекенжайды көшіру мүмкін болмады. Осы жерден көшіріңіз:',
   address: 'Мекенжай',
+  renameLinkGroupNamed: '{group} атауын өзгерту',
+  cannotLink: 'Алдыңғы қойындыны байланыстыру мүмкін емес',
   launcherEmpty: 'Ашатын ештеңе жоқ',
   linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };
