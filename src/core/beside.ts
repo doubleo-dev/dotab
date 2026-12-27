@@ -11,12 +11,13 @@
  * window's fractions (`besidePlaceIn`); the window drawn is a little less, by its half of the
  * dividers, so half of a plane of 2,400 pixels would miss its step of 1,200. On a stacked desk
  * (`stackTree`) every division is down, so there the window's height alone counts, as it is drawn,
- * and an item opens below, by a division kept as one across.
+ * and an item opens below.
  *
- * A division made here goes on following the shape of its room (`SplitKind`): the desk turns it
- * (`turnSplits`) where the window it divides, screen and all, has become longer the other way, and
- * not otherwise, whether or not the desk was stacked when it was made. One made with no `place`,
- * or with a place that says `kind: 'held'`, keeps its direction.
+ * A division made at such a place goes on following the shape of its room (`kind: 'follow'`,
+ * `SplitKind`): the desk turns it (`turnSplits`) where the window it divides, screen and all, has
+ * become longer the other way, and not otherwise, whether or not the desk was stacked when it was
+ * made. A place of a program's own keeps its direction unless it says the same, and so does the
+ * right half taken with no place at all.
  *
  * Steps of a program's own reach down to a narrow screen.
  *
@@ -86,8 +87,9 @@ export interface BesidePlace {
   readonly direction: SplitDirection;
   readonly share: number;
   /**
-   * Whether the division keeps `direction` whatever becomes of the window (`'held'`), or follows the
-   * shape of its room as the desk changes its size (`'follow'`, the default; `SplitKind`).
+   * Whether the division keeps `direction` whatever becomes of the window (`'held'`, the default),
+   * or follows the shape of its room as the desk changes its size (`'follow'`, which the places
+   * computed here say; `SplitKind`).
    */
   readonly kind?: SplitKind;
 }
@@ -104,7 +106,7 @@ export function besidePlace(width: number, height: number, steps: readonly Besid
   const room = Math.round(across ? width : height);
   let reached: BesideStep | null = null;
   for (const step of steps) if (room >= step.from && (reached === null || step.from > reached.from)) reached = step;
-  return reached === null ? null : { direction: across ? 'row' : 'column', share: reached.share };
+  return reached === null ? null : { direction: across ? 'row' : 'column', share: reached.share, kind: 'follow' };
 }
 
 /**
@@ -348,7 +350,7 @@ export function openLinkedBeside<S, G>(session: Session<S, G>, args: OpenLinkedB
     ? openTab(linked, { typeId, windowId: side, state: args.state, title: args.title }, types)
     : splitWindowWithTab(
       linked,
-      { windowId: holder.id, direction: args.place?.direction ?? 'row', kind: args.place ? args.place.kind ?? 'follow' : 'held', typeId, state: args.state, title: args.title },
+      { windowId: holder.id, direction: args.place?.direction ?? 'row', kind: args.place?.kind, typeId, state: args.state, title: args.title },
       types,
     );
   const item = next.focusedTabId;

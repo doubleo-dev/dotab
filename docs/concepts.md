@@ -217,8 +217,9 @@ than wide, turns nothing; a screen turned on its side does. Nothing turns while 
 finger and the page only loses height, which is the on-screen keyboard's doing. The split says so by
 its id, `follow-N`. A split a person makes on a stacked desk, where no side is offered, follows too.
 Every other split is `held-N` and keeps the direction it was given; a program has that for an item
-too with `kind: 'held'` in the place, or by giving no place at all. A `split-N` is one an earlier
-version stored: where it parts a list from the item opened beside it, it is read as one that follows.
+too with a place of its own, or none; one that wants its own place to follow says `kind: 'follow'` in it. A `split-N` is one an earlier
+version stored: one across that parts a list from the item opened beside it is read as one that
+follows, any other as held.
 
 **The link is marked by its id alone**: `beside-N`, where a group a person makes is `lg-N`. It takes
 the list's name, numbered where another group has the name ("Orders 2"), and the last tint no other

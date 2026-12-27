@@ -58,12 +58,29 @@ describe('a division that follows the shape of its room', () => {
         splitWindowEmpty(list, { windowId, direction }),
         splitWindowWithTab(list, { windowId, direction, typeId: 'item' }, TYPES),
         moveTabIntoSplit(two, { tabId: two.focusedTabId!, windowId, direction, placement: 'after' }),
-        openLinkedBeside(list, { tabId: list.focusedTabId!, typeId: 'item', shared: () => null, place: { direction, share: 0.5, kind: 'held' } }, TYPES),
+        openLinkedBeside(list, { tabId: list.focusedTabId!, typeId: 'item', shared: () => null, place: { direction, share: 0.5 } }, TYPES),
       ]) {
         for (const plane of [{ width: 400, height: 1600 }, { width: 1600, height: 400 }]) assert.equal(turnSplits(made, { plane }), made);
         assert.equal(turnSplits(made, { plane: { width: 400, height: 800 }, stacked: true }), made);
       }
     }
+  });
+
+  test('a program has its own place follow by saying so', () => {
+    const list = withList();
+    const desk = openLinkedBeside(list, { tabId: list.focusedTabId!, typeId: 'item', shared: () => null, place: { direction: 'row', share: 0.5, kind: 'follow' } }, TYPES);
+    assert.deepEqual(directions(turnSplits(desk, { plane: { width: 400, height: 1600 } }).tree), ['column']);
+  });
+
+  test('nearly square room turns nothing: a tenth more, and no less, does', () => {
+    const at = (desk: Session, height: number) => turnSplits(desk, { plane: { width: 1000, height } });
+    const down = pressed({ width: 1000, height: 1400 }, false);
+    assert.deepEqual([1099, 1000, 950, 910, 909, 950, 1000, 1099, 1101].reduce<{ desk: Session; seen: string[] }>(({ desk, seen }, height) => {
+      const next = at(desk, height);
+      return { desk: next, seen: [...seen, `${height} ${directions(next.tree)[0]}`] };
+    }, { desk: down, seen: [] }).seen, [
+      '1099 column', '1000 column', '950 column', '910 column', '909 row', '950 row', '1000 row', '1099 row', '1101 column',
+    ]);
   });
 
   test('made with no place it is the right half, and stays there', () => {
@@ -97,7 +114,7 @@ describe('a division that follows the shape of its room', () => {
     const desk = turnSplits(pressed({ width: 1200, height: 900 }, false), { plane: { width: 900, height: 1200 } });
     assert.deepEqual(besidePlaceIn(desk, 'tab-404', { width: 900, height: 1200 }, STEPS), null);
     const list = desk.linkGroups[0]!.members[0]!;
-    assert.deepEqual(besidePlaceIn(desk, list, { width: 900, height: 1200 }, STEPS), { direction: 'row', share: 0.5 }, '900 by 600');
+    assert.deepEqual(besidePlaceIn(desk, list, { width: 900, height: 1200 }, STEPS), { direction: 'row', share: 0.5, kind: 'follow' }, '900 by 600');
   });
 });
 
@@ -112,6 +129,13 @@ describe('the stored desk', () => {
     assert.deepEqual({ ...desk, tree: { ...desk.tree, id: 'split-3' } }, JSON.parse(STORED_4_3_0), 'the rest as it was');
     const byHand = STORED_4_3_0.replace('beside-1', 'lg-1');
     assert.deepEqual(decodeSession(byHand), JSON.parse(byHand), 'a link a person made says nothing of the division');
+  });
+
+  test('one a person dragged below its list in 4.3.0 keeps its direction, as one made now does', () => {
+    const below = STORED_4_3_0.replace('"direction":"row"', '"direction":"column"');
+    const desk = decodeSession(below)!;
+    assert.deepEqual(desk, JSON.parse(below));
+    assert.equal(turnSplits(desk, { plane: { width: 1416, height: 800 } }), desk);
   });
 
   test('the mark is in the id alone: the fields are those of 4.3.0', () => {
