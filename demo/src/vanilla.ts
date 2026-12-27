@@ -1,6 +1,6 @@
 // The same desk in a page that is not a React program: the top bar is markup, the tabs' surfaces
 // are drawn with the DOM, and the theme is two plain functions.
-import { STACK_MEDIA_QUERY, applyTheme, mountDesk, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext, type TabHandle, type TabRefreshResult } from 'dotab/vanilla';
+import { STACK_MEDIA_QUERY, applyTheme, mountDesk, type MountDeskOptions, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext, type TabHandle, type TabRefreshResult } from 'dotab/vanilla';
 import { ko } from 'dotab/locales';
 import 'dotab/styles.css';
 import 'dotab/styles/base.css';
@@ -90,7 +90,7 @@ const asked = search.get('settings');
 
 document.getElementById('link-place')!.classList.toggle('demo-dot', search.get('outside') === 'dot');
 
-const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
+const options: MountDeskOptions<PlainState> = {
   types: [counter, about],
   categories: [{ id: 'plain', title: 'Plain' }],
   storageKey: 'dotab.demo.plain.v1',
@@ -127,7 +127,8 @@ const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   },
   // A counter links with others from its window's heading; a new group starts from its count.
   linkControl: (tab) => (tab.typeId === 'counter' ? { scope: null, shared: () => ({ count: tab.state?.count ?? 0 }) } : null),
-});
+};
+const desk = mountDesk<PlainState>(document.getElementById('desk')!, options);
 
 const openCount = document.getElementById('open-count')!;
 const showCount = () => {
@@ -140,4 +141,4 @@ document.getElementById('open-counter')!.addEventListener('click', () => desk.ac
 document.getElementById('theme')!.addEventListener('click', () => toggleTheme(THEME));
 
 // For the page's checks: the desk, what its surfaces were told, and the counters' own handles.
-Object.assign(window, { plainDemo: { desk, calls, tabs, refreshes } });
+Object.assign(window, { plainDemo: { desk, calls, tabs, refreshes, mountAgain: () => mountDesk<PlainState>(document.getElementById('desk')!, options) } });

@@ -3803,6 +3803,54 @@ const suites = {
     const penSize = await finger.evaluate(`(({ w, h }) => [w, h])(dt.box(${panelOf}.querySelector('.dotab-link-control__pen')))`);
     rec.check('outside.finger', 'a finger reaches 3 pixels beside the dot and no further, and the pen in its menu is 40 by 40', same(reach, [-3, 26]) && same(penSize, [40, 40]), { reach, penSize });
     await finger.close();
+
+    /* What the menu refuses and what closes it; a group changed elsewhere while its name is being typed. */
+    const guard = await desk({ width: 700, height: 640 }, '?outside=dot');
+    const act = async (what) => { await guard.evaluate(`void plainDemo.desk.actions.${what}`); await guard.frames(); };
+    const shutBy = {};
+    await openPanel(guard);
+    await guard.viewport(720, 640);
+    await guard.frames();
+    shutBy.resize = await guard.evaluate(`[${panelOf} === null, document.activeElement === ${dotOf}]`);
+    await openPanel(guard);
+    for (const type of ['mousePressed', 'mouseReleased']) await guard.mouse(type, 200, 600);
+    await guard.frames();
+    shutBy.press = await guard.evaluate(`${panelOf} === null`);
+    rec.check('outside.closes', 'the menu closes as the window changes its size, the keyboard back on the dot, and at a press beside it', same(shutBy, { resize: [true, true], press: true }), shutBy);
+    await openPanel(guard);
+    await openField(guard);
+    await act(`renameLinkGroup('lg-1', 'Elsewhere')`);
+    await guard.evaluate(`document.activeElement.blur()`);
+    await guard.frames();
+    const untouched = (await groups(guard))[0][0];
+    await openField(guard);
+    await guard.type('Mine');
+    await act(`setTabLinkGroup('tab-1', 'lg-2')`);
+    const moved = { field: await guard.evaluate(`${field} === null`), role: await guard.evaluate(`${panelOf}?.getAttribute('role')`), focus: await guard.evaluate(`${panelOf}?.contains(document.activeElement)`) };
+    await act(`setTabLinkGroup('tab-1', 'lg-1')`);
+    moved.back = await guard.evaluate(`${field} === null`);
+    rec.check('outside.changed-elsewhere', 'a name given to the group elsewhere stays when the field is left untouched; a tab taken to another group closes the field, for good, and leaves the keyboard in the menu',
+      untouched === 'Elsewhere' && same(moved, { field: true, role: 'menu', focus: true, back: true }), { untouched, moved });
+    await guard.press('Escape');
+    await act(`focusTab('tab-4')`);
+    const refused = [];
+    for (const key of ['Enter', 'ArrowDown']) {
+      await guard.evaluate(`${dotOf}.focus()`);
+      await guard.press(key);
+      await guard.frames();
+      refused.push(await guard.evaluate(`${panelOf} === null`));
+    }
+    rec.check('outside.refuses', 'for a tab that cannot be linked the dot opens nothing', same(refused, [true, true]), refused);
+
+    /* Taken down and mounted again into the same elements. */
+    await guard.evaluate(`void plainDemo.desk.unmount()`);
+    const gone = await guard.evaluate(`[document.querySelector('#link-place').childNodes.length, document.querySelector('#refresh').childNodes.length]`);
+    await guard.evaluate(`void (plainDemo.desk = plainDemo.mountAgain())`);
+    await guard.frames();
+    const again = await guard.evaluate(`[dt.all('#link-place .dotab-link-control__dot').length, dt.all('#refresh [data-testid="dotab-refresh-tabs"]').length, dt.windows().length]`);
+    rec.check('outside.mounted-again', 'the desk taken down leaves the page its elements empty, and mounted again draws each part once', same([gone, again], [[0, 0], [1, 1, 1]]), { gone, again });
+    quiet(guard, 'outside.guard');
+    await guard.close();
   },
 
   /* ── The address of a tab ──────────────────────────────────────────────────────────────── */

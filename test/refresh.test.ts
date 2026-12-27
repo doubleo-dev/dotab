@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { refreshTabs, tabsInView, type RefreshTab } from '../src/core/refresh.ts';
+import type { DeskProps } from '../src/react/index.ts';
 import { createDefaultSession, focusTab, openTab, splitWindowWithTab, type Session, type TabRecord } from '../src/core/session.ts';
 import { listWindows } from '../src/core/windowTree.ts';
 
@@ -89,4 +90,22 @@ test('a hook that answers something else has refreshed its tab', async () => {
   const tabs = tabsInView(desk(1));
   const done = await refreshTabs(tabs, (() => true) as unknown as RefreshTab);
   assert.deepEqual(done, { refreshed: ids(tabs), held: [], failed: [] });
+});
+
+test('a tab that timed out is asked again at the next press, and what it answers late is not counted', async () => {
+  const [tab] = tabsInView(desk(1));
+  let answerLate: (() => void) | undefined;
+  const asked = [() => new Promise<void>((done) => { answerLate = done; }), () => undefined];
+  const hook: RefreshTab = () => asked.shift()!();
+  const first = await refreshTabs([tab!], hook, { timeout: 5 });
+  const second = refreshTabs([tab!], hook, { timeout: 1000 });
+  answerLate!();
+  assert.deepEqual([first.failed, first.refreshed, (await second).refreshed], [[tab!.id], [], [tab!.id]]);
+});
+
+test('the desk takes no place for the refresh button, in a variable either', () => {
+  const both: { link: Element | null; refresh: Element | null } = { link: null, refresh: null };
+  // @ts-expect-error `refresh` is `mountDesk`'s: the desk would draw nothing there, and say nothing.
+  const props: Pick<DeskProps, 'outside'> = { outside: both };
+  assert.ok(props);
 });

@@ -39,12 +39,25 @@ Added or changed:
 
 For a program built on dotab:
 
-- in every program the field that renames a link group opens by a pen. What was typed is kept on leaving it,
-  as before; Escape, which did nothing there, now drops it. A test or a script that types into
-  `.dotab-link-control__rename` presses `.dotab-link-control__pen` first
-- nothing for the refresh unless it wants the button; `RefreshButton` is as it was. "The refresh of the tabs
-  in view" in `docs/adopting.md` says how to take it up, and what the CELLTRACE application would change
-- a full dictionary of a program's own (`DotabAllLabels`) needs the seven labels
+A program that sets nothing new sees this of the link control in a window's heading, against 4.6.0:
+
+- the field that renames a group is there only while its pen is pressed open. `.dotab-link-control__rename`
+  is not in the page before that (a test or a script presses `.dotab-link-control__pen` first), stands in the
+  select's place and is 9rem wide in a heading (it was 6.5rem)
+- a changed name is kept on leaving the field, as before, and by Enter, after which the focus is on the pen and
+  no longer in the field; Escape, which did nothing there, drops what was typed
+- the control of a linked tab is 175 pixels wide (it was 255), of any other 129 as before; the heading is as
+  high as it was
+- its parts stand in the order badge, select, pen (it was select, badge, field), and the select's tooltip is the
+  name of the group (it was "Link group"; without a group it still is)
+- a desk stored by 4.6.0 is read as it is, and 4.6.0 reads what this version stores
+
+And whoever uses more of dotab than that:
+
+- a dictionary of a program's own typed as the whole (`DotabAllLabels`) does not compile until it has the seven
+  new labels, as with 4.5.0; a partial one shows them in English
+- `RefreshButton` is as it was. "The refresh of the tabs in view" in `docs/adopting.md` says how to take up the new
+  button, and what the CELLTRACE application would change
 
 ## 4.6.0 (2026-12-28)
 

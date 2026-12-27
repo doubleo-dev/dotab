@@ -58,6 +58,8 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
   const penRef = useRef<HTMLButtonElement | null>(null);
   const toPen = useRef(false);
   const renaming = current !== null && renamed === current.id;
+  // The group gone, or another in its place: the field went with it, and does not come back by itself.
+  useEffect(() => setRenamed(null), [current?.id]);
   useEffect(() => {
     if (renaming || !toPen.current) return;
     toPen.current = false;
@@ -169,6 +171,7 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
     else if (panelRef.current !== null && placement !== null && !panelRef.current.contains(document.activeElement)) panelRef.current.focus();
     toPen.current = false;
   }, [name]);
+  useEffect(() => setName(null), [current?.id]);
   // What it was opened for is gone: another tab is in front, or one that cannot be linked.
   useEffect(() => {
     if (anchor !== null) close(panelRef.current?.contains(document.activeElement) === true);
@@ -311,12 +314,14 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
 function RenameField({ name, onDone }: { readonly name: string; readonly onDone: (next: string | null, byKey: boolean) => void }) {
   const labels = useDotabLabels();
   const [draft, setDraft] = useState(name);
+  // The name the field opened with: one given to the group elsewhere meanwhile is not taken back by a field left as it was.
+  const [opened] = useState(name);
   // The field goes as it is done, which some browsers tell as its being left once more.
   const over = useRef(false);
   const done = (keep: boolean, byKey: boolean) => {
     if (over.current) return;
     over.current = true;
-    onDone(keep && draft.trim() !== '' && draft !== name ? draft : null, byKey);
+    onDone(keep && draft.trim() !== '' && draft !== opened ? draft : null, byKey);
   };
   return (
     <input

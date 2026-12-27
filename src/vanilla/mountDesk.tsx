@@ -101,7 +101,7 @@ export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskPro
    * `link`, the link-group control, once in place of one in every heading (`DeskProps.outside`); `refresh`, the
    * button that refreshes the tabs in view.
    */
-  readonly outside?: DeskProps['outside'] & { readonly refresh?: Element | null };
+  readonly outside?: { readonly link?: Element | null; readonly refresh?: Element | null };
 }
 
 /** A desk drawn into a page that is not a React program. */

@@ -127,9 +127,10 @@ export interface DeskProps {
    * control of the tab in front of the window with the focus (`linkControl` says what it is over), once, in
    * place of one in every window's heading. It is drawn whole and as a dot with a menu, of which the
    * stylesheet shows the first: see `dotab-common`. The element stays the program's, to empty or fill anew;
-   * while it is not in the document the control stands in the headings.
+   * while it is not in the document the control stands in the headings. The desk draws no `refresh` of
+   * its own there: that is `mountDesk`'s; in React, render `RefreshTabsButton`.
    */
-  readonly outside?: { readonly link?: Element | null };
+  readonly outside?: { readonly link?: Element | null; readonly refresh?: never };
   readonly className?: string;
 }
 
