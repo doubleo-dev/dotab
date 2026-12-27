@@ -91,7 +91,8 @@ export function scaleOf(zoom: ViewerZoom, page: ViewerPageSize, widest: number, 
   if (typeof zoom === 'number') return clampZoom(zoom, most);
   const across = (room.width - 2 * VIEWER_GAP) / widest;
   const scale = zoom === 'width' ? across : Math.min((room.width - 2 * VIEWER_GAP) / page.width, (room.height - 2 * VIEWER_GAP) / page.height);
-  return clampZoom(Math.min(FIT_MOST, scale), most);
+  // A photo of 6,000 pixels stands whole on a phone too: a fit may be smaller than a person can choose.
+  return Math.max(0.01, Math.min(FIT_MOST, most === undefined ? scale : Math.min(scale, Math.max(VIEWER_ZOOM_LEAST, most))));
 }
 
 /** Where each page begins, from the top of all, at `scale`. */

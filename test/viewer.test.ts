@@ -47,6 +47,9 @@ describe('sizes', () => {
     assert.equal(scaleOf('page', A4, 600, room), 0.5);
     assert.equal(scaleOf('width', { width: 10, height: 10 }, 10, room), 2);
     assert.equal(scaleOf(3, A4, 600, room), 3);
+    assert.equal(scaleOf('page', { width: 6000, height: 4000 }, 6000, room), 0.1);
+    assert.equal(scaleOf('width', { width: 12_000, height: 40 }, 12_000, room, 0.1), 0.05);
+    assert.equal(scaleOf('width', A4, 600, room, 0.5), 0.5, 'nor larger than what is laid out may be');
   });
 
   test('a drawing is as sharp as the screen, within its bound of pixels', () => {
