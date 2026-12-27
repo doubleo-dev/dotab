@@ -30,7 +30,8 @@ Put right:
 
 - a division made on a stacked desk (`stackQuery`) was kept as one across and stood side by side as
   soon as the query stopped matching, in a window still taller than wide: a page zoomed out by one
-  step turned it, and zoomed in turned it back. One made there, for an item or by a person, now follows
+  step turned it, and zoomed in turned it back. One made there now follows, for an item at a computed
+  place or by a person
 
 For a program built on dotab:
 
