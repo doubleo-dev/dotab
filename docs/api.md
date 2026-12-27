@@ -504,7 +504,6 @@ The file viewer's bar, keys, wheel and fingers over what a program draws; no Rea
 
 ### `src/locales/viewer.ts`
 
-- **`VIEWER_LABELS`** (constant): The viewer's words by language; `en` is what a language not held here falls back to.
 - **`ViewerLabels`** (interface): The file viewer's words in five languages, apart from the desk's: a page with a viewer alone loads no other.
 - **`viewerLabelsFor(locale)`** (function): The viewer's words for a locale tag (`ko`, `ko-KR`), English for a language not held here.
 
@@ -513,10 +512,6 @@ The file viewer's bar, keys, wheel and fingers over what a program draws; no Rea
 - **`DEFAULT_VIEWER_LOOK`** (constant): What a viewer begins with when nothing was kept.
 - **`isViewerCommand(value)`** (function): Whether `value`, from anywhere, is a command a viewer knows.
 - **`readViewerLook(value)`** (function): The look in `value`, from a store or another window: each part by itself, the default where it is none.
-- **`VIEWER_ZOOM_LEAST`** (constant): The smallest scale a person can choose.
-- **`VIEWER_ZOOM_MOST`** (constant): The largest.
-- **`VIEWER_ZOOM_STEP`** (constant): One press of a zoom button, or of its key.
-- **`VIEWER_ZOOMS`** (constant): The scales the zoom's menu offers.
 - **`ViewerCommand`** (type): What a viewer can be told to do, by a word or by the number of a page (from 1).
 - **`ViewerLook`** (interface): What a person chose, for a program to keep and hand back to the next viewer.
 - **`ViewerMode`** (type): How the pages stand: all of them one under another, or one at a time.
@@ -530,6 +525,9 @@ The file viewer's bar, keys, wheel and fingers over what a program draws; no Rea
 - **`mountViewer(root, source, options)`** (function): Shows `source` in `root`, which it fills and empties again on `destroy`.
 - **`PagedDocument`** (interface): A document of pages the program draws one by one, as they come into view; a picture is one page.
 - **`ViewerDocument`** (type): What a viewer shows.
-- **`ViewerDrawing`** (type): A drawing of one page.
+- **`ViewerDrawing`** (type): A drawing of one page: a new one each time, and the viewer's from then on, which empties it when the page is far away. A program neither keeps nor uses it again.
 - **`ViewerHandle`** (interface): A viewer that stands, for the program that made it.
 - **`ViewerOptions`** (interface): The words, what was chosen before, and what the program does itself.
+- **`ViewerRefusal`** (class): What `ready` is refused with where the viewer itself refuses.
+- **`ViewerRefusalReason`** (type): Why a viewer shows nothing: there are no pages or no sound or picture (`empty`); a size is no positive number (`size`); the first page took too long (`time`); it was taken down before anything stood (`gone`).
+- **`ViewerStands`** (interface): How many pages the file has, and how many of them the viewer shows.

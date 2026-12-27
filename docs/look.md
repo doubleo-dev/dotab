@@ -341,7 +341,7 @@ every one of these itself.
 | Class | What it is |
 |---|---|
 | `dotab-viewer`, `--one` | The element handed to `mountViewer`: it fills its parent, which must have a height. `--one` while one page is shown at a time. |
-| `dotab-viewer__bar`, `__group`, `__button`, `__number`, `__count`, `__zoom`, `__time`, `__level` | The bar and its parts. A button says what it does in `data-act` (`previous`, `next`, `out`, `in`, `one`, `print`, `play`, `sound`, `full`). A viewer of at most 380 pixels leaves out what the menu, the number and the fingers do as well. |
+| `dotab-viewer__bar`, `__button`, `__number`, `__count`, `__zoom`, `__time`, `__level` | The bar and its parts. A button says what it does in `data-act` (`previous`, `next`, `out`, `in`, `one`, `print`, `play`, `sound`, `full`); one that can do nothing now is dimmed by `aria-disabled` and keeps the focus. A viewer of at most 400 pixels leaves out what the menu, the number and the fingers do as well. |
 | `dotab-viewer__room`, `__room--media` | The one box that scrolls; black, and not scrolling, round a video. |
-| `dotab-viewer__sheet`, `__sheet--elements`, `__away` | What stands in it: the pages, or the program's own element, whose pages not shown carry `__away`. |
-| `dotab-viewer__page`, `__page--failed`, `__text`, `__more` | A page, white in both themes, with the layer of its text; one that could not be drawn; the line after the last page shown. |
+| `dotab-viewer__page`, `__page--failed`, `__text` | A page, white in both themes, with the layer of its text; one that could not be drawn. Each page carries `--dotab-viewer-scale`, the scale in force, for what a program lays over it. |
+| `dotab-viewer__group`, `__said`, `__sheet`, `__sheet--elements`, `__away`, `__more`, `__failed` | The viewer's own: they may change in any version, and no program should name them. |

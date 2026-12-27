@@ -20,13 +20,19 @@ Added or changed:
   level, full screen and their keys
 - `do(command)` for a program that holds the viewer in another window, `isViewerCommand` and `readViewerLook`
   for what comes from there or from a store
-- its words in the five languages, `viewerLabelsFor`, apart from the desk's
+- bounds of its own: `maxPixels` for all drawings that stand at once, `maxPages` for the pages laid out,
+  `drawTime` for one drawing; a document without pages or with a size that is none is refused with a
+  `ViewerRefusal`, and `ready` says how many pages the file has and how many are shown
+- `--dotab-viewer-scale` on each page, for a layer of text that stays over its words, and `refresh()` for a
+  document of elements whose pages are still arriving
+- its words in the five languages, `viewerLabelsFor`, apart from the desk's. The Vietnamese, Uzbek and Kazakh
+  ones have been read by nobody who speaks them
 
 For a program built on dotab:
 
 - nothing to follow: no entry that was there reaches the viewer, and the desk's sheet does not hold it
-- the viewer draws no file and bounds none but by `maxPixels` for one page's drawing: what a file may cost, and
-  where a stranger's file is read, stay the program's
+- a canvas or bitmap `draw` has given belongs to the viewer, which empties it: never keep one or use it again
+- the viewer draws no file: what reading one may cost, and where a stranger's file is read, stay the program's
 
 ## 4.4.0 (2026-12-27)
 
