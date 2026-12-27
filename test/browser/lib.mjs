@@ -246,6 +246,11 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
       await send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: on ? 'active' : 'none' }] });
       await page.frames();
     },
+    /** The page of somebody who asked the system for less motion, or of anybody again. */
+    async reducedMotion(on) {
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: on ? 'reduce' : 'no-preference' }] });
+      await page.frames();
+    },
     async viewport(w, h) {
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
       await sleep(120);

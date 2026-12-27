@@ -13,6 +13,7 @@ export { linkGroupNamesFor, readSettings } from '../core/settings.ts';
 export type { DotabSettings, DotabSettingsFile, MovedColour, SettingsProblem } from '../core/settings.ts';
 export { BESIDE_STEPS, besidePlace, besidePlaceIn } from '../core/beside.ts';
 export type { BesidePlace, BesideStep, OpenListItemArgs } from '../core/beside.ts';
+export type { RefreshTab, RefreshedTabs, TabRefreshResult } from '../core/refresh.ts';
 export { createLocalStorageStore, createMemoryStore } from '../core/persistence.ts';
 export { pageTopics } from '../core/topics.ts';
 export type { TopicBus } from '../core/topics.ts';

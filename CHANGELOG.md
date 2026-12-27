@@ -7,8 +7,9 @@ stood; the package's own version field read 0.1.0 until 2.16.0.
 
 ## 4.7.0 (unreleased)
 
-The link control may stand once, outside the windows' headings, and the name of a link group is a field
-only while it is changed.
+Two parts of a program's own bar: the link control, once in place of one in every heading, and a button that
+refreshes the tabs in view, the same in every program. The name of a link group is a field only while it is
+changed.
 
 Added or changed:
 
@@ -20,6 +21,18 @@ Added or changed:
 - the field that renames a link group is opened by a pen beside the select and stands in its place: Enter keeps
   the name, Escape and a press elsewhere leave it as it was. The field always stood open, and kept what was
   typed on leaving it
+- `RefreshTabsButton` (React) and `refreshTab`, `onRefresh` and `outside.refresh` of `mountDesk`: a button
+  that has the tab in front of each window read again, through one hook of the program's (`RefreshTab`:
+  `'refreshed'`, `'held'` for a tab with something unfinished in it, `'failed'`), and no tab behind
+  another. It is busy meanwhile (its arrow turns, unless the person asked for less motion), takes no
+  second press, keeps the focus, and says how many tabs were refreshed, held back or failed
+- `tabsInView` and `refreshTabs`, the command itself (at most eight tabs at once, each for at most twenty
+  seconds; it never rejects), and `MountedDesk.refreshTabsInView()`
+- `tabRefreshTopic(tabId)`: announced, it raises `useRefresh().generation` inside that tab alone
+- `busy` of `TopBarButton`, and the look of a bar button that carries `aria-busy="true"`
+- five words of `DotabExtraLabels` (`refreshTabs`, `tabsRefreshed`, `tabsHeld`, `tabsFailed`,
+  `noTabsToRefresh`); the Vietnamese, Uzbek and Kazakh ones have not been read by anybody who speaks
+  the language
 - the labels `renameLinkGroupNamed` and `cannotLink`, in the five languages (the Kazakh, Uzbek and Vietnamese
   ones read by no speaker yet)
 
@@ -27,7 +40,9 @@ For a program built on dotab:
 
 - nothing to follow, but for a test or a script that types into `.dotab-link-control__rename`: press
   `.dotab-link-control__pen` first, and Enter to keep the name
-- a full dictionary of a program's own (`DotabAllLabels`) needs the two labels
+- nothing for the refresh unless it wants the button; `RefreshButton` is as it was. "The refresh of the tabs
+  in view" in `docs/adopting.md` says how to take it up, and what the CELLTRACE application would change
+- a full dictionary of a program's own (`DotabAllLabels`) needs the seven labels
 
 ## 4.6.0 (2026-12-28)
 

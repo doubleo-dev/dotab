@@ -155,6 +155,9 @@ export type { DecodeOptions, SessionStore, StorageLike } from './persistence.ts'
 export { resolveOpenIntent } from './openIntent.ts';
 export type { OpenIntent, OpenIntentOptions } from './openIntent.ts';
 
+export { refreshTabs, tabsInView } from './refresh.ts';
+export type { RefreshTab, RefreshTabsOptions, RefreshedTabs, TabRefreshResult } from './refresh.ts';
+
 export { createTopicBus, pageTopics } from './topics.ts';
 export type { TopicBus } from './topics.ts';
 

@@ -58,5 +58,11 @@ export const kk: DotabAllLabels = {
   renameLinkGroupNamed: '{group} атауын өзгерту',
   cannotLink: 'Алдыңғы қойындыны байланыстыру мүмкін емес',
   launcherEmpty: 'Ашатын ештеңе жоқ',
+  // These five are read by nobody who speaks the language yet.
+  refreshTabs: 'Көрініп тұрған қойындыларды жаңарту',
+  tabsRefreshed: 'Жаңартылған қойындылар: {count}.',
+  tabsHeld: 'Өңделіп жатқандықтан қалдырылған қойындылар: {count}.',
+  tabsFailed: 'Жаңартылмаған қойындылар: {count}.',
+  noTabsToRefresh: 'Жаңартатын қойынды жоқ.',
   linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };

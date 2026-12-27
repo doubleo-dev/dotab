@@ -58,5 +58,11 @@ export const uz: DotabAllLabels = {
   renameLinkGroupNamed: '{group} nomini o‘zgartirish',
   cannotLink: 'Oldingi varaqni bog‘lab bo‘lmaydi',
   launcherEmpty: 'Ochiladigan narsa yoʻq',
+  // These five are read by nobody who speaks the language yet.
+  refreshTabs: 'Koʻrinib turgan varaqlarni yangilash',
+  tabsRefreshed: 'Yangilangan varaqlar: {count}.',
+  tabsHeld: 'Tahrirlanayotgani uchun qoldirilgan varaqlar: {count}.',
+  tabsFailed: 'Yangilab boʻlmagan varaqlar: {count}.',
+  noTabsToRefresh: 'Yangilanadigan varaq yoʻq.',
   linkGroupNames: ['Qahrabo', 'Feruza', 'Binafsha', 'Och yashil', 'Pushti', 'Kulrang', 'Zangori', 'Marjon'],
 };

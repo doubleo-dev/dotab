@@ -68,13 +68,19 @@ export interface TabHandle<S = unknown, G = unknown> {
 }
 
 const TabContext = createContext<TabHandle | null>(null);
+/** The tab's id alone, for what must not render again whenever the tab's record changes. */
+const TabIdContext = createContext<string | null>(null);
 
 /**
  * Hands a surface its tab's handle. The desk mounts one around every tab body; a desk composed by
  * hand does the same.
  */
 export function TabProvider({ value, children }: { readonly value: TabHandle; readonly children: ReactNode }) {
-  return <TabContext.Provider value={value}>{children}</TabContext.Provider>;
+  return (
+    <TabIdContext.Provider value={value.tab.id}>
+      <TabContext.Provider value={value}>{children}</TabContext.Provider>
+    </TabIdContext.Provider>
+  );
 }
 
 /** The current tab's handle. Throws outside a tab body: a surface has no meaning without its tab. */
@@ -196,14 +202,27 @@ export function useAnnounce(): (...topics: readonly string[]) => void {
 export const REFRESH_TOPIC = 'dotab:refresh';
 
 /**
+ * The topic on which one tab is asked to read again: announced by a program's `RefreshTab` hook
+ * (`topics.announce(tabRefreshTopic(tab.id))`), it raises `useRefresh().generation` inside that tab alone.
+ */
+export function tabRefreshTopic(tabId: string): string {
+  return `${REFRESH_TOPIC}:${tabId}`;
+}
+
+/**
  * The global refresh: one counter the whole interface shares. The top bar's refresh button raises
  * it and every data call that depends on `generation` reads again, whatever tab or window it sits
  * in. A page that missed an event (a sleeping laptop, a lost stream) comes back current without a
  * reload of the browser, which would drop whatever the desk holds unsaved.
+ *
+ * Inside a tab the counter is raised too when that tab alone is asked to read again
+ * (`tabRefreshTopic`), so one dependency serves both.
  */
 export function useRefresh(): { readonly generation: number; readonly refresh: () => void } {
   const topics = useTopics();
-  const generation = useTopicVersion(REFRESH_TOPIC);
+  const tabId = useContext(TabIdContext);
+  const everywhere = useTopicVersion(REFRESH_TOPIC);
+  const here = useTopicVersion(tabId === null ? null : tabRefreshTopic(tabId));
   const refresh = useCallback(() => topics.announce(REFRESH_TOPIC), [topics]);
-  return { generation, refresh };
+  return { generation: everywhere + here, refresh };
 }

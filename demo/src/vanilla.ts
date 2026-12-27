@@ -1,6 +1,6 @@
 // The same desk in a page that is not a React program: the top bar is markup, the tabs' surfaces
 // are drawn with the DOM, and the theme is two plain functions.
-import { STACK_MEDIA_QUERY, applyTheme, mountDesk, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext, type TabHandle } from 'dotab/vanilla';
+import { STACK_MEDIA_QUERY, applyTheme, mountDesk, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext, type TabHandle, type TabRefreshResult } from 'dotab/vanilla';
 import { ko } from 'dotab/locales';
 import 'dotab/styles.css';
 import 'dotab/styles/base.css';
@@ -24,6 +24,9 @@ const calls = { mounted: 0, updated: 0, unmounted: 0 };
 
 /** Each open counter's own handle, as its surface was last told of it. */
 const tabs: Record<string, TabHandle<PlainState>> = {};
+
+/** The tabs asked to refresh, in turn, how often the page was told of a press, and what each tab answers when the checks say so. */
+const refreshes: { asked: string[]; pressed: number; answer: Record<string, TabRefreshResult | 'never'>; takes: number } = { asked: [], pressed: 0, answer: {}, takes: 0 };
 
 const countOf = (context: SurfaceContext<PlainState>): number => context.tab.tab.state?.count ?? 0;
 
@@ -96,7 +99,8 @@ const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   ...(['divide', 'headings'].includes(new URLSearchParams(window.location.search).get('narrow') ?? '') ? { narrowHeadings: true } : {}),
   ...(new URLSearchParams(window.location.search).get('narrow') === 'divide' ? { collapseQuery: null, stackQuery: STACK_MEDIA_QUERY } : {}),
   // `?outside=link`: the link control stands once, in the bar; `?outside=dot`: as a dot there.
-  outside: search.has('outside') ? { link: document.getElementById('link-place') } : undefined,
+  // The bar's last button refreshes the tabs in view.
+  outside: { link: search.has('outside') ? document.getElementById('link-place') : null, refresh: document.getElementById('refresh') },
   // `?address=on`: a counter has an address, which says its count as it is when it is asked for; the page
   // about it has none. `?address=throws`: the program's own function fails.
   ...(search.has('address') ? {
@@ -108,6 +112,18 @@ const desk = mountDesk<PlainState>(document.getElementById('desk')!, {
   settings: (asked === 'plum' ? plum : asked === 'dots' ? dots : asked === 'harbour' ? harbour : undefined) as DotabSettingsFile | undefined,
   locale: search.get('locale') ?? undefined,
   labels: search.get('locale') === 'ko' ? ko : undefined,
+  // How a tab is refreshed by that button; `?refresh=none`: a page that says of no tab how
+  // it is refreshed, and so has no button.
+  onRefresh: () => {
+    refreshes.pressed += 1;
+  },
+  refreshTab: search.get('refresh') === 'none' ? undefined : async (tab) => {
+    refreshes.asked.push(tab.id);
+    await new Promise((done) => setTimeout(done, refreshes.takes));
+    const answer = refreshes.answer[tab.id];
+    if (answer === 'failed') throw new Error('the demo was told to fail');
+    return answer === 'never' ? new Promise(() => {}) : answer;
+  },
   // A counter links with others from its window's heading; a new group starts from its count.
   linkControl: (tab) => (tab.typeId === 'counter' ? { scope: null, shared: () => ({ count: tab.state?.count ?? 0 }) } : null),
 });
@@ -123,4 +139,4 @@ document.getElementById('open-counter')!.addEventListener('click', () => desk.ac
 document.getElementById('theme')!.addEventListener('click', () => toggleTheme(THEME));
 
 // For the page's checks: the desk, what its surfaces were told, and the counters' own handles.
-Object.assign(window, { plainDemo: { desk, calls, tabs } });
+Object.assign(window, { plainDemo: { desk, calls, tabs, refreshes } });

@@ -3997,6 +3997,110 @@ const suites = {
     }
   },
 
+  /* ── The tabs in view read again ───────────────────────────────────────────────────────── */
+  async refresh() {
+    const page = await open('/vanilla.html', { width: 1440, height: 900 });
+    const BUTTON = `document.querySelector('[data-testid="dotab-refresh-tabs"]')`;
+    const SAID = `document.querySelector('.dotab-refresh-tabs__said')`;
+    const idle = () => page.waitFor('the button to rest', `!${BUTTON}.hasAttribute('aria-busy')`);
+    /** Presses, waits for the end, and answers which tabs were asked and what is said. */
+    async function press() {
+      await page.evaluate(`plainDemo.refreshes.asked.length = 0; ${BUTTON}.click()`);
+      await page.waitFor('the button to be busy', `${BUTTON}.getAttribute('aria-busy') === 'true'`);
+      await idle();
+      return page.evaluate(`({ asked: [...plainDemo.refreshes.asked].sort(), said: ${SAID}.textContent })`);
+    }
+
+    rec.check('refresh.none', 'a desk that shows no tab says so', (await press()).said === 'No tab to refresh.');
+    await page.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    await page.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    const seen = [];
+    for (let count = 1; count <= 3; count += 1) {
+      if (count > 1) await page.evaluate(`plainDemo.desk.actions.splitWindowWithTab({ windowId: dt.windows().at(-1).id, direction: 'row', typeId: 'counter' })`);
+      await page.frames();
+      const fronts = (await windows(page)).map((w) => w.active).sort();
+      seen.push({ fronts, ...(await press()) });
+    }
+    rec.check('refresh.in-view', 'one, two and three windows: the tab in front of each is asked once, the tab behind another never, and how many is said',
+      seen.every((s, at) => s.fronts.length === at + 1 && same(s.asked, s.fronts) && s.said === `Tabs refreshed: ${at + 1}.`), seen);
+    rec.check('refresh.page-told', 'the page is told of each press once, for what it shows outside the tabs', await page.evaluate('plainDemo.refreshes.pressed') === 4);
+
+    const [one, two, three] = seen[2].fronts;
+    await page.evaluate(`Object.assign(plainDemo.refreshes.answer, { ${JSON.stringify(one)}: 'held', ${JSON.stringify(two)}: 'failed' })`);
+    const mixed = await press();
+    rec.check('refresh.mixed', 'a tab held back and one that fails keep no other from being read, and each is said',
+      mixed.asked.length === 3 && mixed.said === 'Tabs refreshed: 1. Left as they are, being edited: 1. Could not be refreshed: 1.', { mixed, three });
+    const told = await page.evaluate(`plainDemo.desk.refreshTabsInView()`);
+    rec.check('refresh.command', 'the command without the button answers the tabs by what became of them', same(told, { refreshed: [three], held: [one], failed: [two] }), told);
+
+    // Busy: a second press, by the pointer and by the keyboard, starts nothing; the focus stays.
+    await page.evaluate(`plainDemo.refreshes.takes = 1200; plainDemo.refreshes.asked.length = 0; ${BUTTON}.focus()`);
+    await page.press('Enter');
+    await page.waitFor('the button to be busy', `${BUTTON}.getAttribute('aria-busy') === 'true'`);
+    const at = await page.evaluate(`dt.box(${BUTTON})`);
+    await page.mouse('mousePressed', at.x + 16, at.y + 16);
+    await page.mouse('mouseReleased', at.x + 16, at.y + 16);
+    await page.press('Enter');
+    const TURN = `getComputedStyle(document.querySelector('.dotab-refresh-tabs__glyph')).animationName`;
+    const busy = await page.evaluate(`({ asked: plainDemo.refreshes.asked.length, off: ${BUTTON}.getAttribute('aria-disabled'), title: ${BUTTON}.title, said: ${SAID}.textContent, turns: ${TURN} })`);
+    await page.reducedMotion(true);
+    const still = await page.evaluate(TURN);
+    await page.reducedMotion(false);
+    await idle();
+    const after = await page.evaluate(`({ asked: plainDemo.refreshes.asked.length, focused: document.activeElement === ${BUTTON}, turns: ${TURN}, off: ${BUTTON}.getAttribute('aria-disabled') })`);
+    rec.check('refresh.busy', 'while the tabs read the button is busy, says nothing yet and takes no second press, and it keeps the focus',
+      same([busy.asked, busy.off, busy.title, busy.said, after.asked, after.focused, after.off], [3, 'true', 'Refreshing…', '', 3, true, null]), { busy, after });
+    rec.check('refresh.motion', 'its glyph turns meanwhile, and stands still for somebody who asked for less motion',
+      busy.turns === 'dotab-turn' && still === 'none' && after.turns === 'none', { busy: busy.turns, still, after: after.turns });
+
+    const line = await page.evaluate(`(() => { const s = ${SAID}, b = s.getBoundingClientRect(); const under = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return { role: s.getAttribute('role'), inside: b.left >= 0 && b.right <= innerWidth, below: b.top >= ${BUTTON}.getBoundingClientRect().bottom, takesNoPress: under !== s, bar: dt.box(document.querySelector('.dotab-topbar')).h }; })()`);
+    rec.check('refresh.line', 'the line stands under the button inside the page, takes no press and leaves the bar as high as it was',
+      same(line, { role: 'status', inside: true, below: true, takesNoPress: true, bar: 48 }), line);
+    rec.check('refresh.line-goes', 'and goes by itself', await page.settles(`${SAID}.textContent === ''`, 8000));
+
+    // Collapsed, the desk shows one tab.
+    await page.evaluate(`plainDemo.refreshes.takes = 0; plainDemo.refreshes.answer = {}`);
+    await page.viewport(600, 800);
+    const collapsed = await press();
+    rec.check('refresh.collapsed', 'a collapsed desk shows one tab, and that one alone is read',
+      same(collapsed.asked, [await page.evaluate(`plainDemo.desk.getSession().focusedTabId`)]) && collapsed.said === 'Tabs refreshed: 1.', collapsed);
+    quiet(page, 'refresh');
+    await page.close();
+
+    const without = await open('/vanilla.html?refresh=none');
+    rec.check('refresh.no-hook', 'a page that says of no tab how it is refreshed has no button',
+      await without.evaluate(`document.querySelector('#refresh').childElementCount`) === 0
+        && same(await without.evaluate(`plainDemo.desk.refreshTabsInView()`), { refreshed: [], held: [], failed: [] }));
+    await without.close();
+
+    const korean = await open('/vanilla.html?locale=ko');
+    const name = await korean.accessibleName(BUTTON);
+    rec.check('refresh.label', 'the button is named in the desk\'s language', name === '보이는 탭 새로 고침', name);
+    await korean.close();
+
+    // A React program: the button on its bar, each tab asked by a topic of its own.
+    const react = await open('/?refresh=view');
+    const reads = `document.querySelector('[data-testid="tasks-reads"]').textContent`;
+    const tasksId = await react.evaluate(`dt.tabId('Tasks')`);
+    const was = await react.evaluate(reads);
+    await react.evaluate(`${BUTTON}.click()`);
+    const again = await react.settles(`${reads} !== ${JSON.stringify(was)}`);
+    await react.waitFor('the button to rest', `!${BUTTON}.hasAttribute('aria-busy')`);
+    const front = await react.evaluate(`({ now: ${reads}, said: ${SAID}.textContent, last: [...document.querySelector('.dotab-topbar').children].at(-1).className, told: demoLog.refreshes })`);
+    rec.check('refresh.react', 'in a React program the button stands last on the bar and a tab in view reads again on the topic of its own',
+      again && front.said === 'Tabs refreshed: 3.' && front.last === 'dotab-refresh-tabs' && front.told === 1, front);
+    // Behind another tab of its window the list is not asked.
+    await react.evaluate(`dt.windowOf(${JSON.stringify(tasksId)}).querySelector('.dotab-launcher__toggle').click()`);
+    await react.waitFor('the launcher', `!!document.querySelector('.dotab-launcher__menu [data-tab-type="controls"]')`);
+    await react.evaluate(`document.querySelector('.dotab-launcher__menu [data-tab-type="controls"]').click()`);
+    await react.waitFor('the list behind another tab', `dt.body(${JSON.stringify(tasksId)}).hidden`);
+    await react.evaluate(`${BUTTON}.click()`);
+    await sleep(1100);
+    rec.check('refresh.react-hidden', 'and not while it stands behind another', await react.evaluate(reads) === front.now, { was: front.now, now: await react.evaluate(reads) });
+    quiet(react, 'refresh.react');
+    await react.close();
+  },
+
   /* ── The same desk in a page with no React of its own ──────────────────────────────────── */
   async plain() {
     const page = await open('/vanilla.html');
