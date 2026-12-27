@@ -50,6 +50,11 @@ export const vi: DotabAllLabels = {
   heightenWindow: 'Cao hơn',
   shortenWindow: 'Thấp hơn',
   resizeWindow: 'Kích thước của {window}',
+  copyAddress: 'Sao chép địa chỉ',
+  copyAddressOf: 'Sao chép địa chỉ của {tab}',
+  addressCopied: 'Đã sao chép địa chỉ',
+  addressNotCopied: 'Không sao chép được địa chỉ. Hãy sao chép tại đây:',
+  address: 'Địa chỉ',
   launcherEmpty: 'Không có gì để mở',
   linkGroupNames: ['Hổ phách', 'Lục lam', 'Tím', 'Xanh chanh', 'Hồng', 'Xám', 'Xanh mòng két', 'San hô'],
 };

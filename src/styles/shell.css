@@ -603,8 +603,10 @@ a.dotab-topbar__identity {
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  /* The height of the line along the top of a tab (a pixel more on a linked tab in front). */
-  --dotab-tab-line: 2px;
+  /* What stands above a tab's name and marks: the line along the tab's top, 2 pixels (one more on a
+     linked tab in front), and a pixel for the letters, whose ink is higher than the middle of their line. */
+  --dotab-tab-line: 3px;
+  font-size: var(--dotab-tab-name-size);
 }
 .dotab-tab-strip::-webkit-scrollbar {
   display: none;
@@ -671,7 +673,7 @@ a.dotab-topbar__identity {
   align-self: stretch;
   /* The line along a tab's top is no room of the name's: the glyph, the name and the close mark stand
      in the middle of what is under it, on one line in every tab, with a line or without. */
-  padding: var(--dotab-tab-line) 4px 0 8px;
+  padding: var(--dotab-tab-line) 0 0 6px;
   white-space: nowrap;
 }
 .dotab-tab-strip__tab--active .dotab-tab-strip__select {
@@ -739,7 +741,7 @@ a.dotab-topbar__identity {
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: 0.02em;
-  padding: 1px 4px;
+  padding: 0 3px;
   border-radius: var(--dotab-radius);
   background: var(--dotab-bg-panel-muted);
   border: 1px solid var(--dotab-border);
@@ -757,20 +759,97 @@ a.dotab-topbar__identity {
 .dotab-tab-bar--measured .dotab-tab-strip__tab:not(.dotab-tab-strip__tab--active) {
   flex-basis: 0;
 }
-/* At least 24 by 24 pixels for the pointer, beside the tab's own button and never inside it. */
+/* Beside the copy button it takes what is left to the tab's edge; on a tab without one it has 24 pixels. */
 .dotab-tab-strip__close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   align-self: stretch;
-  min-width: 24px;
+  flex: none;
+  width: 24px;
   min-height: 24px;
-  margin-right: 2px;
   background: none;
   border: none;
   color: var(--dotab-text-faint);
   cursor: pointer;
-  padding: var(--dotab-tab-line) 4px 0;
+  padding: var(--dotab-tab-line) 0 0;
+}
+.dotab-tab-strip:not(.dotab-tab-strip--no-copy) .dotab-tab-strip__copy + .dotab-tab-strip__close {
+  justify-content: flex-start;
+  width: 15px;
+  padding-left: 3px;
+}
+/* The button that copies a tab's address, on every tab that has one, before the close mark and in the inks of
+   that mark. The strip of a narrow heading without the room for it on all its tabs has it on none
+   (`--no-copy`), and the menus alone do.
+   Every gap is meant from ink to ink: 4 pixels from the name's last letter to the copy mark (3.25 here, a
+   letter having most of a pixel of its own beside it), 6 from there to the close mark and 6 to the tab's
+   edge, as from its other edge to the glyph. The two buttons share that room, the border midway between
+   the marks: there is not 24 pixels for each, and neither lies over a letter or another tab. What they do, the
+   tab's menu does too. */
+.dotab-tab-strip__copy {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  flex: none;
+  box-sizing: border-box;
+  width: 15.25px;
+  padding: var(--dotab-tab-line) 0 0 3.25px;
+  background: none;
+  border: none;
+  color: var(--dotab-text-faint);
+  cursor: pointer;
+}
+.dotab-tab-strip--no-copy .dotab-tab-strip__copy {
+  display: none;
+}
+.dotab-tab-strip__tab--linked .dotab-tab-strip__copy {
+  color: var(--dotab-text-muted);
+}
+.dotab-tab-strip__tab--active .dotab-tab-strip__copy {
+  color: var(--dotab-text);
+}
+/* Whole pixels wide, so that a browser that sets them on whole pixels moves both alike. */
+.dotab-tab-strip__copy-mark,
+.dotab-tab-strip__close-mark {
+  flex: none;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+.dotab-tab-strip__copy-mark {
+  width: 9px;
+  height: 10.2px;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+.dotab-tab-strip__close-mark {
+  width: 6px;
+  height: 6px;
+  stroke-width: 1.1;
+}
+.dotab-tab-strip__tab .dotab-tab-strip__copy:hover,
+.dotab-tab-strip__tab .dotab-tab-strip__copy--done {
+  color: var(--dotab-accent-strong);
+}
+.dotab-tab-strip__copy--done .dotab-tab-strip__copy-mark {
+  stroke-width: 2;
+}
+.dotab-tab-strip__copy:focus-visible {
+  outline: 2px solid var(--dotab-accent-strong);
+  outline-offset: -2px;
+}
+/* Under a finger the drawing is the same, and the border between the two stands close to the close mark: a
+   tab closed by mistake is the costly slip. */
+@media (pointer: coarse) {
+  .dotab-tab-strip__copy {
+    width: 16.25px;
+  }
+  .dotab-tab-strip:not(.dotab-tab-strip--no-copy) .dotab-tab-strip__copy + .dotab-tab-strip__close {
+    width: 14px;
+    padding-left: 2px;
+  }
 }
 /* On a group's tint the faint ink falls under 4.5:1: a linked tab's close mark takes the muted one. */
 .dotab-tab-strip__tab--linked .dotab-tab-strip__close {
@@ -952,6 +1031,42 @@ a.dotab-topbar__identity {
   border-radius: var(--dotab-radius);
   padding: 3px 6px;
   font-size: 12.5px;
+}
+
+/* What the desk says of a copied address, for a screen reader, and the note where no button shows it. */
+.dotab-desk__said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.dotab-note {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: calc(100vw - 16px);
+  padding: 6px 10px;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border);
+  border-radius: var(--dotab-radius);
+  box-shadow: var(--dotab-shadow-menu);
+  color: var(--dotab-text);
+  font-family: var(--dotab-font-sans);
+  font-size: 13px;
+}
+.dotab-note__address {
+  width: 22rem;
+  max-width: 100%;
+  padding: 3px 6px;
+  background: var(--dotab-bg-panel);
+  border: 1px solid var(--dotab-border-field);
+  border-radius: var(--dotab-radius);
+  color: var(--dotab-text);
+  font: inherit;
 }
 
 /* ── A menu of the desk ───────────────────────────────────────────────────────────────────── */

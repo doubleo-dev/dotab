@@ -73,6 +73,8 @@ export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskPro
    * change reaches `subscribe` as any other.
    */
   readonly linkControl?: (tab: TabRecord<S>) => HeadingLinkControl<G> | null | undefined;
+  /** The address that opens a tab, for the button that copies it; see `DeskProps.tabAddress`. */
+  readonly tabAddress?: (tab: TabRecord<S>) => string | null | undefined;
   /**
    * A launcher of the page's own entries in place of the tab types, on every window's "+" and in
    * an empty window: `onChoose(entry, { windowId })` is told which entry was chosen in which
@@ -178,6 +180,7 @@ export function mountDesk<S = unknown, G = unknown>(container: HTMLElement, opti
           offers={offers ? (type) => offers(plain.get(type.id)!) : undefined}
           linkControl={options.linkControl as DeskProps['linkControl']}
           launcher={options.launcher}
+          tabAddress={options.tabAddress as DeskProps['tabAddress']}
         />
       </DotabProvider>,
     );

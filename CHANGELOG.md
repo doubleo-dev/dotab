@@ -5,6 +5,47 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.5.0 (unreleased)
+
+A button copies the address of a tab.
+
+Added or changed:
+
+- `tabAddress`, on `Desk` and `mountDesk`: the address that opens a tab, or `null` for a tab without one.
+  Each tab with an address then carries a button before its close mark that copies it, a tab behind without
+  coming forward, and a tab's menu, and the menu of a window with a narrow heading, the entry
+  `copy-address`. A narrow heading without room for the button on every tab has it on none, and the entries
+  only. The clipboard API is used where there is one, else the browser's copy command, so it works over
+  plain HTTP; where neither does, the address is shown, selected, to be copied by hand. What became of it is
+  said once to a screen reader, and shown on the button for two seconds. A press within half a second of a
+  button's coming to stand where it is, as the second of a double press on a tab's name may be, copies nothing.
+  From the keyboard the arrows go from tab to tab as before, and Tab from the tab they are on to its button
+- `--dotab-tab-name-size`, `13px`: a tab's name is a little smaller than the page's text (it was 14 pixels), and
+  its floor with it (104 pixels, it was 112). A heading is 24 pixels high above its rule with a mouse and 26
+  under a finger (they were 26 and 28)
+- the marks of a tab stand close, measured from ink to ink: about 4 pixels from the name to the copy mark, 6 to the
+  close mark, 6 to the tab's edge, and 6 from its other edge to the glyph. The close mark is a drawing in place
+  of the letter "×". **Beside a copy button it is 15 pixels wide to press, and the button as much**, less
+  than the 24 of every other control: a tab's menu, Delete and the middle button do the same. Under a finger
+  a tap from 8 pixels left of the copy mark's middle to 8 right of it copies, and one 10 right of it closes the
+  tab; dotab goes by where the finger was, since a browser may give a tap to the mark beside it: one at the very
+  start of a tab no longer closes the tab before it either, nor does the second press of a double one on a
+  name close the tab whose mark came under it (marks pressed one after another in one place close as before). A tab without a
+  copy button keeps its 24 pixels
+- the labels `copyAddress`, `copyAddressOf`, `addressCopied`, `addressNotCopied` and `address`, in the five languages. The
+  Kazakh, Uzbek and Vietnamese ones are translations that no speaker has read yet
+
+For a program built on dotab:
+
+- nothing to follow: without `tabAddress` a desk is drawn as with 4.4.0
+- with it, `tabAddress` is called while the desk renders and again at the press, so it must be pure and
+  cheap; each tab is wider by the button, so a strip is full, and scrolls, sooner; the button of the tab the arrows
+  are on is a stop of the Tab key after it
+- a sheet or a test that counts on a heading of 27 or 29 pixels finds 25 or 27; a program that wants the
+  earlier name sets `--dotab-tab-name-size: 14px`, and `--dotab-window-header-height` for its room
+- a test that finds the close mark by its text finds none: its class, or its `aria-label`, is what to go by
+- a full dictionary of a program's own (`DotabAllLabels`) needs the five labels; a partial one is as good as before
+
 ## 4.4.0 (2026-12-27)
 
 A division made for an item beside its list follows the shape of its room and no longer turns

@@ -50,6 +50,11 @@ export const uz: DotabAllLabels = {
   heightenWindow: 'Balandroq qilish',
   shortenWindow: 'Pastroq qilish',
   resizeWindow: '{window} oʻlchami',
+  copyAddress: 'Manzilni nusxalash',
+  copyAddressOf: '{tab} manzilini nusxalash',
+  addressCopied: 'Manzil nusxalandi',
+  addressNotCopied: 'Manzilni nusxalab bo‘lmadi. Shu yerdan nusxalang:',
+  address: 'Manzil',
   launcherEmpty: 'Ochiladigan narsa yoʻq',
   linkGroupNames: ['Qahrabo', 'Feruza', 'Binafsha', 'Och yashil', 'Pushti', 'Kulrang', 'Zangori', 'Marjon'],
 };
