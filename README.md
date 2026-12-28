@@ -362,9 +362,11 @@ const entries = () => [{ id: 'new', label: 'New project', shortcut: 'n' }];     
 A key is what `KeyboardEvent.key` gives, a letter in either case. A tab type takes a `shortcut` too.
 The entries' own keys are given out before the rule's; of two entries with one key the first in the
 order drawn has it and the other shows none. The keys the launcher uses itself (the arrows, Home, End,
-Enter, Space, Escape, Tab) cannot be given. A key goes before the typed letters that find an entry by its
+Enter, Space, Escape, Tab) cannot be given. A key pressed by itself goes before the letters that find an entry by its
 name, and is never taken with Ctrl, Alt or the command key, held down, or while an input method composes.
-A Latin letter is heard only from a keyboard that types Latin letters at that moment; a figure from any.
+Right after typed letters that led to an entry (within 0.7 seconds) a key is one more letter of the name.
+A key is the character the keyboard types at that moment: a Latin letter is not heard while a Korean layout is
+on, and where figures stand behind Shift, as on a French keyboard, 1 to 9 are pressed with Shift or on the number pad.
 
 ### Without React
 

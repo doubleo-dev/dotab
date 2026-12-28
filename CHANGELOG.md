@@ -25,8 +25,10 @@ For a program built on dotab:
 - its launcher shows 1 to 9 and takes them without its doing anything; `launcherShortcuts: false` leaves it as it was
 - a key is what `KeyboardEvent.key` gives, a letter in either case; the keys the launcher uses itself (the arrows,
   Home, End, Enter, Space, Escape, Tab) cannot be given; of two entries with one key the first in the order drawn has it
-- a key goes before the typed letters that find an entry by its name: a program whose names begin with figures, or that
-  gives letters as keys, can no longer find an entry by typing those
+- a key pressed by itself goes before the typed letters that find an entry by its name: a program whose names begin with
+  figures, or that gives letters as keys, can no longer find an entry by typing those first. Within 0.7 seconds of a
+  letter that led to an entry a key is one more letter of the name, and chooses nothing
+- a key is the character typed: a keyboard whose figures stand behind Shift gives 1 to 9 with Shift
 - the text content of an entry's element ends in its key: read `.dotab-launcher__label` for the name. The key is
   hidden from a screen reader, which is told it by `aria-keyshortcuts`
 - the hint is not drawn where the pointer is a finger

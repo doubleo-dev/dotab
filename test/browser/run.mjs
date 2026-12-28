@@ -157,6 +157,32 @@ const suites = {
     quiet(page, 'keys');
     await page.close();
 
+    const figures = await open('/?launcher=figures');
+    const showing = "document.querySelector('body > .dotab-launcher__menu') !== null";
+    await figures.evaluate(`window.heard = []; addEventListener('keydown', (e) => heard.push(e.key)); ${plus}.focus(); ${plus}.click()`);
+    await figures.waitFor('the menu', showing);
+    rec.check('keys.twice', 'one entry listed twice shows the key of each of its places', same((await read(figures)).map((e) => e[1]), ['1', '2', '3', '4', '5']), await read(figures));
+    const focus = "document.activeElement?.dataset.entryId ?? null";
+    // Both within the time letters are read together.
+    const typed = (...keys) => figures.evaluate(`(() => { for (const key of ${JSON.stringify(keys)}) document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); return ${focus}; })()`);
+    const named = [await typed('a', '3')];
+    await sleep(800);
+    named.push(await typed('p', '2', '6'));
+    rec.check('keys.in-a-name', 'a figure right after letters that led to an entry is of its name, and opens no entry', same(named, ['a3', 'plan']) && await figures.evaluate(showing) && same(await chosen(figures), []), { named, chosen: await chosen(figures) });
+    await sleep(800);
+    await figures.press('2');
+    rec.check('keys.alone', 'the same figure by itself opens its entry', same(await chosen(figures), ['a1']) && await figures.settles(`!(${showing})`), await chosen(figures));
+    const spot = await figures.evaluate(`${plus}.getBoundingClientRect().toJSON()`);
+    await figures.mouse('mousePressed', spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await figures.mouse('mouseReleased', spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await figures.waitFor('the menu', showing);
+    await figures.evaluate('heard.length = 0');
+    await figures.press('9');
+    await figures.press('5');
+    rec.check('keys.no-further', "a key taken on the \"+\" goes no further to the program's page; one no entry has does", same(await figures.evaluate('heard'), ['9']) && same(await chosen(figures), ['a1', 'plan']), [await figures.evaluate('heard'), await chosen(figures)]);
+    quiet(figures, 'keys.figures');
+    await figures.close();
+
     const letters = await open('/?keys=letters');
     await letters.evaluate(`${plus}.click()`);
     await letters.waitFor('the menu', 'dt.menu() !== null');
