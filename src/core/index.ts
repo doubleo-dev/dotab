@@ -168,3 +168,4 @@ export { tabFullName, tabTitle } from './tabTitle.ts';
 export type { TabTitle } from './tabTitle.ts';
 
 export { sameValue } from './equality.ts';
+export { typedLauncherEntry } from './typed.ts';

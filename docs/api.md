@@ -182,6 +182,10 @@ The model: plain data and pure functions, with no React and no DOM.
 - **`pageTopics()`** (function): The page's own bus: the one every provider uses unless it is handed another, and everything outside a provider too. Code that is no component announces here (a handler of the server's events, say: `pageTopics().announce('tasks')`), and every tab that reads the topic reads again, in whichever desk of the page it sits.
 - **`TopicBus`** (interface): Counts how often each topic was announced and tells its listeners of every announcement.
 
+### `src/core/typed.ts`
+
+- **`typedLauncherEntry(labels, at, typed)`** (function): Where the letters typed in a list (the launcher's, a dropdown's) lead: the place in `labels` (in the order seen) of the next one that begins with them after `at`, the place that has the focus (-1 for none), round the end; -1 for no match. One letter, or the same one again and again, goes on to the next match; more letters keep the place they already match.
+
 ### `src/core/windowTree.ts`
 
 - **`addTabToWindow(root, windowId, tabId, index)`** (function): Adds `tabId` to window `windowId` at `index` (the strip's end by default) and makes it the window's active tab. A no-op (same reference) if the window is missing or already holds the tab.
