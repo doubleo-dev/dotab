@@ -203,7 +203,7 @@ const suites = {
     const focused = await state();
     await page.evaluate('kind.disabled = true');
     await page.frames();
-    const off = await page.evaluate('button().disabled');
+    const off = await page.evaluate("(() => { const label = kind.closest('label'); label.classList.add('dotab-field'); const unseen = getComputedStyle(kind).opacity === '0'; label.classList.remove('dotab-field'); return button().disabled && unseen; })()");
     await page.evaluate('kind.disabled = false; kind.form.reset()');
     await sleep(50);
     rec.check('selects.truth', 'what a script does to the select shows: its value, its options, its focus, its state, its form put back',
@@ -295,6 +295,26 @@ const suites = {
     const native = await page.evaluate("dt.all('select').filter((s) => !s.classList.contains('dotab-select__native') && s !== kind).length");
     rec.check('selects.own', 'dotab draws no select of the browser itself', native === 0, native);
     quiet(page, 'selects');
+    await page.close();
+  },
+
+  /* ── The rows of the lists under a finger ───────────────────────────────────────────────── */
+  async rows() {
+    const page = await chrome.newPage({ width: 1200, height: 900, touch: true });
+    await page.navigate(demo.base + '/');
+    const heights = (selector) => page.evaluate(`[...new Set(dt.all(${JSON.stringify(selector)}).map((row) => Math.round(row.getBoundingClientRect().height)))]`);
+    const [left] = await windows(page);
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    const launcher = await heights('.dotab-launcher__entry');
+    await page.press('Escape');
+    await page.evaluate(`document.querySelector('.dotab-window[data-window-id="${left.id}"] .dotab-window__drag-handle').click()`);
+    await page.waitFor("the window's menu", "!!document.querySelector('.dotab-menu')");
+    const menu = await heights('.dotab-menu__item');
+    await page.press('Escape');
+    await page.evaluate("document.querySelector('.dotab-topbar .dotab-select__button').click()");
+    const dropdown = await heights('.dotab-select__option');
+    rec.check('rows.touch', 'under a finger no row of a list is lower than it was: 31 in the launcher, 29 in a menu; 40 in a dropdown', Math.min(...launcher) >= 31 && Math.min(...menu) >= 29 && Math.min(...dropdown) >= 40, { launcher, menu, dropdown });
     await page.close();
   },
 

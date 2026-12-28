@@ -16,8 +16,9 @@
 .dotab-select > * {
   grid-area: 1 / 1;
 }
+/* Unseen whatever a sheet says of a select, one that is disabled say. */
 .dotab-select > .dotab-select__native {
-  opacity: 0;
+  opacity: 0 !important;
   pointer-events: none;
 }
 .dotab-select__button {
