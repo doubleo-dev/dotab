@@ -17,6 +17,7 @@ Added or changed:
   `<select>` drawn so
 - the select stays in the document as the one truth: its value, form, validation, label, options, `input` and `change`.
   It keeps its place and size, unseen and out of the tab order, with a button over it that opens a listbox in the top layer
+- a choice the form refuses is said in the browser's own words under the control, in the page's flow, until it is made
 - a sheet of its own, `dotab/styles/select.css`, which `dotab/styles.css` holds
 - dotab's own selects (the file viewer's zoom, the link control, `TopBarSelect`, `LocaleSwitch`) are drawn so
 - `--dotab-list-type` (13px) and `--dotab-list-row` (27px): the type and the least row of every list that opens. The type

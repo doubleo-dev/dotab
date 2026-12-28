@@ -211,7 +211,12 @@ const suites = {
     await page.evaluate("document.querySelector('#host [type=submit]').click()");
     await page.frames();
     const refused = { ...await state(), said: await page.evaluate("(() => { const s = document.querySelector('.dotab-select__said'); return s && { words: s.textContent === kind.validationMessage && s.textContent !== '', under: Math.abs(dt.box(s).y - dt.box(button()).y - dt.box(button()).h) <= 6 }; })()") };
-    await page.evaluate("kind.value = 'c'; document.querySelector('#host [type=submit]').click()");
+    const told = await page.evaluate("(() => { const s = document.querySelector('.dotab-select__said'), b = button(); return [b.getAttribute('aria-invalid'), (b.getAttribute('aria-describedby') ?? '').split(' ').includes(s.id), document.elementFromPoint(dt.box(s).x + 3, dt.box(s).y + 8)?.closest('button') === null]; })()");
+    await page.evaluate('button().focus()');
+    await press('c');
+    rec.check('selects.refusal', "a refused control is told as invalid and described by the words, which stand over nothing; a letter that chooses takes them away",
+      same(told, ['true', true, true]) && await page.evaluate("kind.value !== '' ? !document.querySelector('.dotab-select__said') && !button().hasAttribute('aria-invalid') && !button().hasAttribute('aria-describedby') : 'the letter chose nothing'") === true, told);
+    await page.evaluate("heard.length = 0; kind.value = 'c'; document.querySelector('#host [type=submit]').click()");
     rec.check('selects.form', 'the form is refused while the choice is missing, the keyboard on it and the browser\'s words under it, and sent with it', refused.focus && refused.said?.words && refused.said.under && same(await heard(), ['submit c']), refused);
 
     // A long list: pages, and nothing behind it moves by any key.
@@ -226,6 +231,12 @@ const suites = {
     await press('ArrowRight', 'ArrowLeft');
     await page.evaluate("for (const key of ['PageDown', 'End', 'ArrowDown']) document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true }))");
     rec.check('selects.pages', 'PageDown and PageUp go by a page of options, and no key moves what is behind the list', down > 3 && back === down && await page.evaluate("document.querySelector('#tall').scrollTop === 0 && !!list()"), { down, back });
+    await press('Escape');
+    await page.evaluate("document.querySelector('#tall').scrollTop = 600");
+    await page.frames();
+    await press('ArrowDown');
+    await page.frames(); await page.frames();
+    rec.check('selects.back-in-view', 'scrolled away with the keyboard on it, a control comes into view as a key opens it', await page.evaluate("!!list() && document.querySelector('#tall').scrollTop < 60"));
     await page.evaluate("document.querySelector('#tall').style.display = 'none'");
     await page.frames(); await page.frames();
     rec.check('selects.out-of-sight', 'a button taken out of sight takes its list along', await page.evaluate('!list()'));

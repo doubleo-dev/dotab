@@ -87,23 +87,18 @@
   border-radius: var(--dotab-radius);
   box-shadow: var(--dotab-shadow-menu);
 }
-/* The browser's words for a choice that is missing. */
-.dotab-select__said {
-  position: fixed;
-  inset: auto;
-  z-index: 60;
-  box-sizing: border-box;
-  max-width: min(20rem, calc(100vw - 8px));
-  margin: 4px 0 0;
-  padding: 6px 10px;
-  font-family: var(--dotab-font-sans);
-  font-size: var(--dotab-list-type);
+/* The browser's words for a choice that is missing: under the button and no wider, in the page's own flow,
+   so that they stand over nothing. */
+.dotab-select > .dotab-select__said {
+  grid-area: 2 / 1;
+  width: 0;
+  min-width: 100%;
+  padding-top: 3px;
+  font-size: 12px;
   line-height: 1.35;
-  color: var(--dotab-text);
-  background: var(--dotab-bg-raised);
-  border: 1px solid var(--dotab-danger);
-  border-radius: var(--dotab-radius);
-  box-shadow: var(--dotab-shadow-menu);
+  white-space: normal;
+  color: var(--dotab-danger);
+  pointer-events: none;
 }
 .dotab-select__option {
   display: flex;
@@ -149,7 +144,7 @@
 @media print {
   /* Its value alone, whatever a program's own sheet draws the button with. */
   .dotab-select__list,
-  .dotab-select__said,
+  .dotab-select > .dotab-select__said,
   .dotab-select > .dotab-select__button::after {
     display: none;
   }

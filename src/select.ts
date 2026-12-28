@@ -125,8 +125,10 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     else button.removeAttribute('aria-label');
     if (called === null && named !== '') button.setAttribute('aria-labelledby', named);
     else button.removeAttribute('aria-labelledby');
+    if (said !== null && (!select.willValidate || select.validity.valid)) unsay();
     for (const name of ['title', 'aria-describedby', 'aria-invalid'] as const) {
-      const value = select.getAttribute(name);
+      const own = select.getAttribute(name);
+      const value = said === null || name === 'title' ? own : name === 'aria-invalid' ? 'true' : [own, said.id].filter(Boolean).join(' ');
       if (value === null) button.removeAttribute(name);
       else button.setAttribute(name, value);
     }
@@ -218,8 +220,9 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   function open(): void {
     if (list !== null || button.disabled) return;
     closeOpen?.(false);
-    unsay();
     sync();
+    // Worked by its keys while it is scrolled away, it comes back into view, as the browser's own does.
+    if (!inView()) button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     // A press of a finger gives a button the keyboard in no browser of a phone; the list goes with it.
     if (document.activeElement !== button) button.focus({ preventScroll: true });
     const menu = document.createElement('div');
@@ -315,27 +318,22 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   /** The keyboard gone from the button: to another control, another tab, a dialog. */
   function onBlur(): void {
     close(false);
-    unsay();
   }
 
-  /** The browser's refusal in the browser's words, under the button: its own bubble goes with the focus, which the button has. */
+  /**
+   * The browser's refusal in the browser's words, in the page under the button, which they push down
+   * what follows for: its own bubble goes with the focus, which the button has. They stay until the
+   * choice is one the form takes, so nothing moves under a press.
+   */
   function say(words: string): void {
     unsay();
-    if (words === '') return;
-    said = document.createElement('div');
+    said = document.createElement('span');
     said.className = 'dotab-select__said';
+    said.id = `${id}-said`;
     said.setAttribute('role', 'alert');
     said.textContent = words;
-    const at = button.getBoundingClientRect();
-    (button.closest('dialog[open]') ?? document.body).append(said);
-    if (typeof said.showPopover === 'function') {
-      said.popover = 'manual';
-      said.showPopover();
-    }
-    const stands = placeMenu(at, { width: said.offsetWidth, height: said.offsetHeight }, { width: document.documentElement.clientWidth, height: window.innerHeight });
-    said.style.left = `${stands.left}px`;
-    said.style.top = `${stands.top}px`;
-    document.addEventListener('scroll', unsay, { capture: true, once: true });
+    holder.append(said);
+    sync();
   }
   function unsay(): void {
     said?.remove();
@@ -439,7 +437,10 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   }
   function onReset(event: Event): void {
     // The form puts its fields back after its listeners have run.
-    if (event.target === select.form) queueMicrotask(() => setTimeout(sync));
+    if (event.target === select.form) setTimeout(() => {
+      unsay();
+      sync();
+    });
   }
 
   button.addEventListener('keydown', onKeyDown);
