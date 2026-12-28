@@ -10,6 +10,9 @@ One thing is said in the markup and by no export: `data-dotab-touch="same"` on `
 mouse is (`docs/look.md`, "Touch as a mouse"). Every document that draws a part of dotab needs it on its own root, a frame inside
 a floating window too.
 
+An `aria-labelledby` on a select that dotab draws (`ownSelect`, `OwnSelect`) points at the words alone, not at a label that holds
+the select: such a label is read with the choice in it.
+
 The entry `dotab` itself exports everything of `dotab/core` and `dotab/react`, and the English
 label set.
 

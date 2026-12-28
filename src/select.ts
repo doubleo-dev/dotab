@@ -162,13 +162,14 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     // A label around the control holds the choice as well, which is the control's value and no part of its name.
     const around = labels.some((label) => label.contains(holder));
     for (const label of labels) {
-      if (!label.contains(holder) || heardLabels.has(label)) continue;
+      if (!around || heardLabels.has(label)) continue;
       heardLabels.add(label);
       labelled.observe(label, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'aria-label', 'alt'] });
     }
     if (!around) labels.forEach((label, index) => { if (label.id === '') label.id = `${id}-label-${index}`; });
     const named = select.getAttribute('aria-labelledby') ?? (around ? '' : labels.map((label) => label.id).join(' '));
-    const called = select.getAttribute('aria-label') ?? (around && named === '' ? labels.map(wordsOf).join(' ').trim() : null);
+    // As ARIA has it: what the select is pointed at goes before what it is called.
+    const called = select.hasAttribute('aria-labelledby') ? null : select.getAttribute('aria-label') ?? (around && named === '' ? labels.map(wordsOf).join(' ').trim() : null);
     // The name, then the choice: a label that holds the select would otherwise read every option.
     if (called !== null) button.setAttribute('aria-label', called);
     else button.removeAttribute('aria-label');
