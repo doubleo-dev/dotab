@@ -5,6 +5,60 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.7.0 (unreleased)
+
+Two parts of a program's own bar: the link control, once in place of one in every heading, and a button that
+refreshes the tabs in view, the same in every program. The name of a link group is a field only while it is
+changed.
+
+Added or changed:
+
+- `outside.link`, on `Desk` and `mountDesk`: an element of the program's own (of its bar, say) that the link
+  control is drawn in, once, for the tab in front of the window with the focus, in place of one in every
+  heading. For a tab that cannot be linked it does nothing, and says so
+- there the control has a second form, a dot in the group's colour (a ring for none) that opens the groups as
+  a menu; the program's sheet says where it is shown (`dotab-common` in `docs/look.md`)
+- the element of `outside.link` and of `outside.refresh` stays the program's: it may be emptied or filled anew
+  (what is dotab's comes back into it) and taken away, when the link control stands in the headings again
+- the field that renames a link group is opened by a pen beside the select and stands in its place: Enter and
+  leaving it keep the name, Escape leaves it as it was. Until now the field always stood open
+- `RefreshTabsButton` (React) and `refreshTab`, `onRefresh` and `outside.refresh` of `mountDesk`: a button
+  that has the tab in front of each window read again, through one hook of the program's (`RefreshTab`:
+  `'refreshed'`, `'held'` for a tab with something unfinished in it, `'failed'`), and no tab behind
+  another. It is busy meanwhile (its arrow turns, unless the person asked for less motion), takes no
+  second press, keeps the focus, and says how many tabs were refreshed, held back or failed
+- `tabsInView` and `refreshTabs`, the command itself (at most eight tabs at once, each for at most twenty
+  seconds; it never rejects), and `MountedDesk.refreshTabsInView()`
+- `tabRefreshTopic(tabId)`: announced, it raises `useRefresh().generation` inside that tab alone
+- `busy` of `TopBarButton`, and the look of a bar button that carries `aria-busy="true"`
+- five words of `DotabExtraLabels` (`refreshTabs`, `tabsRefreshed`, `tabsHeld`, `tabsFailed`,
+  `noTabsToRefresh`); the Vietnamese, Uzbek and Kazakh ones have not been read by anybody who speaks
+  the language
+- the labels `renameLinkGroupNamed` and `cannotLink`, in the five languages (the Kazakh, Uzbek and Vietnamese
+  ones read by no speaker yet)
+
+For a program built on dotab:
+
+A program that sets nothing new sees this of the link control in a window's heading, against 4.6.0:
+
+- the field that renames a group is there only while its pen is pressed open. `.dotab-link-control__rename`
+  is not in the page before that (a test or a script presses `.dotab-link-control__pen` first), stands in the
+  select's place and is 9rem wide in a heading (it was 6.5rem)
+- a changed name is kept on leaving the field, as before, and by Enter, after which the focus is on the pen and
+  no longer in the field; Escape, which did nothing there, drops what was typed
+- the control of a linked tab is 175 pixels wide (it was 255), of any other 129 as before; the heading is as
+  high as it was
+- its parts stand in the order badge, select, pen (it was select, badge, field), and the select's tooltip is the
+  name of the group (it was "Link group"; without a group it still is)
+- a desk stored by 4.6.0 is read as it is, and 4.6.0 reads what this version stores
+
+And whoever uses more of dotab than that:
+
+- a dictionary of a program's own typed as the whole (`DotabAllLabels`) does not compile until it has the seven
+  new labels, as with 4.5.0; a partial one shows them in English
+- `RefreshButton` is as it was. "The refresh of the tabs in view" in `docs/adopting.md` says how to take up the new
+  button, and what the CELLTRACE application would change
+
 ## 4.6.0 (2026-12-28)
 
 A file viewer's shell: the bar, the keys, the wheel and the fingers over what a program draws.

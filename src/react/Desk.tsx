@@ -18,7 +18,7 @@ import {
   type LazyExoticComponent,
   type ReactNode,
 } from 'react';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 
 import type { OpenListItemArgs } from '../core/beside.ts';
 import { collapsedDropTarget, projectSession, sessionWindowId } from '../core/collapse.ts';
@@ -45,7 +45,7 @@ import { NarrowHeadingsContext, useDotab, useDotabEnvironment } from './context.
 import { AddressNote, copyText, type AddressCopy } from './CopyAddress.tsx';
 import type { DeskMenuItem } from './DeskMenu.tsx';
 import { DeskWindow } from './DeskWindow.tsx';
-import { LinkGroupControl } from './LinkGroupControl.tsx';
+import { LinkGroupControl, LinkGroupDot } from './LinkGroupControl.tsx';
 import { TabProvider, type TabHandle } from './tab.tsx';
 import { TabBodyLayer } from './TabBodyLayer.tsx';
 import { TabErrorBoundary } from './TabErrorBoundary.tsx';
@@ -60,6 +60,7 @@ import {
   type TabTypeDefinition,
 } from './types.ts';
 import type { DotabActions } from './useDotabSession.ts';
+import { useOutside } from './useOutside.ts';
 import { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
 import { WindowPlane } from './WindowPlane.tsx';
 
@@ -121,6 +122,15 @@ export interface DeskProps {
    * pressed, for the address as it is then: it must be pure and cheap. One that throws gives none.
    */
   readonly tabAddress?: (tab: TabRecord) => string | null | undefined;
+  /**
+   * Elements of the program's own, outside the desk, that parts of it are drawn in. `link`: the link-group
+   * control of the tab in front of the window with the focus (`linkControl` says what it is over), once, in
+   * place of one in every window's heading. It is drawn whole and as a dot with a menu, of which the
+   * stylesheet shows the first: see `dotab-common`. The element stays the program's, to empty or fill anew;
+   * while it is not in the document the control stands in the headings. The desk draws no `refresh` of
+   * its own there: that is `mountDesk`'s; in React, render `RefreshTabsButton`.
+   */
+  readonly outside?: { readonly link?: Element | null; readonly refresh?: never };
   readonly className?: string;
 }
 
@@ -167,6 +177,7 @@ export function Desk(props: DeskProps) {
   const splitKind: SplitKind = plan.stacked ? 'follow' : 'held';
   const layout = useMemo(() => layoutWindowTree(plan.tree), [plan.tree]);
   const deskRef = useRef<HTMLDivElement | null>(null);
+  const linkHost = useOutside(props.linkControl && props.outside?.link);
 
   // Which headings are narrow: the one strip of a collapsed desk, and, where the program has them
   // (`narrowHeadings`), every one on a narrow screen, and on a wider one those of windows
@@ -601,7 +612,7 @@ export function Desk(props: DeskProps) {
   }
 
   /** The link-group control of a window's heading, for its tab in front, when the program asks for one. */
-  function linkControlFor(window: WindowLeaf): ReactNode {
+  function linkControlFor(window: WindowLeaf, inHeading = true, dot = false): ReactNode {
     const { linkControl } = props;
     if (linkControl === undefined || window.activeTabId === null) return null;
     const tab = handle.session.tabs.find((record) => record.id === window.activeTabId);
@@ -617,10 +628,13 @@ export function Desk(props: DeskProps) {
     const scope = asked.scope ?? null;
     const { shared } = asked;
     const current = handle.session.linkGroups.find((group) => group.members.includes(tab.id)) ?? null;
+    const Control = dot ? LinkGroupDot : LinkGroupControl;
     return (
-      <LinkGroupControl
+      <Control
         inHeading
-        compact={narrowWindows.has(window.id)}
+        tabId={tab.id}
+        tabName={tabTitle(tab, typeOf(tab.typeId)?.title ?? tab.typeId, tabNameOf(typeOf(tab.typeId), tab)).text}
+        compact={inHeading && narrowWindows.has(window.id)}
         linkGroups={handle.session.linkGroups.filter((group) => group.id === current?.id || canJoinLinkGroup(group, scope))}
         currentGroupId={current?.id ?? null}
         onSetGroup={(groupId) => handle.setTabLinkGroup(tab.id, groupId)}
@@ -632,6 +646,16 @@ export function Desk(props: DeskProps) {
     );
   }
 
+  // The window the parts outside the headings speak of: the one with the focus, else the first.
+  const ownWindow = layout.windows.find((slot) => focusedTabId !== null && slot.window.tabIds.includes(focusedTabId))?.window ?? layout.windows[0]?.window;
+  const frontTab = handle.session.tabs.find((record) => record.id === ownWindow?.activeTabId);
+  const frontName = frontTab === undefined ? '' : tabTitle(frontTab, typeOf(frontTab.typeId)?.title ?? frontTab.typeId, tabNameOf(typeOf(frontTab.typeId), frontTab)).text;
+
+  const inertLink = (dot: boolean) => {
+    const Control = dot ? LinkGroupDot : LinkGroupControl;
+    return <Control inHeading disabled tabId={frontTab?.id} tabName={frontName} linkGroups={[]} currentGroupId={null} onSetGroup={() => {}} onCreateGroup={() => {}} onRenameGroup={() => {}} />;
+  };
+
   function renderWindow(window: WindowLeaf) {
     return (
       <DeskWindow
@@ -642,8 +666,8 @@ export function Desk(props: DeskProps) {
         tabMenu={tabMenuFor(window)}
         windowMenu={windowMenuFor(window)}
         onKeyboardLeft={askFocus}
-        linkControl={linkControlFor(window)}
-        linkPlace={narrowWindows.has(window.id) && props.linkControl !== undefined}
+        linkControl={linkHost !== null ? null : linkControlFor(window)}
+        linkPlace={linkHost === null && narrowWindows.has(window.id) && props.linkControl !== undefined}
         tabs={handle.session.tabs}
         linkGroups={handle.session.linkGroups}
         typeOf={typeOf}
@@ -713,6 +737,13 @@ export function Desk(props: DeskProps) {
         />
        </LoadingContext.Provider>
       </WindowPlane>
+      {linkHost !== null && createPortal(
+        <div className="dotab-common">
+          {(ownWindow === undefined ? null : linkControlFor(ownWindow, false)) ?? inertLink(false)}
+          {(ownWindow === undefined ? null : linkControlFor(ownWindow, false, true)) ?? inertLink(true)}
+        </div>,
+        linkHost,
+      )}
       {tabAddress !== undefined && (
         <span className="dotab-desk__said" role="status">{copy === null ? '' : copy.copied ? labels.addressCopied : labels.addressNotCopied}</span>
       )}

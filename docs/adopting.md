@@ -115,6 +115,61 @@ values to write into a `:root` block when the program is built.
 A program that set `--dotab-accent` or `--dotab-link-N` in a sheet of its own takes those rules out when
 it takes up a file: a token set there wins over the settings.
 
+### The refresh of the tabs in view
+
+The bar's last button may refresh the tabs a person sees, in place of `RefreshButton`, which has every
+mounted tab read again, those behind another too.
+
+In React, inside the provider:
+
+```tsx
+const topics = useTopics();
+<RefreshTabsButton
+  refreshTab={(tab) => topics.announce(tabRefreshTopic(tab.id))}
+  onRefresh={probeServers}
+/>
+```
+
+Without React, hand `mountDesk` the hook and an element of the page's bar:
+
+```js
+mountDesk(element, {
+  types,
+  refreshTab: (tab) => readAgain(tab.id), // 'refreshed', 'held' or 'failed', or a promise of one
+  onRefresh: () => readTheBarAgain(),
+  outside: { refresh: document.getElementById('refresh') },
+});
+```
+
+`outside` takes `link` too: the link control, once on the bar for the tab in front, in place of one in every
+heading. Either element stays the page's own: it may be emptied or filled anew, by an answer of the server
+swapped in, say, and dotab puts its part back into it. Taken out of the document it holds nothing: the link
+control then stands in the headings again, and the button nowhere, until the element is back. An element
+that replaces it is another one, which dotab does not know: swap what is in the element, not the element.
+
+The button is drawn, named in the desk's language, busy and announced by dotab, so it is the same in
+every program. Without `refreshTab` there is none. Where `Desk` is handed a `collapseQuery`,
+`RefreshTabsButton` takes the same one.
+
+#### For the CELLTRACE application
+
+It has `<RefreshButton onRefresh={probeServers} />` last on the bar of `components/AppShell.tsx`, and
+its reads depend on `useRefresh().generation` (`state/useApi.ts`, `pages/LogPage.tsx`,
+`state/queues.tsx`). To change over:
+
+1. In `AppShell.tsx` put the `RefreshTabsButton` of the example above in its place, and take the import
+   of `RefreshButton` out.
+2. Leave `useApi.ts` and `LogPage.tsx` as they are: inside a tab the same `generation` now rises for that
+   tab alone.
+3. `QueuesProvider` stands outside every tab and hears no tab's topic. Have it read
+   `useTopicVersion('queues')` in place of `useRefresh()`, and let `onRefresh` announce it:
+   `onRefresh={() => { probeServers(); topics.announce('queues'); }}`.
+4. A call without `keep: true` passes through `'loading'` when it reads again, and what is typed in its
+   rows goes. Either give such calls `keep`, or have the hook answer `'held'` for a tab with something
+   unfinished in it.
+5. The checks that name the old button (`shell-components.test.ts`, `server-probe.test.ts`) name the new
+   one; its test id is `dotab-refresh-tabs`.
+
 ### Values of the program's own beside the session's
 
 The operations spread the session they are given, so a field a program adds beside `tree`, `tabs`,

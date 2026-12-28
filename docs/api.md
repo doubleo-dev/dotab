@@ -108,6 +108,15 @@ The model: plain data and pure functions, with no React and no DOM.
 - **`PlacementRect`** (interface): A rectangle of the viewport in CSS pixels, as `getBoundingClientRect()` gives one.
 - **`placeMenu(anchor, size, viewport, margin)`** (function): The place of a menu of `size` opened from `anchor` (a button's rectangle, or a point given as a rectangle of no size) in a viewport of `viewport`, keeping `margin` pixels clear of its edges. Below the anchor and from its left edge when there is room. Towards the side that has room otherwise: its right edge on the anchor's right edge when it would run past the right of the viewport, above the anchor when it would run past the bottom and fits above. A menu taller than the room on both sides takes the side with more and scrolls within `maxHeight`; one wider than the viewport starts at its left margin. It never stands past an edge.
 
+### `src/core/refresh.ts`
+
+- **`RefreshedTabs`** (interface): The ids of the tabs that were asked, by what became of them.
+- **`RefreshTab`** (type): How a program refreshes one tab. Nothing answered, or anything but the three words, counts as `'refreshed'`, a throw or a rejection as `'failed'`. A tab must never lose what a person typed: answer `'held'` and leave it as it is.
+- **`refreshTabs(tabs, refreshTab, options)`** (function): Asks each of `tabs` through the program's hook, side by side, and says what became of each. It never rejects.
+- **`RefreshTabsOptions`** (interface): How `refreshTabs` asks: how many tabs at once, and how long it waits for one.
+- **`TabRefreshResult`** (type): What became of a tab that was asked: it shows what is current; it was left as it is, since it holds something a person has not finished (typed text, an open dialog); or it could not be read.
+- **`tabsInView(session, options)`** (function): The tabs in front of the desk's windows, in the order the windows are laid out; of a collapsed desk, which shows one strip, the one tab it shows.
+
 ### `src/core/session.ts`
 
 - **`closeOtherTabs(session, args)`** (function): Closes every other tab of the window holding `tabId`, which is left in front and focused: their records go, their link-group memberships are stripped and groups thereby emptied are pruned. A no-op (same reference) for a tab that is not open or is its window's only one.
@@ -280,6 +289,8 @@ The provider, the desk, the top bar and the hooks.
 - **`LocaleSwitch(props)`** (function): The language switch. On the bar it is the select alone, its label kept for a screen reader.
 - **`LocaleSwitchProps`** (interface): What the language switch takes: the languages on offer and the one in use.
 - **`RefreshButton(props)`** (function): The global refresh, at the far right of the bar: every data call that depends on `useRefresh`'s generation reads again. `onRefresh` is for what the program refreshes beside it (probing its servers again, say).
+- **`RefreshTabsButton(props)`** (function): Has every tab in view read again what it shows, at the far right of the bar: the tab in front of each window, through the program's own `refreshTab`, and no tab behind another. It is busy while they read, takes no second press meanwhile, and then says under itself, and to a screen reader, how many were refreshed, held back or failed. It belongs inside the `DotabProvider`.
+- **`RefreshTabsButtonProps`** (interface): What `RefreshTabsButton` takes: the program's hook, and what it reads again beside the tabs.
 - **`ThemeToggle(props)`** (function): The light and dark toggle: a sun while dark (a press goes light), a moon while light. The theme is held once, by the program's own `useTheme()`, which also chooses the brand's logo: `const { theme, toggle } = useTheme(); <ThemeToggle theme={theme} onToggle={toggle} />`.
 - **`TopBar(props)`** (function): The one bar above the desk: the brand at the left, everything else at the right. It is 48 pixels high and, under the collapse breakpoint, lets what does not fit wrap onto a second line at the right instead of squeezing its buttons or running past the window.
 - **`TopBarButton(props)`** (function): The square button of the bar's right end: a glyph, a name for it, and what a press does. The theme toggle and the refresh button are two of these.
@@ -315,10 +326,11 @@ The provider, the desk, the top bar and the hooks.
 - **`REFRESH_TOPIC`** (constant): The topic the top bar's refresh button announces.
 - **`TabHandle`** (interface): What a tab's surface may know and do about ITS OWN tab. Surfaces render without props from the registry, so the desk hands each body its tab record and its dispatches through this context; a surface reaches the rest of the desk only through what is offered here.
 - **`TabProvider(props)`** (function): Hands a surface its tab's handle. The desk mounts one around every tab body; a desk composed by hand does the same.
+- **`tabRefreshTopic(tabId)`** (function): The topic on which one tab is asked to read again: announced by a program's `RefreshTab` hook (`topics.announce(tabRefreshTopic(tab.id))`), it raises `useRefresh().generation` inside that tab alone.
 - **`TabVisibleProvider(props)`** (function): Tells the surfaces below whether their tab is the one its window shows.
 - **`useAnnounce()`** (function): The way to say "these changed": every tab reading one of the topics reads again.
 - **`useLinkedState(key, initial)`** (function): State the tabs of a link group share while the page lives: one tab scrolls and the others scroll with it, at once. It is like `useState`, except that every member of the tab's group that names the same `key` holds the same value; a tab in no group holds its own. Nothing of it is persisted (what should outlive a reload goes through `driveLinkGroup`). Nothing jumps under the person's hand: the first tab of a group gives the group the value it holds, a tab that joins later takes up the group's, and a tab that leaves keeps what it last showed. The third value says whether the state is shared right now.
-- **`useRefresh()`** (function): The global refresh: one counter the whole interface shares. The top bar's refresh button raises it and every data call that depends on `generation` reads again, whatever tab or window it sits in. A page that missed an event (a sleeping laptop, a lost stream) comes back current without a reload of the browser, which would drop whatever the desk holds unsaved.
+- **`useRefresh()`** (function): The global refresh: one counter the whole interface shares. The top bar's refresh button raises it and every data call that depends on `generation` reads again, whatever tab or window it sits in. A page that missed an event (a sleeping laptop, a lost stream) comes back current without a reload of the browser, which would drop whatever the desk holds unsaved. Inside a tab the counter is raised too when that tab alone is asked to read again (`tabRefreshTopic`), so one dependency serves both.
 - **`useTab()`** (function): The current tab's handle. Throws outside a tab body: a surface has no meaning without its tab.
 - **`useTabOptional()`** (function): The current tab's handle, or `null` outside one: for a component that renders BOTH ways (a page of its own today, the same page inside a tab) and adjusts rather than requires.
 - **`useTabVisible()`** (function): True while the tab is its window's active one AND the browser tab itself is showing.
@@ -390,6 +402,12 @@ The desk for a page that is not a React program, and the theme as plain function
 
 - **`createLocalStorageStore(key, options)`** (function): A store over `localStorage` under one key (or over the `storage` handed in). The storage is looked up at each call, never at creation, so a module that makes its store at import time loads where there is no `localStorage` at all.
 - **`createMemoryStore(initial)`** (function): A store that keeps the session in memory: for tests, and for a desk that should not outlive its page.
+
+### `src/core/refresh.ts`
+
+- **`RefreshedTabs`** (interface): The ids of the tabs that were asked, by what became of them.
+- **`RefreshTab`** (type): How a program refreshes one tab. Nothing answered, or anything but the three words, counts as `'refreshed'`, a throw or a rejection as `'failed'`. A tab must never lose what a person typed: answer `'held'` and leave it as it is.
+- **`TabRefreshResult`** (type): What became of a tab that was asked: it shows what is current; it was left as it is, since it holds something a person has not finished (typed text, an open dialog); or it could not be read.
 
 ### `src/core/settings.ts`
 

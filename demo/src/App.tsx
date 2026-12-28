@@ -7,6 +7,7 @@ import {
   DotabProvider,
   LocaleSwitch,
   RefreshButton,
+  RefreshTabsButton,
   ThemeToggle,
   TopBar,
   TopBarButton,
@@ -14,6 +15,8 @@ import {
   TopBarSelect,
   defineTabType,
   lookupTabTypes,
+  pageTopics,
+  tabRefreshTopic,
   STACK_MEDIA_QUERY,
   resolveOpenIntent,
   useDotab,
@@ -59,6 +62,9 @@ function followAbout(session: Session<DemoState, DemoShared>): Session<DemoState
   const next: DemoSession = { ...session, aboutOpen: open };
   return next;
 }
+
+/** `?refresh=view`: the bar ends with the refresh of the tabs in view, in place of the one that reaches every tab. */
+const REFRESHES_IN_VIEW = new URLSearchParams(window.location.search).get('refresh') === 'view';
 
 /** What the demo's checks read: the failures the desk told the program of, and the refreshes. */
 const demoLog: { errors: { tab: string; message: string }[]; refreshes: number; chosen: { id: string; windowId: string }[]; reads: number } = { errors: [], refreshes: 0, chosen: [], reads: 0 };
@@ -365,11 +371,20 @@ function DemoTopBar(props: {
         locales={DOTAB_LOCALES.map((value) => ({ value, label: LOCALE_NAMES[value] }))}
         onChange={(value) => props.onLocale(value as DotabLocale)}
       />
-      <RefreshButton
-        onRefresh={() => {
-          demoLog.refreshes += 1;
-        }}
-      />
+      {REFRESHES_IN_VIEW ? (
+        <RefreshTabsButton
+          refreshTab={(tab) => pageTopics().announce(tabRefreshTopic(tab.id))}
+          onRefresh={() => {
+            demoLog.refreshes += 1;
+          }}
+        />
+      ) : (
+        <RefreshButton
+          onRefresh={() => {
+            demoLog.refreshes += 1;
+          }}
+        />
+      )}
     </TopBar>
   );
 }

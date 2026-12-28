@@ -475,7 +475,7 @@ const suites = {
           });
           return { id: w.dataset.windowId, ...box, answers, narrow: w.classList.contains('dotab-window--narrow'), head: head.h, controls: controls.map((c) => [c.w, c.h]), inside: controls.every((c) => c.x >= box.x && c.x + c.w <= box.x + box.w + 1),
             ...(title ? { name: title.getBoundingClientRect().width, whole: (() => { const probe = document.createElement('span'), s = getComputedStyle(title); for (const key of ['fontFamily', 'fontSize', 'fontWeight']) probe.style[key] = s[key]; probe.style.position = 'absolute'; probe.style.whiteSpace = 'nowrap'; probe.textContent = title.textContent; document.body.append(probe); const { width } = probe.getBoundingClientRect(); probe.remove(); return width; })(), cut: title.scrollWidth > title.clientWidth, front: [tab.left - strip.left, strip.right - tab.right] } : {}), strip: strip.width,
-            link: link === null ? null : [Math.round(link.getBoundingClientRect().width), link.querySelectorAll('select, input').length], bodySideways: w.querySelector('.dotab-window__body').scrollWidth <= w.querySelector('.dotab-window__body').clientWidth };
+            link: link === null ? null : [Math.round(link.getBoundingClientRect().width), link.querySelectorAll('select, .dotab-link-control__pen').length], bodySideways: w.querySelector('.dotab-window__body').scrollWidth <= w.querySelector('.dotab-window__body').clientWidth };
         }),
       };
     })()`);
@@ -2314,18 +2314,33 @@ const suites = {
     rec.check('links.tab-line', "a linked tab draws one line, along its top and in its group's colour, thicker in front, and none along its foot",
       same(lined, { front: [[tints.control, 3]], behind: [[tints.control, 2]] }), { lined, control: tints.control });
 
-    // A name typed in the control and Enter pressed: the field keeps the focus, nothing blurs it.
-    const rename = inTab(secondId, '.dotab-link-control__rename');
-    await page.evaluate(`(() => { const input = ${rename}; input.focus(); input.select(); return true; })()`);
-    await page.type('Second glance');
-    await page.press('Enter');
-    await page.frames();
-    const entered = { link: await page.evaluate(`dt.link(${JSON.stringify(secondId)})`), focused: await page.evaluate(`document.activeElement === ${rename}`), stored: (await stored(page)).linkGroups.map((group) => group.name) };
-    rec.check('links.rename-enter', 'Enter commits the name typed in the control, with the field still in hand',
-      entered.link?.name === 'Second glance' && entered.focused && entered.stored.includes('Second glance'), entered);
+    // The pen opens the field in the select's place; Enter keeps what was typed and gives the keyboard back to it.
+    const rename = inTab(secondId, '.dotab-link-control__rename'), pen = inTab(secondId, '.dotab-link-control__pen');
+    const shut = await page.evaluate(`${rename} === null && ${pen}.getAttribute('aria-label')`);
+    const retype = async (name, key) => {
+      await page.evaluate(`${pen}.click()`);
+      await page.frames();
+      await page.type(name);
+      if (key === null) await page.evaluate(`${rename}.blur()`); else await page.press(key);
+      await page.frames();
+      return { name: (await page.evaluate(`dt.link(${JSON.stringify(secondId)})`)).name, open: await page.evaluate(`${rename} !== null`), onPen: await page.evaluate(`document.activeElement === ${pen}`) };
+    };
+    const dropped = await retype('Not this', 'Escape'), onLeaving = await retype('On leaving', null), kept = await retype('Second glance', 'Enter');
+    rec.check('links.rename-enter', 'the name of a group is a field only once its pen is pressed: Enter and leaving it keep what was typed, Escape does not, and a key gives the keyboard back to the pen',
+      /^Rename /.test(shut) && dropped.name !== 'Not this' && !dropped.open && dropped.onPen && same(onLeaving, { name: 'On leaving', open: false, onPen: false }) && same(kept, { name: 'Second glance', open: false, onPen: true }) && (await stored(page)).linkGroups.some((group) => group.name === 'Second glance'), { shut, dropped, onLeaving, kept });
 
-    await page.evaluate(`(() => { const input = ${inTab(secondId, '.dotab-link-control__rename')}; input.focus(); dt.setValue(input, 'Second look'); input.blur(); return true; })()`);
+    // The desk's own key goes on to the next window from the field, which keeps the name as it is left.
+    const windowOf = `document.activeElement.closest('.dotab-window')?.dataset.windowId`;
+    await page.evaluate(`${pen}.click()`);
     await page.frames();
+    await page.type('By F6');
+    const from = await page.evaluate(windowOf);
+    await page.press('F6');
+    await page.frames();
+    const to = await page.evaluate(windowOf);
+    rec.check('links.rename-f6', 'F6 goes from the field to the next window, and the name is kept', to !== undefined && to !== from && (await page.evaluate(`dt.link(${JSON.stringify(secondId)})`)).name === 'By F6', { from, to });
+
+    await retype('Second look', 'Enter');
     session = await stored(page);
     rec.check('links.rename', 'a group renamed in the control is renamed on the strip and in the stored desk',
       (await page.evaluate(`dt.link(${JSON.stringify(secondId)})`)).name === 'Second look' && session.linkGroups.some((group) => group.name === 'Second look'), session.linkGroups.map((group) => group.name));
@@ -2397,14 +2412,14 @@ const suites = {
       const wide = (selector) => document.querySelector(selector)?.getBoundingClientRect().width ?? null, b = ${button};
       return {
         link: wide('.dotab-window__link'), bar: wide('.dotab-tab-bar'), heading: wide('.dotab-window__header'), high: document.querySelector('.dotab-window__header').getBoundingClientRect().height,
-        whole: document.querySelectorAll('.dotab-window__link select, .dotab-window__link input').length,
+        whole: document.querySelectorAll('.dotab-window__link select, .dotab-window__link .dotab-link-control__pen').length,
         button: b ? dt.box(b) : null, mark: !!b?.querySelector('svg'), swatch: b?.querySelector('.dotab-link-badge')?.className ?? null, title: b?.title ?? null,
       };
     })()`);
     const inGroup = async () => (await page.evaluate(`dt.stored(${JSON.stringify(key)})`)).linkGroups.map((each) => [each.name, each.members]);
 
     const wide = await read();
-    rec.check('compact.whole-when-wide', 'in a desk that is not collapsed the heading draws the whole control: the select and the field of the name', wide.whole === 2 && wide.button === null, wide);
+    rec.check('compact.whole-when-wide', 'in a desk that is not collapsed the heading draws the whole control: the select and the pen of the name', wide.whole === 2 && wide.button === null, wide);
     await page.viewport(485, 700);
     const narrow = await read();
     rec.check('compact.one-button', "in a collapsed desk it is one button of at least 24 pixels each way, with the group's mark, no select and no field",
@@ -2416,7 +2431,7 @@ const suites = {
       return { now, before, again: bar.getBoundingClientRect().width };
     })()`);
     rec.check('compact.room', 'the strip takes the room this frees: all that the whole control took but the button',
-      near(strip.now - strip.before, wide.link - narrow.link) && strip.now - strip.before > 180 && strip.again === strip.now, { wide: wide.link, narrow: narrow.link, strip });
+      near(strip.now - strip.before, wide.link - narrow.link) && strip.now - strip.before > 120 && strip.again === strip.now, { wide: wide.link, narrow: narrow.link, strip });
     const named = [await page.accessibleName(button), narrow.title];
 
     // From the keyboard: Enter opens the menu on the choice in force, an arrow and Enter choose.
@@ -3589,6 +3604,306 @@ const suites = {
     await plain.close();
   },
 
+  /* ── The link control outside the headings ─────────────────────────────────────────────── */
+  async outside() {
+    const PLAIN = 'dotab.demo.plain.v1';
+    const leaf = (id, tabIds) => ({ type: 'leaf', id, tabIds, activeTabId: tabIds[0] });
+    const desk = async (size, query) => {
+      const page = await chrome.newPage(size);
+      await page.navigate(`${demo.base}/vanilla.html${query}`);
+      const tabs = ['Alpha', 'Beta', 'Gamma'].map((title, at) => ({ id: `tab-${at + 1}`, typeId: 'counter', title, state: { kind: 'counter', count: at } }));
+      const tree = { type: 'split', id: 'held-1', direction: 'row', ratio: 0.5, first: leaf('win-1', ['tab-1', 'tab-2']), second: leaf('win-2', ['tab-3', 'tab-4']) };
+      const linkGroups = [{ id: 'lg-1', name: 'Amber', paletteIndex: 0, scope: null, members: ['tab-1', 'tab-3'], shared: { count: 0 } }, { id: 'lg-2', name: 'Counts', paletteIndex: 1, scope: null, members: ['tab-2'], shared: { count: 0 } }];
+      await page.evaluate(`localStorage.setItem('${PLAIN}', ${JSON.stringify(JSON.stringify({ version: 1, tree, tabs: [...tabs, { id: 'tab-4', typeId: 'about', title: 'About', state: null }], linkGroups, focusedTabId: 'tab-1' }))})`);
+      await page.reload();
+      return page;
+    };
+    const groups = async (page) => (await page.evaluate(`dt.stored('${PLAIN}')`)).linkGroups.map((group) => [group.name, group.members]);
+    const page = await desk({ width: 1300, height: 800 }, '?outside=link');
+    const place = '#link-place', shown = () => page.evaluate(`(() => { const s = document.querySelector('${place} select'); return [s.selectedOptions[0].textContent, s.disabled, s.title]; })()`);
+    const first = await shown();
+    await page.evaluate(`dt.tab('tab-2').querySelector('.dotab-tab-strip__select').click()`);
+    await page.frames();
+    const second = await shown();
+    await page.evaluate(`dt.tab('tab-4').querySelector('.dotab-tab-strip__select').click()`);
+    await page.frames();
+    const none = await shown();
+    rec.check('outside.once', 'the link control stands once, where the page wants it, for the tab in front of the window with the focus, and in no heading; for a tab that has none it does nothing and says why',
+      await page.evaluate(`document.querySelectorAll('.dotab-window .dotab-link-control, .dotab-window__link').length`) === 0 && first[0] === 'Amber' && second[0] === 'Counts' && same(none, ['No link group', true, 'The tab in front cannot be linked']), { first, second, none });
+    await page.evaluate(`dt.tab('tab-2').querySelector('.dotab-tab-strip__select').click()`);
+    await page.frames();
+    await page.evaluate(`dt.setValue(document.querySelector('${place} select'), 'g:lg-1')`);
+    await page.frames();
+    rec.check('outside.joins', 'a choice there is that tab\'s', same(await groups(page), [['Amber', ['tab-1', 'tab-3', 'tab-2']]]), await groups(page));
+    quiet(page, 'outside');
+    await page.close();
+
+    for (const touch of [false, true]) {
+      const id = touch ? 'touch' : 'mouse', small = await desk({ width: 320, height: 640, touch }, '?outside=dot&narrow=divide'), dot = `document.querySelector('${place} .dotab-link-control__dot')`;
+      const at = await small.evaluate(`dt.box(${dot})`), hit = async (by) => small.evaluate(`document.elementFromPoint(${at.x + at.w / 2}, ${at.y - 0} + ${by})?.closest('.dotab-link-control__dot') !== null`);
+      rec.check(`outside.dot-${id}`, `as a dot it is named by the tab and its group, and offers ${touch ? 'a finger 40' : 'the pointer 24 by 32'} pixels`,
+        await small.accessibleName(dot) === 'Alpha, Link group: Amber' && at.w === 24 && at.h === 32 && await hit(-3) === touch && await small.evaluate(`document.querySelector('${place} select').getClientRects().length`) === 0, at);
+      if (touch) await small.tap(at.x + at.w / 2, at.y + at.h / 2);
+      else {
+        await small.evaluate(`${dot}.focus()`);
+        await small.press('Enter');
+      }
+      await small.waitFor('the menu', `!!document.querySelector('.dotab-link-panel')`);
+      await small.frames();
+      const panel = await small.evaluate(`(() => { const r = document.querySelector('.dotab-link-panel').getBoundingClientRect(); return { inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, on: document.elementFromPoint(r.left + r.width / 2, r.bottom - 6)?.closest('.dotab-link-panel') !== null, entries: dt.all('.dotab-link-panel .dotab-menu__item').map((e) => [e.textContent, e.getAttribute('aria-checked')]), focus: document.activeElement.textContent }; })()`);
+      rec.check(`outside.panel-${id}`, 'pressed, it opens the groups inside the page and over everything, the keyboard on the one in force',
+        panel.inside && panel.on && panel.focus === 'Amber' && same(panel.entries, [['No link group', 'false'], ['Amber', 'true'], ['Counts', 'false'], ['New group', null]]), panel);
+      const walked = [];
+      for (const key of ['ArrowDown', 'ArrowDown', 'End', 'ArrowDown', 'ArrowUp', 'Home']) {
+        await small.press(key);
+        walked.push(await small.evaluate(`document.activeElement.textContent || document.activeElement.getAttribute('aria-label')`));
+      }
+      rec.check(`outside.keys-${id}`, 'the arrows go round the entries and the pen, Home and End to the ends', same(walked, ['Rename Amber', 'Counts', 'New group', 'No link group', 'New group', 'No link group']), walked);
+      await small.evaluate(`document.querySelector('.dotab-link-panel .dotab-link-control__pen').click()`);
+      await small.frames();
+      await small.type('Stock');
+      await small.press('Enter');
+      await small.frames();
+      const renamed = { groups: await groups(small), onPen: await small.evaluate(`document.activeElement.className`) };
+      await small.press('Escape');
+      await small.frames();
+      rec.check(`outside.rename-${id}`, 'the pen turns the line into a field, Enter keeps the name and goes back to the pen, Escape closes and goes back to the dot',
+        renamed.groups[0][0] === 'Stock' && renamed.onPen === 'dotab-link-control__pen' && await small.evaluate(`document.activeElement === ${dot} && document.querySelector('.dotab-link-panel') === null`), renamed);
+      await small.press('Enter');
+      await small.waitFor('the menu', `!!document.querySelector('.dotab-link-panel')`);
+      await small.frames();
+      await small.press('Home');
+      await small.press('Enter');
+      await small.frames();
+      rec.check(`outside.leaves-${id}`, 'and an entry chosen by Enter is the tab\'s', same((await groups(small)).map(([, members]) => members), [['tab-3'], ['tab-2']]) && await small.accessibleName(dot) === 'Alpha, No link group', await groups(small));
+      quiet(small, `outside.${id}`);
+      await small.close();
+    }
+
+    /* The field left by a press on the panel itself: the keyboard stays in the menu. */
+    const held = await desk({ width: 700, height: 640 }, '?outside=dot'), dotOf = `document.querySelector('#link-place .dotab-link-control__dot')`;
+    const openPanel = async (page) => {
+      await page.evaluate(`${dotOf}.focus()`);
+      await page.press('Enter');
+      await page.waitFor('the menu', `!!document.querySelector('.dotab-link-panel')`);
+      await page.frames();
+    };
+    const openField = async (page) => {
+      await page.evaluate(`document.querySelector('.dotab-link-panel .dotab-link-control__pen').click()`);
+      await page.frames();
+    };
+    await openPanel(held);
+    await openField(held);
+    const badge = await held.evaluate(`dt.box(document.querySelector('.dotab-link-panel__current .dotab-link-badge'))`);
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await held.mouse(type, badge.x + badge.w / 2, badge.y + badge.h / 2);
+    await held.frames();
+    const inside = await held.evaluate(`[document.querySelector('.dotab-link-panel .dotab-link-control__rename') === null, document.querySelector('.dotab-link-panel')?.contains(document.activeElement)]`);
+    await held.press('Escape');
+    await held.frames();
+    rec.check('outside.keeps-keyboard', 'the field left by a press on the menu itself leaves the keyboard in the menu, and Escape closes it', same(inside, [true, true]) && await held.evaluate(`document.querySelector('.dotab-link-panel') === null && document.activeElement === ${dotOf}`), inside);
+    quiet(held, 'outside.held');
+    await held.close();
+
+    /* The element stays the page's: emptied, filled anew and taken away. */
+    const swapped = await desk({ width: 1300, height: 800 }, '?outside=link');
+    const whole = () => swapped.evaluate(`({ bar: document.querySelectorAll('#link-place select').length, headings: document.querySelectorAll('.dotab-window__link select').length, windows: dt.windows().length, button: document.querySelectorAll('#refresh [data-testid="dotab-refresh-tabs"]').length })`);
+    const states = [await whole()];
+    for (const what of [`document.querySelector('#link-place').innerHTML = '', document.querySelector('#refresh').innerHTML = '<b>new</b>'`, `window.taken = document.querySelector('#link-place'), taken.remove()`, `document.querySelector('.dotab-topbar').append(taken)`]) {
+      await swapped.evaluate(`void (${what})`);
+      await swapped.frames();
+      await swapped.evaluate(`dt.tab('tab-2').querySelector('.dotab-tab-strip__select').click()`);
+      await swapped.frames();
+      await swapped.evaluate(`dt.tab('tab-4').querySelector('.dotab-tab-strip__select').click()`);
+      await swapped.evaluate(`dt.tab('tab-1').querySelector('.dotab-tab-strip__select').click()`);
+      await swapped.frames();
+      states.push(await whole());
+    }
+    const placed = { bar: 1, headings: 0, windows: 2, button: 1 };
+    rec.check('outside.swapped', 'the page may empty its element and take it away: the control comes back into it, and stands in the headings while it is gone', same(states, [placed, placed, { bar: 0, headings: 1, windows: 2, button: 1 }, placed]), states);
+    quiet(swapped, 'outside.swapped');
+    await swapped.close();
+
+    /* The menu closed by a press beside it while its field holds a new name. */
+    const beside = await desk({ width: 700, height: 640 }, '?outside=dot');
+    await openPanel(beside);
+    await openField(beside);
+    await beside.type('Kept');
+    for (const type of ['mousePressed', 'mouseReleased']) await beside.mouse(type, 350, 600);
+    await beside.frames();
+    rec.check('outside.keeps-name', 'a press beside the menu closes it and keeps the name typed in it', (await groups(beside))[0][0] === 'Kept' && await beside.evaluate(`document.querySelector('.dotab-link-panel') === null`), await groups(beside));
+    quiet(beside, 'outside.beside');
+    await beside.close();
+
+    /* A name written with an input method (Hangul): its keys are its own. */
+    const hangul = await desk({ width: 700, height: 640 }, '?outside=dot'), field = `document.querySelector('.dotab-link-panel .dotab-link-control__rename')`;
+    await openPanel(hangul);
+    await openField(hangul);
+    await hangul.evaluate(`void (window.__composing = [], document.addEventListener('keydown', (event) => __composing.push(event.isComposing), true))`);
+    const during = [];
+    for (const key of ['Escape', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter']) {
+      await hangul.compose('재고');
+      await hangul.press(key);
+      await hangul.frames();
+      during.push(await hangul.evaluate(`[${field}?.value, document.activeElement === ${field}]`));
+    }
+    const composing = await hangul.evaluate('__composing');
+    await hangul.type('재고');
+    await hangul.press('Enter', { composed: true });
+    await hangul.frames();
+    const after = await hangul.evaluate(`${field}?.value`);
+    await hangul.press('Enter');
+    await hangul.frames();
+    rec.check('outside.composition', 'while a syllable is composed no key closes the field or the menu, nor does the Enter that ends it; the next Enter keeps the name',
+      composing.length === 6 && composing.every(Boolean) && during.every((seen) => same(seen, ['재고', true])) && after === '재고' && (await groups(hangul))[0][0] === '재고', { composing, during, after, groups: await groups(hangul) });
+    quiet(hangul, 'outside.hangul');
+    await hangul.close();
+
+    /* What else the dot's menu does: the keys that open it, a letter, a long name, another tab in front. */
+    const more = await desk({ width: 700, height: 640 }, '?outside=dot'), panelOf = `document.querySelector('.dotab-link-panel')`;
+    const opened = [];
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      await more.evaluate(`${dotOf}.focus()`);
+      await more.press(key);
+      await more.frames();
+      opened.push(await more.evaluate(`document.activeElement.textContent`));
+      if (key === 'ArrowDown') await more.press('Escape');
+      await more.frames();
+    }
+    const letters = [];
+    for (const key of ['c', 'n', 'N', 'z']) {
+      await more.press(key);
+      letters.push(await more.evaluate(`document.activeElement.textContent`));
+    }
+    rec.check('outside.opens-by-arrow', 'Down and Up open the menu, and a letter goes to the next entry that begins with it', same(opened, ['Amber', 'Amber']) && same(letters, ['Counts', 'New group', 'No link group', 'No link group']), { opened, letters });
+    await openField(more);
+    const roles = [await more.evaluate(`[${panelOf}.getAttribute('role'), dt.all('.dotab-link-panel [role]').length]`)];
+    await more.type('Long '.repeat(100));
+    await more.press('Enter');
+    await more.frames();
+    roles.push(await more.evaluate(`${panelOf}.getAttribute('role')`));
+    rec.check('outside.role', 'it is a menu but while it holds the field, a group then', same(roles, [['group', 1], 'menu']) || same(roles, [['group', 0], 'menu']), roles);
+    const long = await more.evaluate(`({ panel: dt.box(${panelOf}), pen: dt.box(${panelOf}.querySelector('.dotab-link-control__pen')), wide: ${panelOf}.scrollWidth - ${panelOf}.clientWidth })`);
+    rec.check('outside.long-name', 'a name of five hundred letters is cut, its pen stays in the menu, and the menu in the window', long.panel.x >= 0 && long.panel.x + long.panel.w <= 700 && long.pen.x + long.pen.w <= long.panel.x + long.panel.w && long.wide <= 0, long);
+    const closes = [];
+    for (const tab of ['tab-2', 'tab-4']) {
+      if (await more.evaluate(`${panelOf} === null`)) await openPanel(more);
+      await more.evaluate(`plainDemo.desk.actions.focusTab('${tab}')`);
+      await more.frames();
+      closes.push(await more.evaluate(`${panelOf} === null`));
+    }
+    rec.check('outside.other-tab', 'the menu closes as another tab comes in front, one that cannot be linked too', same(closes, [true, true]), closes);
+    quiet(more, 'outside.more');
+    await more.close();
+
+    /* Under a finger the dot takes nothing from what stands beside it, and the menu's pen is a finger's. */
+    const finger = await desk({ width: 700, height: 640, touch: true }, '?outside=dot');
+    // How far from the dot's edges a press finds it, pixel by pixel from its own left edge.
+    const reach = await finger.evaluate(`(() => { const b = ${dotOf}.getBoundingClientRect(), found = []; for (let by = -10; by < b.width + 10; by += 1) if (document.elementFromPoint(b.left + by, b.top + 16)?.closest('.dotab-link-control__dot')) found.push(by); return [found[0], found.at(-1)]; })()`);
+    await openPanel(finger);
+    const penSize = await finger.evaluate(`(({ w, h }) => [w, h])(dt.box(${panelOf}.querySelector('.dotab-link-control__pen')))`);
+    rec.check('outside.finger', 'a finger reaches 3 pixels beside the dot and no further, and the pen in its menu is 40 by 40', same(reach, [-3, 26]) && same(penSize, [40, 40]), { reach, penSize });
+    await finger.close();
+
+    /* What the menu refuses and what closes it; a group changed elsewhere while its name is being typed. */
+    const guard = await desk({ width: 700, height: 640 }, '?outside=dot');
+    const act = async (what) => { await guard.evaluate(`void plainDemo.desk.actions.${what}`); await guard.frames(); };
+    const shutBy = {};
+    await openPanel(guard);
+    await guard.viewport(720, 640);
+    await guard.frames();
+    shutBy.resize = await guard.evaluate(`[${panelOf} === null, document.activeElement === ${dotOf}]`);
+    await openPanel(guard);
+    for (const type of ['mousePressed', 'mouseReleased']) await guard.mouse(type, 200, 600);
+    await guard.frames();
+    shutBy.press = await guard.evaluate(`${panelOf} === null`);
+    rec.check('outside.closes', 'the menu closes as the window changes its size, the keyboard back on the dot, and at a press beside it', same(shutBy, { resize: [true, true], press: true }), shutBy);
+    await openPanel(guard);
+    await openField(guard);
+    await act(`renameLinkGroup('lg-1', 'Elsewhere')`);
+    await guard.evaluate(`document.activeElement.blur()`);
+    await guard.frames();
+    const untouched = (await groups(guard))[0][0];
+    await openField(guard);
+    await guard.type('Mine');
+    await act(`setTabLinkGroup('tab-1', 'lg-2')`);
+    const moved = { field: await guard.evaluate(`${field} === null`), role: await guard.evaluate(`${panelOf}?.getAttribute('role')`), focus: await guard.evaluate(`${panelOf}?.contains(document.activeElement)`) };
+    await act(`setTabLinkGroup('tab-1', 'lg-1')`);
+    moved.back = await guard.evaluate(`${field} === null`);
+    rec.check('outside.changed-elsewhere', 'a name given to the group elsewhere stays when the field is left untouched; a tab taken to another group closes the field, for good, and leaves the keyboard in the menu',
+      untouched === 'Elsewhere' && same(moved, { field: true, role: 'menu', focus: true, back: true }), { untouched, moved });
+    await guard.press('Escape');
+    await act(`focusTab('tab-4')`);
+    const refused = [];
+    for (const key of ['Enter', 'ArrowDown']) {
+      await guard.evaluate(`${dotOf}.focus()`);
+      await guard.press(key);
+      await guard.frames();
+      refused.push(await guard.evaluate(`${panelOf} === null`));
+    }
+    rec.check('outside.refuses', 'for a tab that cannot be linked the dot opens nothing', same(refused, [true, true]), refused);
+
+    /* Taken down and mounted again into the same elements. */
+    await guard.evaluate(`void plainDemo.desk.unmount()`);
+    // Whatever the page does with them now, nothing of dotab comes back into them.
+    await guard.evaluate(`void (document.querySelector('#link-place').append('x'), document.querySelector('#link-place').replaceChildren(), document.querySelector('#refresh').replaceChildren())`);
+    await guard.frames();
+    const gone = await guard.evaluate(`[document.querySelector('#link-place').childNodes.length, document.querySelector('#refresh').childNodes.length]`);
+    await guard.evaluate(`void (plainDemo.desk = plainDemo.mountAgain())`);
+    await guard.frames();
+    const again = await guard.evaluate(`[dt.all('#link-place .dotab-link-control__dot').length, dt.all('#refresh [data-testid="dotab-refresh-tabs"]').length, dt.windows().length]`);
+    rec.check('outside.mounted-again', 'the desk taken down leaves the page its elements empty, and mounted again draws each part once', same([gone, again], [[0, 0], [1, 1, 1]]), { gone, again });
+    quiet(guard, 'outside.guard');
+    await guard.close();
+
+    /* A phone's keyboard makes the page, or what is seen of it, lower while a name is typed. */
+    const phone = await desk({ width: 360, height: 640, touch: true }, '?outside=dot&narrow=divide');
+    await openPanel(phone);
+    await openField(phone);
+    await phone.type('Typed');
+    const lower = {};
+    const stands = () => phone.evaluate(`(() => { const p = ${panelOf}; if (p === null || ${field} === null) return null; const r = p.getBoundingClientRect(); return { value: ${field}.value, focus: document.activeElement === ${field}, bottom: r.bottom, right: r.right }; })()`);
+    await phone.viewport(330, 140);
+    await phone.frames();
+    lower.page = await stands();
+    await phone.viewport(360, 640);
+    await phone.frames();
+    // The browsers that lay the keyboard over the page tell the visual viewport alone.
+    await phone.evaluate(`void (Object.defineProperty(visualViewport, 'height', { configurable: true, value: 120 }), visualViewport.dispatchEvent(new Event('resize')))`);
+    await phone.frames();
+    lower.seen = await stands();
+    await phone.press('Enter');
+    await phone.frames();
+    rec.check('outside.keyboard-of-a-phone', 'the page made lower while a name is typed keeps the menu and its field, inside what is seen, and the name',
+      [[lower.page, 140, 330], [lower.seen, 120, 360]].every(([seen, high, wide]) => seen !== null && seen.value === 'Typed' && seen.focus && seen.bottom <= high && seen.right <= wide) && (await groups(phone))[0][0] === 'Typed', lower);
+    quiet(phone, 'outside.phone');
+    await phone.close();
+
+    /* Emptied, or taken away, while a name is typed: the name is kept and the field closed. */
+    const taken = await desk({ width: 1300, height: 800 }, '?outside=link');
+    const kept = [];
+    for (const [name, what] of [['Emptied', `document.querySelector('#link-place').innerHTML = ''`], ['Taken', `window.place = document.querySelector('#link-place'), place.remove()`]]) {
+      await taken.evaluate(`document.querySelector('#link-place .dotab-link-control__pen').click()`);
+      await taken.frames();
+      await taken.type(name);
+      await taken.evaluate(`void (${what})`);
+      await taken.frames();
+      kept.push([(await groups(taken))[0][0], await taken.evaluate(`document.querySelectorAll('.dotab-link-control__rename').length`)]);
+    }
+    rec.check('outside.taken-while-typing', 'the element emptied or taken away while a name is typed: the name is kept and the field closed', same(kept, [['Emptied', 0], ['Taken', 0]]), kept);
+
+    /* An element inside a shadow root, taken out of it and put back. */
+    await taken.evaluate(`void (plainDemo.desk.unmount(), window.shade = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' }), window.inner = shade.appendChild(document.createElement('div')), plainDemo.mountAgain({ link: inner }))`);
+    const shaded = [];
+    for (const what of ['0', 'inner.remove()', 'shade.append(inner)']) {
+      await taken.evaluate(`void (${what})`);
+      await taken.frames();
+      shaded.push(await taken.evaluate(`[inner.querySelectorAll('select').length, document.querySelectorAll('.dotab-window__link select').length > 0]`));
+    }
+    rec.check('outside.shadow', 'an element in a shadow root taken out of it gives the headings their control back, until it returns', same(shaded, [[1, false], [0, true], [1, false]]), shaded);
+    quiet(taken, 'outside.taken');
+    await taken.close();
+  },
+
   /* ── The address of a tab ──────────────────────────────────────────────────────────────── */
   async address() {
     const PLAIN = 'dotab.demo.plain.v1';
@@ -3914,6 +4229,117 @@ const suites = {
       quiet(none, 'address.without');
       await none.close();
     }
+  },
+
+  /* ── The tabs in view read again ───────────────────────────────────────────────────────── */
+  async refresh() {
+    const page = await open('/vanilla.html', { width: 1440, height: 900 });
+    const BUTTON = `document.querySelector('[data-testid="dotab-refresh-tabs"]')`;
+    const SAID = `document.querySelector('.dotab-refresh-tabs__said')`;
+    const idle = () => page.waitFor('the button to rest', `!${BUTTON}.hasAttribute('aria-busy')`);
+    /** Presses, waits for the end, and answers which tabs were asked and what is said. */
+    async function press() {
+      await page.evaluate(`plainDemo.refreshes.asked.length = 0; ${BUTTON}.click()`);
+      await page.waitFor('the button to be busy', `${BUTTON}.getAttribute('aria-busy') === 'true'`);
+      await idle();
+      return page.evaluate(`({ asked: [...plainDemo.refreshes.asked].sort(), said: ${SAID}.textContent })`);
+    }
+
+    rec.check('refresh.none', 'a desk that shows no tab says so', (await press()).said === 'No tab to refresh.');
+    await page.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    await page.evaluate(`plainDemo.desk.actions.openTab({ typeId: 'counter' })`);
+    const seen = [];
+    for (let count = 1; count <= 3; count += 1) {
+      if (count > 1) await page.evaluate(`plainDemo.desk.actions.splitWindowWithTab({ windowId: dt.windows().at(-1).id, direction: 'row', typeId: 'counter' })`);
+      await page.frames();
+      const fronts = (await windows(page)).map((w) => w.active).sort();
+      seen.push({ fronts, ...(await press()) });
+    }
+    rec.check('refresh.in-view', 'one, two and three windows: the tab in front of each is asked once, the tab behind another never, and how many is said',
+      seen.every((s, at) => s.fronts.length === at + 1 && same(s.asked, s.fronts) && s.said === `Tabs refreshed: ${at + 1}.`), seen);
+    rec.check('refresh.page-told', 'the page is told of each press once, for what it shows outside the tabs', await page.evaluate('plainDemo.refreshes.pressed') === 4);
+
+    const [one, two, three] = seen[2].fronts;
+    await page.evaluate(`Object.assign(plainDemo.refreshes.answer, { ${JSON.stringify(one)}: 'held', ${JSON.stringify(two)}: 'failed' })`);
+    const mixed = await press();
+    rec.check('refresh.mixed', 'a tab held back and one that fails keep no other from being read, and each is said',
+      mixed.asked.length === 3 && mixed.said === 'Tabs refreshed: 1. Left as they are, being edited: 1. Could not be refreshed: 1.', { mixed, three });
+    const told = await page.evaluate(`plainDemo.desk.refreshTabsInView()`);
+    rec.check('refresh.command', 'the command without the button answers the tabs by what became of them', same(told, { refreshed: [three], held: [one], failed: [two] }), told);
+
+    // The page's own reading fails: said in the console, and the tabs are read all the same.
+    await page.evaluate(`plainDemo.refreshes.answer.page = 'failed'`);
+    const before = page.problems.length, thrown = await press(), said = page.problems.splice(before);
+    await page.evaluate(`delete plainDemo.refreshes.answer.page`);
+    rec.check('refresh.page-fails', 'a page whose own reading throws has its tabs read, and its error in the console, once',
+      thrown.asked.length === 3 && said.length === 1 && said[0].startsWith('console.error') && said[0].includes('told to fail'), { thrown, said });
+
+    // Busy: a second press, by the pointer and by the keyboard, starts nothing; the focus stays.
+    await page.evaluate(`plainDemo.refreshes.takes = 1200; plainDemo.refreshes.asked.length = 0; ${BUTTON}.focus()`);
+    await page.press('Enter');
+    await page.waitFor('the button to be busy', `${BUTTON}.getAttribute('aria-busy') === 'true'`);
+    const at = await page.evaluate(`dt.box(${BUTTON})`);
+    await page.mouse('mousePressed', at.x + 16, at.y + 16);
+    await page.mouse('mouseReleased', at.x + 16, at.y + 16);
+    await page.press('Enter');
+    const TURN = `getComputedStyle(document.querySelector('.dotab-refresh-tabs__glyph')).animationName`;
+    const busy = await page.evaluate(`({ asked: plainDemo.refreshes.asked.length, off: ${BUTTON}.getAttribute('aria-disabled'), title: ${BUTTON}.title, said: ${SAID}.textContent, turns: ${TURN} })`);
+    await page.reducedMotion(true);
+    const still = await page.evaluate(TURN);
+    await page.reducedMotion(false);
+    await idle();
+    const after = await page.evaluate(`({ asked: plainDemo.refreshes.asked.length, focused: document.activeElement === ${BUTTON}, turns: ${TURN}, off: ${BUTTON}.getAttribute('aria-disabled') })`);
+    rec.check('refresh.busy', 'while the tabs read the button is busy, says nothing yet and takes no second press, and it keeps the focus',
+      same([busy.asked, busy.off, busy.title, busy.said, after.asked, after.focused, after.off], [3, 'true', 'Refreshing…', '', 3, true, null]), { busy, after });
+    rec.check('refresh.motion', 'its glyph turns meanwhile, and stands still for somebody who asked for less motion',
+      busy.turns === 'dotab-turn' && still === 'none' && after.turns === 'none', { busy: busy.turns, still, after: after.turns });
+
+    const line = await page.evaluate(`(() => { const s = ${SAID}, b = s.getBoundingClientRect(); const under = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return { role: s.getAttribute('role'), inside: b.left >= 0 && b.right <= innerWidth, below: b.top >= ${BUTTON}.getBoundingClientRect().bottom, takesNoPress: under !== s, bar: dt.box(document.querySelector('.dotab-topbar')).h }; })()`);
+    rec.check('refresh.line', 'the line stands under the button inside the page, takes no press and leaves the bar as high as it was',
+      same(line, { role: 'status', inside: true, below: true, takesNoPress: true, bar: 48 }), line);
+    rec.check('refresh.line-goes', 'and goes by itself', await page.settles(`${SAID}.textContent === ''`, 8000));
+
+    // Collapsed, the desk shows one tab.
+    await page.evaluate(`plainDemo.refreshes.takes = 0; plainDemo.refreshes.answer = {}`);
+    await page.viewport(600, 800);
+    const collapsed = await press();
+    rec.check('refresh.collapsed', 'a collapsed desk shows one tab, and that one alone is read',
+      same(collapsed.asked, [await page.evaluate(`plainDemo.desk.getSession().focusedTabId`)]) && collapsed.said === 'Tabs refreshed: 1.', collapsed);
+    quiet(page, 'refresh');
+    await page.close();
+
+    const without = await open('/vanilla.html?refresh=none');
+    rec.check('refresh.no-hook', 'a page that says of no tab how it is refreshed has no button',
+      await without.evaluate(`document.querySelector('#refresh').childElementCount`) === 0
+        && same(await without.evaluate(`plainDemo.desk.refreshTabsInView()`), { refreshed: [], held: [], failed: [] }));
+    await without.close();
+
+    const korean = await open('/vanilla.html?locale=ko');
+    const name = await korean.accessibleName(BUTTON);
+    rec.check('refresh.label', 'the button is named in the desk\'s language', name === '보이는 탭 새로 고침', name);
+    await korean.close();
+
+    // A React program: the button on its bar, each tab asked by a topic of its own.
+    const react = await open('/?refresh=view');
+    const reads = `document.querySelector('[data-testid="tasks-reads"]').textContent`;
+    const tasksId = await react.evaluate(`dt.tabId('Tasks')`);
+    const was = await react.evaluate(reads);
+    await react.evaluate(`${BUTTON}.click()`);
+    const again = await react.settles(`${reads} !== ${JSON.stringify(was)}`);
+    await react.waitFor('the button to rest', `!${BUTTON}.hasAttribute('aria-busy')`);
+    const front = await react.evaluate(`({ now: ${reads}, said: ${SAID}.textContent, last: [...document.querySelector('.dotab-topbar').children].at(-1).className, told: demoLog.refreshes })`);
+    rec.check('refresh.react', 'in a React program the button stands last on the bar and a tab in view reads again on the topic of its own',
+      again && front.said === 'Tabs refreshed: 3.' && front.last === 'dotab-refresh-tabs' && front.told === 1, front);
+    // Behind another tab of its window the list is not asked.
+    await react.evaluate(`dt.windowOf(${JSON.stringify(tasksId)}).querySelector('.dotab-launcher__toggle').click()`);
+    await react.waitFor('the launcher', `!!document.querySelector('.dotab-launcher__menu [data-tab-type="controls"]')`);
+    await react.evaluate(`document.querySelector('.dotab-launcher__menu [data-tab-type="controls"]').click()`);
+    await react.waitFor('the list behind another tab', `dt.body(${JSON.stringify(tasksId)}).hidden`);
+    await react.evaluate(`${BUTTON}.click()`);
+    await sleep(1100);
+    rec.check('refresh.react-hidden', 'and not while it stands behind another', await react.evaluate(reads) === front.now, { was: front.now, now: await react.evaluate(reads) });
+    quiet(react, 'refresh.react');
+    await react.close();
   },
 
   /* ── The same desk in a page with no React of its own ──────────────────────────────────── */

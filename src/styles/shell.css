@@ -187,6 +187,52 @@ a.dotab-topbar__identity {
   color: var(--dotab-accent-strong);
   border-color: var(--dotab-accent);
 }
+/* The refresh of the tabs in view: its glyph, drawn so that it turns about its own middle while the tabs
+   read, and what became of them, on a line under the button that takes no press. */
+.dotab-refresh-tabs {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.dotab-refresh-tabs__glyph {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dotab-topbar__button[aria-busy='true'] {
+  color: var(--dotab-accent-strong);
+  cursor: progress;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dotab-topbar__button[aria-busy='true'] .dotab-refresh-tabs__glyph {
+    animation: dotab-turn 0.8s linear infinite;
+  }
+}
+@keyframes dotab-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.dotab-refresh-tabs__said:not(:empty) {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 16px));
+  padding: 5px 8px;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border-strong);
+  border-radius: var(--dotab-radius);
+  box-shadow: var(--dotab-shadow-menu);
+  color: var(--dotab-text);
+  font-size: 13px;
+  pointer-events: none;
+}
 /* A button of the controls set on the bar (a small one, say) is a target of at least 24 pixels. */
 .dotab-topbar .dotab-button {
   min-height: 24px;
@@ -1033,6 +1079,113 @@ a.dotab-topbar__identity {
   font-size: 12.5px;
 }
 
+.dotab-link-control__pen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--dotab-text-muted);
+  cursor: pointer;
+}
+.dotab-link-control__pen:hover {
+  color: var(--dotab-accent-strong);
+}
+.dotab-link-control--heading .dotab-link-control__rename {
+  width: 9rem;
+}
+
+/* As one dot. Outside the headings both forms are drawn, and the whole one is seen: a program without room for
+   it hides it there and shows the dot (`display`). */
+.dotab-link-control--dot {
+  display: none;
+}
+.dotab-link-control__dot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--dotab-radius);
+  cursor: pointer;
+}
+.dotab-link-control__dot:focus-visible {
+  outline: 2px solid var(--dotab-accent-strong);
+  outline-offset: -2px;
+}
+/* Drawn as with a mouse, and reached at a finger's size. */
+@media (pointer: coarse) {
+  .dotab-link-control__dot::before {
+    content: '';
+    position: absolute;
+    /* No further to the sides than half the gap of the headings, so that it takes nothing from a neighbour; a
+       program with more room around it says how far (8px is a finger's 40). */
+    inset: -4px calc(-1 * var(--dotab-link-dot-reach, 3px));
+  }
+}
+.dotab-link-control__dot .dotab-link-badge {
+  width: 14px;
+  height: 14px;
+}
+.dotab-link-control__dot[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.45;
+}
+.dotab-link-panel {
+  min-width: 13rem;
+}
+.dotab-link-panel__current {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dotab-link-panel__current > .dotab-menu__item {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+.dotab-link-panel__current > .dotab-link-control__pen {
+  flex: none;
+}
+@media (pointer: coarse) {
+  .dotab-link-panel__current > .dotab-link-control__pen {
+    width: 40px;
+    height: 40px;
+  }
+}
+.dotab-link-panel__current > .dotab-link-badge {
+  margin-left: 28px;
+}
+.dotab-link-panel__current > .dotab-link-control__rename {
+  flex: 1 1 auto;
+  width: 0;
+  min-height: 28px;
+  margin: 6px 8px 6px 0;
+}
+
+/* What dotab puts into an element of the program's own for a part of itself: no box of its own. */
+.dotab-outside {
+  display: contents;
+}
+
+/* The parts of the headings drawn once, in an element of the program's own (`outside`). */
+.dotab-common {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dotab-text);
+  font-family: var(--dotab-font-sans);
+  font-size: 13px;
+}
 /* What the desk says of a copied address, for a screen reader, and the note where no button shows it. */
 .dotab-desk__said {
   position: absolute;

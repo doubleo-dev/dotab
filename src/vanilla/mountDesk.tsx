@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, type ComponentType } from 'react';
-import { flushSync } from 'react-dom';
+import { useLayoutEffect, useRef, type ComponentType, type ReactNode } from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
 import type { DecodeOptions, SessionStore } from '../core/persistence.ts';
+import { refreshTabs, tabsInView, type RefreshTab, type RefreshedTabs } from '../core/refresh.ts';
 import type { Session, TabRecord } from '../core/session.ts';
 import type { DotabSettingsFile } from '../core/settings.ts';
 import { pageTopics, type TopicBus } from '../core/topics.ts';
@@ -10,9 +11,12 @@ import type { DotabAllLabels } from '../locales/labels.ts';
 import { useDotab } from '../react/context.tsx';
 import { Desk, type DeskProps, type HeadingLinkControl } from '../react/Desk.tsx';
 import { DotabProvider } from '../react/DotabProvider.tsx';
+import { RefreshTabsButton } from '../react/TopBar.tsx';
 import { useTab, useTabVisible, type TabHandle } from '../react/tab.tsx';
 import type { LauncherOptions, TabTypeDefinition } from '../react/types.ts';
 import type { DotabActions, DotabHandle } from '../react/useDotabSession.ts';
+import { useOutside } from '../react/useOutside.ts';
+import { COLLAPSE_MEDIA_QUERY } from '../react/useViewportCollapsed.ts';
 
 /** What a surface written without React is told of its tab. */
 export interface SurfaceContext<S = unknown, G = unknown> {
@@ -85,6 +89,19 @@ export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskPro
    * cheap; a program that fetches its entries caches them on its own side.
    */
   readonly launcher?: LauncherOptions;
+  /**
+   * Has one tab read what it shows again; see `RefreshTab`. With it `MountedDesk.refreshTabsInView`
+   * refreshes the tabs in view, and so does the button drawn in `outside.refresh`.
+   */
+  readonly refreshTab?: RefreshTab<S>;
+  /** Called once a press of that button, for what the page shows outside the tabs. */
+  readonly onRefresh?: () => void;
+  /**
+   * Elements of the page's own, outside the desk (on its bar, say), that parts of dotab are drawn in:
+   * `link`, the link-group control, once in place of one in every heading (`DeskProps.outside`); `refresh`, the
+   * button that refreshes the tabs in view.
+   */
+  readonly outside?: { readonly link?: Element | null; readonly refresh?: Element | null };
 }
 
 /** A desk drawn into a page that is not a React program. */
@@ -96,6 +113,8 @@ export interface MountedDesk<S = unknown, G = unknown> {
   getSession(): Session<S, G>;
   /** Called after every change of the session; returns the way to stop listening. */
   subscribe(listener: (session: Session<S, G>) => void): () => void;
+  /** Has every tab in view read again, through `MountDeskOptions.refreshTab`, and says what became of each. */
+  refreshTabsInView(): Promise<RefreshedTabs>;
   /** Takes the desk out of the page; every open surface is unmounted. The stored session stays. */
   unmount(): void;
 }
@@ -132,6 +151,12 @@ function Bridge<S, G>({ report }: { readonly report: (handle: DotabHandle<S, G>)
     report(handle);
   }, [handle, report]);
   return null;
+}
+
+/** A part of dotab drawn in an element of the page's own, while that element is in the document. */
+function Outside({ element, children }: { readonly element: Element | null | undefined; readonly children: ReactNode }) {
+  const host = useOutside(element);
+  return host === null ? null : createPortal(children, host);
 }
 
 /**
@@ -177,11 +202,15 @@ export function mountDesk<S = unknown, G = unknown>(container: HTMLElement, opti
           collapseQuery={options.collapseQuery}
           stackQuery={options.stackQuery}
           narrowHeadings={options.narrowHeadings}
+          outside={options.outside && { link: options.outside.link }}
           offers={offers ? (type) => offers(plain.get(type.id)!) : undefined}
           linkControl={options.linkControl as DeskProps['linkControl']}
           launcher={options.launcher}
           tabAddress={options.tabAddress as DeskProps['tabAddress']}
         />
+        <Outside element={options.refreshTab && options.outside?.refresh}>
+          <RefreshTabsButton<S> refreshTab={options.refreshTab} onRefresh={options.onRefresh} collapseQuery={options.collapseQuery} />
+        </Outside>
       </DotabProvider>,
     );
   });
@@ -197,6 +226,11 @@ export function mountDesk<S = unknown, G = unknown>(container: HTMLElement, opti
       return () => {
         listeners.delete(listener);
       };
+    },
+    refreshTabsInView() {
+      const { refreshTab, collapseQuery = COLLAPSE_MEDIA_QUERY } = options;
+      const collapsed = collapseQuery !== null && window.matchMedia(collapseQuery).matches;
+      return refreshTabs(refreshTab ? tabsInView((held.handle ?? first).session, { collapsed }) : [], refreshTab ?? (() => {}));
     },
     unmount() {
       listeners.clear();

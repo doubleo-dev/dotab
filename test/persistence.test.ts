@@ -24,9 +24,10 @@ import {
   splitWindowWithTab,
   type Session,
 } from '../src/core/session.ts';
-import { createLinkGroupWithTab, setTabLinkGroup } from '../src/core/linkGroups.ts';
+import { createLinkGroupWithTab, renameLinkGroup, setTabLinkGroup } from '../src/core/linkGroups.ts';
 import { findWindow, listWindows, resetWindowIdCounterForTests, type WindowNode } from '../src/core/windowTree.ts';
 import { TYPES } from './helpers/types.ts';
+import STORED_BY_460 from './fixtures/stored-by-4.6.0.json' with { type: 'json' };
 
 beforeEach(() => {
   resetTabIdCounterForTests();
@@ -519,4 +520,15 @@ describe('createLocalStorageStore where there is no localStorage', () => {
     store.clear();
     assert.equal(storage.items.size, 0);
   });
+});
+
+test('a desk goes between 4.6.0 and this version and back: each writes what the other does, letter for letter', () => {
+  // The fixture is what 4.6.0 stored of a desk with a link group, and of the same desk with that group
+  // renamed and another made: what this version writes after the same is what 4.6.0 reads as its own.
+  const read = decodeSession(STORED_BY_460.before)!;
+  assert.equal(encodeSession(read), STORED_BY_460.before);
+  const renamed = renameLinkGroup(read, { groupId: read.linkGroups[0]!.id, name: '재고' });
+  const changed = createLinkGroupWithTab(renamed, { tabId: read.tabs[2]!.id, shared: null });
+  assert.equal(encodeSession(changed), STORED_BY_460.after);
+  assert.deepEqual(decodeSession(STORED_BY_460.after), changed);
 });

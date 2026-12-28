@@ -55,6 +55,14 @@ export const vi: DotabAllLabels = {
   addressCopied: 'Đã sao chép địa chỉ',
   addressNotCopied: 'Không sao chép được địa chỉ. Hãy sao chép tại đây:',
   address: 'Địa chỉ',
+  renameLinkGroupNamed: 'Đổi tên {group}',
+  cannotLink: 'Thẻ phía trước không thể liên kết',
   launcherEmpty: 'Không có gì để mở',
+  // These five are read by nobody who speaks the language yet.
+  refreshTabs: 'Làm mới các thẻ đang hiển thị',
+  tabsRefreshed: 'Số thẻ đã làm mới: {count}.',
+  tabsHeld: 'Số thẻ giữ nguyên vì đang nhập: {count}.',
+  tabsFailed: 'Số thẻ không làm mới được: {count}.',
+  noTabsToRefresh: 'Không có thẻ nào để làm mới.',
   linkGroupNames: ['Hổ phách', 'Lục lam', 'Tím', 'Xanh chanh', 'Hồng', 'Xám', 'Xanh mòng két', 'San hô'],
 };
