@@ -23,6 +23,10 @@ export function useOutside(element: Element | null | undefined): HTMLElement | n
       return;
     }
     const place = () => {
+      if (host.parentNode !== element || !element.isConnected) {
+        // A field taken out of the page loses the focus, which not every browser tells it.
+        for (const field of host.querySelectorAll('input')) field.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      }
       if (host.parentNode !== element) element.append(host);
       setStands(element.isConnected);
     };
@@ -31,6 +35,10 @@ export function useOutside(element: Element | null | undefined): HTMLElement | n
     // The element's own children, and whatever above it may take it away.
     observer.observe(element, { childList: true });
     observer.observe(element.ownerDocument, { childList: true, subtree: true });
+    // A shadow root tells its changes to nobody outside it.
+    for (let root = element.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
+      observer.observe(root, { childList: true, subtree: true });
+    }
     return () => {
       observer.disconnect();
       host.remove();

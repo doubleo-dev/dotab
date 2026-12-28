@@ -3844,6 +3844,9 @@ const suites = {
 
     /* Taken down and mounted again into the same elements. */
     await guard.evaluate(`void plainDemo.desk.unmount()`);
+    // Whatever the page does with them now, nothing of dotab comes back into them.
+    await guard.evaluate(`void (document.querySelector('#link-place').append('x'), document.querySelector('#link-place').replaceChildren(), document.querySelector('#refresh').replaceChildren())`);
+    await guard.frames();
     const gone = await guard.evaluate(`[document.querySelector('#link-place').childNodes.length, document.querySelector('#refresh').childNodes.length]`);
     await guard.evaluate(`void (plainDemo.desk = plainDemo.mountAgain())`);
     await guard.frames();
@@ -3874,6 +3877,31 @@ const suites = {
       [[lower.page, 140, 330], [lower.seen, 120, 360]].every(([seen, high, wide]) => seen !== null && seen.value === 'Typed' && seen.focus && seen.bottom <= high && seen.right <= wide) && (await groups(phone))[0][0] === 'Typed', lower);
     quiet(phone, 'outside.phone');
     await phone.close();
+
+    /* Emptied, or taken away, while a name is typed: the name is kept and the field closed. */
+    const taken = await desk({ width: 1300, height: 800 }, '?outside=link');
+    const kept = [];
+    for (const [name, what] of [['Emptied', `document.querySelector('#link-place').innerHTML = ''`], ['Taken', `window.place = document.querySelector('#link-place'), place.remove()`]]) {
+      await taken.evaluate(`document.querySelector('#link-place .dotab-link-control__pen').click()`);
+      await taken.frames();
+      await taken.type(name);
+      await taken.evaluate(`void (${what})`);
+      await taken.frames();
+      kept.push([(await groups(taken))[0][0], await taken.evaluate(`document.querySelectorAll('.dotab-link-control__rename').length`)]);
+    }
+    rec.check('outside.taken-while-typing', 'the element emptied or taken away while a name is typed: the name is kept and the field closed', same(kept, [['Emptied', 0], ['Taken', 0]]), kept);
+
+    /* An element inside a shadow root, taken out of it and put back. */
+    await taken.evaluate(`void (plainDemo.desk.unmount(), window.shade = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' }), window.inner = shade.appendChild(document.createElement('div')), plainDemo.mountAgain({ link: inner }))`);
+    const shaded = [];
+    for (const what of ['0', 'inner.remove()', 'shade.append(inner)']) {
+      await taken.evaluate(`void (${what})`);
+      await taken.frames();
+      shaded.push(await taken.evaluate(`[inner.querySelectorAll('select').length, document.querySelectorAll('.dotab-window__link select').length > 0]`));
+    }
+    rec.check('outside.shadow', 'an element in a shadow root taken out of it gives the headings their control back, until it returns', same(shaded, [[1, false], [0, true], [1, false]]), shaded);
+    quiet(taken, 'outside.taken');
+    await taken.close();
   },
 
   /* ── The address of a tab ──────────────────────────────────────────────────────────────── */

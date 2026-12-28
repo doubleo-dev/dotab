@@ -141,4 +141,4 @@ document.getElementById('open-counter')!.addEventListener('click', () => desk.ac
 document.getElementById('theme')!.addEventListener('click', () => toggleTheme(THEME));
 
 // For the page's checks: the desk, what its surfaces were told, and the counters' own handles.
-Object.assign(window, { plainDemo: { desk, calls, tabs, refreshes, mountAgain: () => mountDesk<PlainState>(document.getElementById('desk')!, options) } });
+Object.assign(window, { plainDemo: { desk, calls, tabs, refreshes, mountAgain: (outside = options.outside) => mountDesk<PlainState>(document.getElementById('desk')!, { ...options, outside }) } });
