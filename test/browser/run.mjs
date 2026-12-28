@@ -4938,6 +4938,22 @@ const suites = {
     await plain.evaluate(`document.getElementById('one').close()`);
     await plain.frames();
     rec.check('floating.closed', 'a dialog that closes keeps nothing of what was added to it', await plain.evaluate(`document.querySelectorAll('#one > *').length === 2 && document.getElementById('one').className === 'dotab-dialog' && document.getElementById('one').style.length === 0`));
+    // One whose program opens it again from its own close event, as for a question that must be answered.
+    const again = await plain.evaluate(`(async () => {
+      const dialog = document.createElement('dialog');
+      dialog.innerHTML = '<div class="dotab-float__bar">Answer</div>';
+      document.body.append(dialog);
+      let left = 1;
+      dialog.addEventListener('close', () => { if (left-- > 0) plainDemo.floatWindow(dialog, { modal: true }); });
+      plainDemo.floatWindow(dialog, { modal: true });
+      dialog.close();
+      await new Promise((done) => setTimeout(done, 100));
+      const seen = [dialog.open, dialog.querySelectorAll('.dotab-float__grip').length];
+      dialog.close();
+      dialog.remove();
+      return seen;
+    })()`);
+    rec.check('floating.again', 'opened again as it closes it floats again, with one grip', same(again, [true, 1]), again);
     // Modal, its dimming is the program's to set.
     const dim = await plain.evaluate(`(() => {
       const dialog = document.getElementById('one'), ground = () => getComputedStyle(dialog, '::backdrop').backgroundColor;
@@ -4946,7 +4962,7 @@ const suites = {
       document.documentElement.style.setProperty('--dotab-float-overlay', 'transparent');
       return [own, ground()];
     })()`);
-    rec.check('floating.dim', 'how far a modal one dims the page is a token', dim[0] === 'rgba(0, 0, 0, 0.28)' && dim[1] === 'rgba(0, 0, 0, 0)', dim);
+    rec.check('floating.dim', 'how far a modal one dims the page is a token', dim[0] === 'rgba(0, 0, 0, 0.15)' && dim[1] === 'rgba(0, 0, 0, 0)', dim);
     rec.check('floating.grip', 'the grip has a name for a screen reader', (await plain.accessibleName(`document.querySelector('#one .dotab-float__grip')`)) === 'Place and size of the window');
     quiet(plain, 'floating.plain');
     await plain.close();

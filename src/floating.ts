@@ -70,7 +70,9 @@ function viewportSize(): FloatSize {
  */
 export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptions = {}): FloatWindowHandle {
   const already = floating.get(dialog);
-  if (already !== undefined) return already;
+  if (already !== undefined && dialog.open) return already;
+  // Closed and opened again before its close was told.
+  already?.stop();
 
   const { modal = false, start = 'centre', size = null, min = FLOAT_MIN_SIZE, onPlace } = options;
   let place = options.place ?? null;

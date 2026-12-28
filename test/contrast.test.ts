@@ -325,3 +325,18 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
     });
   });
 }
+
+describe('the page behind a modal floating window', () => {
+  for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
+    test(`${theme}: text and muted text still read at 4.5:1 through its dimming`, () => {
+      const veil = parse(tokens.get('--dotab-float-overlay')!);
+      assert.ok(veil.alpha > 0, 'it dims');
+      for (const ink of ['--dotab-text', '--dotab-text-muted']) {
+        for (const ground of SURFACES) {
+          const seen = ratio(over(veil, parse(tokens.get(ink)!)), over(veil, parse(tokens.get(ground)!)));
+          assert.ok(seen >= 4.5, `${ink} on ${ground}: ${seen.toFixed(2)}`);
+        }
+      }
+    });
+  }
+});

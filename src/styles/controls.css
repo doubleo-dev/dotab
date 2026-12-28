@@ -458,7 +458,7 @@
 /* ── A floating window ────────────────────────────────────────────────────────────────────── */
 
 /* A `dialog` that `floatWindow` has opened: over the desk and below its menus, or above everything when
-   modal. It does not clip, so that its handles reach past its border; what it holds scrolls in the body. */
+   modal. As wide as what it holds, to `--dotab-float-width` where a program sets it. It does not clip, so that its handles reach past its border; what it holds scrolls in the body. */
 .dotab-float {
   box-sizing: border-box;
   position: fixed;
@@ -468,7 +468,7 @@
   padding: 0;
   width: fit-content;
   height: fit-content;
-  max-width: calc(100vw - 32px);
+  max-width: min(var(--dotab-float-width, 100vw), 100vw - 32px);
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   overflow: visible;
