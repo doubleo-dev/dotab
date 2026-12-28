@@ -344,6 +344,81 @@ const suites = {
     await page.close();
   },
 
+  /* ── Touch as a mouse: data-dotab-touch="same" ─────────────────────────────────────────── */
+  async touch() {
+    // Every part of dotab's in view: its box, its type, what is drawn before and after it, and how far what can be pressed answers.
+    const READ = `(() => {
+      const two = (value) => Math.round(value * 100) / 100, out = [];
+      for (const e of document.querySelectorAll('[class*="dotab-"]')) {
+        if (!e.checkVisibility()) continue;
+        const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+        const line = [e.getAttribute('class'), two(r.x), two(r.y), two(r.width), two(r.height), s.fontSize, s.padding, s.gap, s.zIndex];
+        for (const part of ['::before', '::after']) {
+          const p = getComputedStyle(e, part);
+          if (p.content !== 'none') line.push(part, p.content, p.inset, p.width, p.height);
+        }
+        if (r.width > 0 && r.height > 0 && e.matches('button, select, input, [role="option"], [role="separator"], .dotab-divider, .dotab-tab-strip__tab, [class*="dotab-float__"]')) {
+          const x = r.x + r.width / 2, y = r.y + r.height / 2;
+          const walk = (dx, dy) => { let n = 0; while (n < 80 && e.contains(document.elementFromPoint(x + dx * n, y + dy * n))) n += 1; return n; };
+          line.push('reach', walk(-1, 0), walk(1, 0), walk(0, -1), walk(0, 1));
+        }
+        out.push(line.join(' '));
+      }
+      return out;
+    })()`;
+    const press = (selector) => async (page) => {
+      await page.waitFor(selector, `!!document.querySelector(${JSON.stringify(selector)})`);
+      await page.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+      await page.frames();
+    };
+    const plus = press('.dotab-launcher__toggle');
+    const inTwo = async (page) => { await act(page, (await windows(page))[0].id, 'Split right'); };
+    const floats = (name) => async (page) => {
+      await plus(page);
+      await page.evaluate("dt.choose('controls')");
+      await press(`[data-testid="controls-${name}-open"]`)(page);
+    };
+    // [the state, the page, its size, how it is reached, what of it touch draws otherwise without the switch]
+    const states = [
+      ['the desk', '/', { width: 1440, height: 900 }, async () => {}, 'dotab-window__header'],
+      ['the launcher', '/', { width: 1440, height: 900 }, plus, 'dotab-launcher__entry'],
+      ['a launcher of two levels', '/?launcher=nested', { width: 1440, height: 900 }, plus, 'dotab-launcher__entry'],
+      ['a dropdown', '/', { width: 1440, height: 900 }, press('.dotab-topbar .dotab-select__button'), 'dotab-select__option'],
+      ['narrow headings and dividers', '/?narrow=divide', { width: 1000, height: 800 }, inTwo, 'dotab-divider'],
+      ["a narrow heading's menu", '/?narrow=divide', { width: 500, height: 800 }, press('.dotab-window__drag-handle'), 'dotab-menu__item'],
+      ['the link control as a dot', '/vanilla.html?outside=dot', { width: 700, height: 640 }, async (page) => {
+        await plus(page);
+        await page.evaluate("dt.choose('counter')");
+        // Into a group of its own first, for the pen beside it.
+        await press('#link-place .dotab-link-control__dot')(page);
+        await page.evaluate("dt.all('.dotab-menu__item').at(-1).click()");
+        await page.frames();
+        await press('#link-place .dotab-link-control__dot')(page);
+      }, 'dotab-link-control__pen'],
+      ['a floating dialog', '/', { width: 1440, height: 900 }, floats('dialog'), 'dotab-float__grip'],
+      ['the file viewer', '/viewer.html', { width: 1000, height: 800 }, async (page) => { await page.waitFor('a page', "!!document.querySelector('.dotab-viewer__page canvas')"); }, 'dotab-viewer__button'],
+    ];
+    for (const [name, path, size, reach, part] of states) {
+      const seen = async (touch, same) => {
+        const page = await chrome.newPage({ ...size, touch });
+        await page.navigate(demo.base + path + (same ? `${path.includes('?') ? '&' : '?'}touch=same` : ''), path.startsWith('/viewer') ? '.dotab-viewer__bar' : undefined);
+        await page.waitFor('the page drawn', "!!document.querySelector('[class*=\"dotab-\"]')");
+        await reach(page);
+        await page.frames(); await page.frames();
+        const coarse = await page.evaluate("matchMedia('(pointer: coarse)').matches");
+        if (coarse !== touch) throw new Error(`the pointer is not what ${name} asked for`);
+        const read = await page.evaluate(READ);
+        await page.close();
+        return read;
+      };
+      const mouse = await seen(false, false), same = await seen(true, true), finger = await seen(true, false);
+      const other = (a, b) => a.map((line, at) => [line, b[at]]).filter(([one, two]) => one !== two);
+      rec.check(`touch.${name.replace(/[^a-z]+/g, '-')}`, `${name}: under a finger with the switch every part is drawn and reached as with a mouse; without it touch has its own (${part})`,
+        mouse.length > 0 && mouse.some((line) => line.includes(part)) && same.length === mouse.length && other(mouse, same).length === 0 && other(mouse, finger).length > 0,
+        { parts: mouse.length, off: other(mouse, same).slice(0, 4), lengths: [mouse.length, same.length, finger.length], finger: other(mouse, finger).length });
+    }
+  },
+
   /* ── The launcher's keys ───────────────────────────────────────────────────────────────── */
   async keys() {
     const read = (page, root = 'document') => page.evaluate(`dt.all('.dotab-launcher__entry', ${root}).map((e) => [e.dataset.entryId ?? e.dataset.tabType, e.querySelector('.dotab-launcher__key')?.textContent ?? null, e.getAttribute('aria-keyshortcuts')])`);

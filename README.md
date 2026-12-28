@@ -505,6 +505,9 @@ window, whole and in the light theme, and nothing of the chrome.
 |---|---|---|
 | ![dark](docs/images/desk-dark.png) | ![light](docs/images/desk-light.png) | ![narrow](docs/images/desk-narrow.png) |
 
+Under a finger some parts are larger, or reached further, than with a mouse. `<html data-dotab-touch="same">` has everything drawn
+and reached as with a mouse ([Touch as a mouse](docs/look.md#touch-as-a-mouse)).
+
 ## Developing dotab
 
 ```sh

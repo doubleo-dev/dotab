@@ -1,3 +1,4 @@
+import { touchFromAddress } from './touch.ts';
 import { closeSelectList, ownSelect, ownSelects } from 'dotab/vanilla';
 import { createElement, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -8,6 +9,8 @@ import 'dotab/styles/base.css';
 
 import App from './App.tsx';
 import './demo.css';
+
+touchFromAddress();
 
 // Before the first render, so a person who chose the light theme sees no dark flash on load.
 applyTheme(readStoredTheme({ storageKey: 'dotab.demo.theme' }));

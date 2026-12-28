@@ -633,14 +633,14 @@
   outline: 2px solid var(--dotab-accent);
 }
 @media (pointer: coarse) {
-  .dotab-float__grip {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-float__grip {
     width: 40px;
     height: 40px;
   }
-  .dotab-float__grip:not([data-beside]) {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-float__grip:not([data-beside]) {
     right: -27px;
   }
-  .dotab-float__grip:not([data-above]) {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-float__grip:not([data-above]) {
     bottom: -27px;
   }
 }

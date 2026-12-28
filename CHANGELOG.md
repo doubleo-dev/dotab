@@ -10,6 +10,24 @@ stood; the package's own version field read 0.1.0 until 2.16.0.
 A dropdown of dotab's own in place of the browser's, every list that opens a little denser, and a window that floats over
 the desk.
 
+### Touch as a mouse, for a program that asks
+
+Added:
+
+- `data-dotab-touch="same"` on the document's root (`<html>`): everything of dotab's is drawn and reached under a finger exactly
+  as with a mouse. No size, gap, reach or look hangs on the pointer then: a window's heading, the rows of every list, the menus of
+  narrow headings, the dividers, the link control's dot and pen, the marks of a tab, a floating window's grip, the file viewer's bar,
+  and the keys of the launcher, which are drawn there too
+
+For a program built on dotab:
+
+- one that sets nothing sees no difference: touch keeps its sizes
+- the attribute stands in the page before dotab is drawn (in the markup, say), and on the root of every document that holds a part of
+  dotab: the page in a file viewer's frame has a root of its own
+- what a finger does is as it was: a pinch and a swipe over a file, a tap the browser gave to the mark beside it, and the desk that
+  stands still while an on-screen keyboard takes its height
+- a rule of a program's own for touch is the program's to put under the switch
+
 ### The dropdown and the lists
 
 Added or changed:

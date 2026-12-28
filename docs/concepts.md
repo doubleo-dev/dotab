@@ -381,7 +381,8 @@ right and down, trade places with another window, even, wider, narrower, taller,
 far as each applies. The keyboard on a button that goes as the window narrows is on that control
 afterwards, and back on the button when the window widens. Under a finger the control is 40 pixels
 wide and every entry of the desk's menus 40 pixels high; the heading itself is 26, as in any window
-there (24 with a mouse), and its tabs and buttons answer over the whole of it.
+there (24 with a mouse), and its tabs and buttons answer over the whole of it. With
+`data-dotab-touch="same"` on the document's root both are as with a mouse.
 
 ### A desk that divides on a narrow screen
 

@@ -203,8 +203,28 @@ describe('targets', () => {
     const beside = '.dotab-tab-strip:not(.dotab-tab-strip--no-copy) .dotab-tab-strip__copy + .dotab-tab-strip__close';
     assert.equal(declared(shell, '.dotab-tab-strip__copy', 'width'), '15.25px');
     assert.equal(declared(shell, beside, 'width'), '15px');
-    const finger = /@media \(pointer: coarse\) \{\s*\.dotab-tab-strip__copy \{\s*width: ([\d.]+)px;\s*\}[^{]*\{\s*width: ([\d.]+)px;/.exec(read('shell.css'));
+    const finger = /@media \(pointer: coarse\) \{\s*[^{]*\.dotab-tab-strip__copy \{\s*width: ([\d.]+)px;\s*\}[^{]*\{\s*width: ([\d.]+)px;/.exec(read('shell.css'));
     assert.deepEqual(finger?.slice(1).map(Number), [16.25, 14], 'under a finger the same room, the border nearer the close mark');
+  });
+
+  test('no rule that hangs on the pointer stands outside the switch that makes touch as a mouse', () => {
+    let seen = 0;
+    for (const name of ['base.css', 'shell.css', 'controls.css', 'select.css', 'tokens.css', 'viewer.css']) {
+      const sheet = read(name).replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const query of sheet.matchAll(/@media[^{]*\b(?:any-)?(?:pointer|hover)\s*:[^{]*\{/g)) {
+        let depth = 1;
+        let at = query.index + query[0].length;
+        const from = at;
+        while (depth > 0) depth += { '{': 1, '}': -1 }[sheet[at++]!] ?? 0;
+        for (const [, list] of sheet.slice(from, at - 1).matchAll(/([^{}]+)\{[^{}]*\}/g)) {
+          for (const selector of selectorsOf(list!)) {
+            assert.match(selector, /^(?::where\(:root:not\(\[data-dotab-touch='same'\]\)\) |:root:not\(:where\(\[data-dotab-touch='same'\]\)\)$)/, `${name}: ${selector}`);
+            seen += 1;
+          }
+        }
+      }
+    }
+    assert.ok(seen > 20, `${seen} selectors read`);
   });
 
   test("the bar's selects and the link control's field are at least 24 pixels high", () => {

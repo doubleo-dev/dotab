@@ -37,9 +37,9 @@
 .dotab-viewer__room--media > .dotab-viewer__failed { margin: 0; padding: 16px; color: #ffffff; }
 /* Under a finger the bar's parts are drawn as with a mouse and reached further. */
 @media (pointer: coarse) {
-  .dotab-viewer__bar { padding-block: 7px; }
-  .dotab-viewer__button::before { content: ""; position: absolute; inset: -8px -3px; }
-  .dotab-viewer__number, .dotab-viewer__zoom { height: 32px; }
+  :where(:root:not([data-dotab-touch='same'])) .dotab-viewer__bar { padding-block: 7px; }
+  :where(:root:not([data-dotab-touch='same'])) .dotab-viewer__button::before { content: ""; position: absolute; inset: -8px -3px; }
+  :where(:root:not([data-dotab-touch='same'])) :is(.dotab-viewer__number, .dotab-viewer__zoom) { height: 32px; }
 }
 /* A bar without room for all: the arrows go where all pages stand under one another, and the zoom's
    buttons where one does; the number, the menu, the keys and the fingers do the same. */
