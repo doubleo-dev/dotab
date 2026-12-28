@@ -77,10 +77,14 @@ npm install git+ssh://git@github.com/doubleo-dev/dotab.git#<tag or commit>
 The package builds itself on installation (`prepare`), so the program imports compiled modules
 with their type declarations.
 
-dotab's versions are semantic, and each is an annotated tag on `main` (`v4.10.0`): a change that
-breaks a program built on dotab is a major version, a feature a minor one, a fix released on its
-own a patch. `CHANGELOG.md` says what each version brought and what a program must follow. Pin
-a tag, or the commit a tag names.
+dotab's versions are three numbers, and each is an annotated tag on `main` (`v4.10.0`). From the
+version after 4.10.0: an update that changes in a large way how the screen as a whole looks or
+behaves is a major version; a change of the interface that a program built on the version before
+cannot take as it is, is a minor one; everything such a program can take without a change of its
+own, a new feature too, is a patch. A released version is never released again under another
+number. (Up to 4.10.0 a feature was a minor version, also where it changed a program's screen
+without its asking, and no patch was tagged.) `CHANGELOG.md` says what each version brought and
+what a program must follow. Pin a tag, or the commit a tag names.
 
 ### A first desk
 
