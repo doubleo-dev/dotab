@@ -31,6 +31,27 @@ export function closeSelectList(): void {
   closeOpen?.(false);
 }
 
+/** Whether a script only asks whether a choice is valid (`checkValidity`), which no browser says anything to a person for. */
+let asking = false;
+const heard = new WeakSet<HTMLFormElement | HTMLSelectElement>();
+/** Has the form, or the select, tell when it is only asked: the event of a refusal does not say. */
+function hearAsking(element: HTMLFormElement | HTMLSelectElement): void {
+  if (heard.has(element)) return;
+  heard.add(element);
+  const native = element.checkValidity;
+  Object.defineProperty(element, 'checkValidity', {
+    configurable: true,
+    value: () => {
+      asking = true;
+      try {
+        return native.call(element);
+      } finally {
+        asking = false;
+      }
+    },
+  });
+}
+
 /** Whether an option may be chosen: not disabled, nor in a disabled group, nor hidden. */
 function choosable(option: HTMLOptionElement): boolean {
   const group = option.parentElement;
@@ -86,8 +107,8 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   let rows: { readonly option: HTMLOptionElement; readonly row: HTMLElement }[] = [];
   let active = -1;
   let typed = { letters: '', at: 0 };
-  // Whether the browser has just refused the choice, and the words that say so under the button.
-  let refused = false;
+  // Whether the select alone was asked for a report, not its form; and the words of a refusal.
+  let alone = false;
   let said: HTMLElement | null = null;
 
   /** An option set by a script is told by no event: its own setter tells of it. */
@@ -108,6 +129,7 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   }
 
   function sync(): void {
+    if (select.form !== null) hearAsking(select.form);
     // Shown where the select is: one hidden, by itself or by a class, has no button in view.
     const gone = getComputedStyle(select).display === 'none';
     if (button.hidden !== gone) button.hidden = gone;
@@ -330,7 +352,8 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     said = document.createElement('span');
     said.className = 'dotab-select__said';
     said.id = `${id}-said`;
-    said.setAttribute('role', 'alert');
+    // No part of the control's name, whose label may hold it: its description, read as the control is given the keyboard.
+    said.setAttribute('aria-hidden', 'true');
     said.textContent = words;
     holder.append(said);
     sync();
@@ -339,10 +362,24 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     said?.remove();
     said = null;
   }
-  /** Refused, the select is given the keyboard at once where the browser reports it, and not where a script only asks. */
-  function onInvalid(): void {
-    refused = true;
-    setTimeout(() => { refused = false; });
+  /**
+   * Refused by the form. The browser's own bubble is kept away: it would point at the unseen select and
+   * lie over the list. The first control a form refuses is given the keyboard and the words, as a
+   * browser does; one of the page's own before it is left to the browser.
+   */
+  function onInvalid(event: Event): void {
+    event.preventDefault();
+    if (asking) return;
+    const { form } = select;
+    const first = alone || form === null ? select : [...form.elements].find((field) => 'validity' in field && (field as HTMLSelectElement).willValidate && !(field as HTMLSelectElement).validity.valid);
+    if (first !== select) return;
+    button.focus();
+    say(select.validationMessage);
+    if (alone || form === null) return;
+    // The browser would go on to the first one after it that nobody has seen to.
+    const seen = (other: Event) => other.preventDefault();
+    form.addEventListener('invalid', seen, true);
+    setTimeout(() => form.removeEventListener('invalid', seen, true));
   }
   /** Whether any of the button is in view: in the window, and in every box around it that cuts what stands out of it. */
   function inView(): boolean {
@@ -431,9 +468,7 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     else close(true);
   }
   function onFocus(): void {
-    const words = refused ? select.validationMessage : '';
     button.focus();
-    if (words !== '') say(words);
   }
   function onReset(event: Event): void {
     // The form puts its fields back after its listeners have run.
@@ -467,6 +502,18 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
       },
     });
   }
+  hearAsking(select);
+  Object.defineProperty(select, 'reportValidity', {
+    configurable: true,
+    value: () => {
+      alone = true;
+      try {
+        return HTMLSelectElement.prototype.reportValidity.call(select);
+      } finally {
+        alone = false;
+      }
+    },
+  });
   Object.defineProperty(select, 'focus', { configurable: true, value: (options?: FocusOptions) => button.focus(options) });
 
   // Of the list of options too: `select.options.selectedIndex`.
@@ -513,7 +560,8 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
       select.removeEventListener('invalid', onInvalid);
       select.removeEventListener('input', sync);
       select.removeEventListener('change', sync);
-      for (const name of ['value', 'selectedIndex', 'focus']) Reflect.deleteProperty(select, name);
+      heard.delete(select);
+      for (const name of ['value', 'selectedIndex', 'focus', 'checkValidity', 'reportValidity']) Reflect.deleteProperty(select, name);
       Reflect.deleteProperty(select.options, 'selectedIndex');
       for (const option of select.options) Reflect.deleteProperty(option, 'selected');
       select.classList.remove(TAKEN);

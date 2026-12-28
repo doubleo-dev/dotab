@@ -212,6 +212,21 @@ const suites = {
     await page.frames();
     const refused = { ...await state(), said: await page.evaluate("(() => { const s = document.querySelector('.dotab-select__said'); return s && { words: s.textContent === kind.validationMessage && s.textContent !== '', under: Math.abs(dt.box(s).y - dt.box(button()).y - dt.box(button()).h) <= 6 }; })()") };
     const told = await page.evaluate("(() => { const s = document.querySelector('.dotab-select__said'), b = button(); return [b.getAttribute('aria-invalid'), (b.getAttribute('aria-describedby') ?? '').split(' ').includes(s.id), document.elementFromPoint(dt.box(s).x + 3, dt.box(s).y + 8)?.closest('button') === null]; })()");
+    const name = await page.accessibleName('button()');
+    const order = await page.evaluate(`(async () => {
+      const form = kind.form, words = () => document.querySelector('.dotab-select__said')?.textContent ?? null, out = [];
+      const prevented = []; form.addEventListener('invalid', (e) => setTimeout(() => prevented.push([e.target === kind ? 'kind' : e.target.id, e.defaultPrevented])), true);
+      const ask = async (what) => { prevented.length = 0; document.activeElement.blur(); what(); await new Promise((done) => setTimeout(done, 50)); out.push([JSON.stringify(prevented), document.activeElement === button() ? 'kind' : document.activeElement.id]); };
+      form.reset(); await new Promise((done) => setTimeout(done, 20));
+      await ask(() => form.checkValidity()); out.push(words());
+      const input = (id) => Object.assign(document.createElement('input'), { id, required: true });
+      form.append(input('after')); await ask(() => form.requestSubmit()); out.push(words() !== null);
+      form.reset(); await new Promise((done) => setTimeout(done, 20));
+      form.prepend(input('before')); await ask(() => form.requestSubmit()); out.push(words());
+      form.querySelectorAll('input').forEach((one) => one.remove()); form.requestSubmit();
+      return out; })()`);
+    rec.check('selects.refusal-order', "the browser's bubble is kept from the select: the first control refused has the keyboard, a field of the page before it is the browser's, and a mere question says nothing",
+      name.startsWith('Kind') && !name.includes(await page.evaluate("(() => { const was = kind.value; kind.value = ''; const words = kind.validationMessage; kind.value = was; return words; })()")) && same(order, [['[["kind",true]]', ''], null, ['[["kind",true],["after",true]]', 'kind'], true, ['[["before",false],["kind",true],["after",false]]', 'before'], null]), { name, order });
     await page.evaluate('button().focus()');
     await press('c');
     rec.check('selects.refusal', "a refused control is told as invalid and described by the words, which stand over nothing; a letter that chooses takes them away",
