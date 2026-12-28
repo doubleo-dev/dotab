@@ -16,7 +16,7 @@ Added or changed:
   the grip in its corner; modal or beside the page; kept inside the page; full width and fixed at 767 pixels or less
 - `FloatingWindow` (`dotab/react`) is the component over it, with a bar, a title and a close mark
 - `moveFloat`, `resizeFloat`, `keepFloatInside`, `isFloatPlace`, `FLOAT_EDGES` and `FLOAT_MIN_SIZE` (`dotab/core`) are its arithmetic
-- the classes `dotab-float…` (`docs/look.md`), and two words in each language: `floatGrip`, `floatGripHint`
+- the token `--dotab-float-overlay`, the dimming behind a modal one, the classes `dotab-float…` (`docs/look.md`), and two words in each language: `floatGrip`, `floatGripHint`
 
 For a program built on dotab:
 

@@ -4866,7 +4866,90 @@ const suites = {
     await finger.swipe([x, y], [x - 60, y - 40], [x - 120, y - 80]);
     const after = await rect(finger, 'beside');
     rec.check('floating.touch', 'a finger on the bar moves it', after.x === before.x - 120 && after.y === before.y - 80, [before, after]);
+    // The phone turned round, both ways: the bar stays on the page, whatever the window's place was.
+    const turned = [];
+    for (const [w, h] of [[390, 800], [800, 390], [390, 800], [1000, 800]]) {
+      await finger.viewport(w, h);
+      turned.push([w, h, await finger.evaluate(`dt.box(document.querySelector('.demo-beside .dotab-float__bar'))`)]);
+    }
+    rec.check('floating.turned', 'on a phone turned round the bar is on the page, and the place comes back', turned.every(([w, h, bar]) => bar.x >= 0 && bar.y >= 0 && bar.x + bar.w <= w && bar.y + bar.h <= h) && same(await rect(finger, 'beside'), after), turned);
     await finger.close();
+
+    // A page without React: two windows beside it, and a frame under and in them.
+    const plain = await open('/vanilla.html');
+    await plain.evaluate(`(() => {
+      window.told = [];
+      for (const name of ['one', 'two']) {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'dotab-dialog';
+        dialog.id = name;
+        dialog.setAttribute('aria-labelledby', name + '-title');
+        dialog.innerHTML = '<h2 class="dotab-dialog__title" id="' + name + '-title">Window ' + name + '</h2><iframe srcdoc="<p>A frame</p>"></iframe>';
+        dialog.lastChild.style.cssText = 'display:block;width:100%;height:120px;border:0';
+        document.body.append(dialog);
+      }
+      const under = Object.assign(document.createElement('iframe'), { srcdoc: '<p>Under</p>' });
+      under.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20;background:white';
+      document.body.append(under);
+      window.floats = {
+        one: plainDemo.floatWindow(document.getElementById('one'), { size: { width: 400, height: 300 }, place: { x: 100, y: 100, width: null, height: null }, onPlace: (place) => told.push(place) }),
+        two: plainDemo.floatWindow(document.getElementById('two'), { size: { width: 400, height: 300 }, place: { x: 300, y: 200, width: null, height: null } }),
+      };
+    })()`);
+    await sleep(200);
+    const box = (id) => plain.evaluate(`dt.box(document.getElementById('${id}'))`);
+    const front = () => plain.evaluate(`document.elementFromPoint(420, 280).closest('dialog')?.id ?? document.elementFromPoint(420, 280).nodeName`);
+    const byDefault = await front();
+    await plain.mouse('mousePressed', 130, 112);
+    await plain.mouse('mouseReleased', 130, 112);
+    await plain.frames();
+    rec.check('floating.order', 'of two windows the one opened last is in front, then the one pressed last, below the menus of the desk', byDefault === 'two' && (await front()) === 'one' && await plain.evaluate(`[...document.querySelectorAll('dialog')].every((d) => Number(getComputedStyle(d).zIndex) >= 30 && Number(getComputedStyle(d).zIndex) < 40)`), [byDefault, await front()]);
+    rec.check('floating.pressed', 'a press that moves nothing is no new place', (await plain.evaluate('told.length')) === 0);
+    const start = await box('one');
+    await plain.mouse('mousePressed', 130, 112);
+    for (const [px, py] of [[400, 300], [700, 600], [260, 190]]) await plain.mouse('mouseMoved', px, py);
+    const across = await box('one');
+    await plain.mouse('mouseMoved', -60, 950);
+    const past = await box('one');
+    await plain.mouse('mouseReleased', -60, 950);
+    await plain.mouse('mouseMoved', 600, 400, 0);
+    await plain.frames();
+    rec.check('floating.frames', 'a drag goes on over the frames under it and in it', across.x === start.x + 130 && across.y === start.y + 78, [start, across]);
+    rec.check('floating.let-go', 'let go outside the page it ends: the window follows nothing any more and its place is told once', past.x === 0 && past.y === 600 && same(await box('one'), past) && (await plain.evaluate('told.length')) === 1, [past, await box('one')]);
+    const lost = [];
+    const barOf = async (what) => {
+      const bar = await plain.evaluate(`({ ...dt.box(document.querySelector('#one .dotab-dialog__title')), wide: innerWidth, high: innerHeight })`);
+      if (bar.x < 0 || bar.y < 0 || bar.x + bar.w > bar.wide || bar.y + bar.h > bar.high) lost.push([what, bar]);
+    };
+    for (const place of ['null', '{ x: 5000, y: 5000, width: null, height: null }', '{ x: -900, y: -900, width: 3000, height: 3000 }', '{ x: 900, y: 700, width: 420, height: 560 }']) {
+      await plain.evaluate(`floats.one.setPlace(${place})`);
+      // A smaller page is what a larger zoom is to it.
+      for (const [w, h] of [[1440, 900], [960, 600], [720, 450], [480, 300], [1440, 900]]) {
+        await plain.viewport(w, h);
+        await barOf([place, w, h]);
+      }
+    }
+    await plain.evaluate(`floats.one.stop(); document.getElementById('one').close(); window.floats.one = plainDemo.floatWindow(document.getElementById('one'), { start: 'corner', size: { width: 420, height: 560 } })`);
+    for (const [w, h] of [[1440, 900], [800, 560], [800, 400]]) {
+      await plain.viewport(w, h);
+      await barOf(['corner', w, h]);
+    }
+    rec.check('floating.bar', 'whatever the place, and however small the page becomes, the title bar is on the page', lost.length === 0, lost);
+    await plain.evaluate(`document.getElementById('one').close()`);
+    await plain.frames();
+    rec.check('floating.closed', 'a dialog that closes keeps nothing of what was added to it', await plain.evaluate(`document.querySelectorAll('#one > *').length === 2 && document.getElementById('one').className === 'dotab-dialog' && document.getElementById('one').style.length === 0`));
+    // Modal, its dimming is the program's to set.
+    const dim = await plain.evaluate(`(() => {
+      const dialog = document.getElementById('one'), ground = () => getComputedStyle(dialog, '::backdrop').backgroundColor;
+      plainDemo.floatWindow(dialog, { modal: true });
+      const own = ground();
+      document.documentElement.style.setProperty('--dotab-float-overlay', 'transparent');
+      return [own, ground()];
+    })()`);
+    rec.check('floating.dim', 'how far a modal one dims the page is a token', dim[0] === 'rgba(0, 0, 0, 0.28)' && dim[1] === 'rgba(0, 0, 0, 0)', dim);
+    rec.check('floating.grip', 'the grip has a name for a screen reader', (await plain.accessibleName(`document.querySelector('#one .dotab-float__grip')`)) === 'Place and size of the window');
+    quiet(plain, 'floating.plain');
+    await plain.close();
   },
 };
 

@@ -392,6 +392,7 @@ use, Escape does nothing, and of several windows the one pressed last is in fron
 is as large as what it holds, until a person resizes it. `place` and `onPlace` are for a program that
 keeps where it was left (`isFloatPlace` checks what a store gives back). Without `title` it draws no
 bar: what it holds has one of its own, any element of the class `dotab-float__bar`, and `label` names it.
+How far the page behind a modal one is dimmed is the token `--dotab-float-overlay` (`transparent`: not at all).
 
 A page without React calls `floatWindow(dialog, { modal: true })` in place of `dialog.showModal()`:
 the title of a `dotab-dialog` is then what moves it. What the dialog holds must scroll in an element of its own

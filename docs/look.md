@@ -53,6 +53,7 @@ programs on one origin that keep the default share the choice.
 | `--dotab-accent-wash` | 8 % of the accent | 7 % | the focused window's heading |
 | `--dotab-on-accent` | `#011412` | the same | text set on the accent; a program that sets it sets it in both themes |
 | `--dotab-overlay` | 55 % black | 35 % ink | behind a dialog |
+| `--dotab-float-overlay` | 28 % black | 18 % ink | behind a modal floating window; `transparent` leaves the page undimmed |
 | `--dotab-ok`, `--dotab-warn`, `--dotab-danger`, `--dotab-info` | `#3ecf8e`, `#e8b93f`, `#e85f5f`, `#5b9cf6` | `#137a39`, `#a84d08`, `#b91c1c`, `#2563c9` | states, and the ink of their badges and banners |
 | `--dotab-on-danger` | `#0a0d11` | `#ffffff` | text set on the danger colour: a destructive button |
 | `--dotab-ok-soft`, `--dotab-warn-soft`, `--dotab-danger-soft`, `--dotab-info-soft` | 10 % of each dark state colour | the same | a banner's ground |

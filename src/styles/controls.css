@@ -490,10 +490,9 @@
   inset: 0 auto auto 0;
   margin: 0;
 }
-/* The page behind a modal one is out of reach, and stays readable. */
+/* The page behind a modal one is out of reach; how far it is dimmed is a token of its own. */
 .dotab-float::backdrop {
-  background: var(--dotab-overlay);
-  opacity: 0.5;
+  background: var(--dotab-float-overlay);
 }
 .dotab-float__bar {
   flex: none;

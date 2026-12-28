@@ -45,6 +45,8 @@ const KEY_STEP = 16;
 /** Above the desk, below its menus (40). */
 const LOWEST_LAYER = 30;
 const LAYERS = 10;
+/** What a window that was not placed leaves free of the viewport, both sides together (the sheet's own margin). */
+const MARGIN = 32;
 
 const floating = new WeakMap<HTMLDialogElement, FloatWindowHandle>();
 /** The windows that are not modal, the one in front last. */
@@ -85,10 +87,12 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
   function draw(): void {
     const { style } = dialog;
     const viewport = viewportSize();
+    // Anchored in the middle or a corner it keeps its margin: as high as the page, its bar would leave it.
+    const free = place === null ? MARGIN : 0;
     const width = place?.width ?? size?.width ?? null;
     const height = place?.height ?? size?.height ?? null;
-    style.width = media.matches || width === null ? '' : `${Math.min(width, viewport.width)}px`;
-    style.height = height === null ? '' : `${Math.min(height, viewport.height)}px`;
+    style.width = media.matches || width === null ? '' : `${Math.min(width, viewport.width - free)}px`;
+    style.height = height === null ? '' : `${Math.min(height, viewport.height - free)}px`;
     // A size that was chosen may take the whole viewport; one by content leaves a margin (the sheet's).
     style.maxWidth = !media.matches && width !== null ? 'none' : '';
     style.maxHeight = height !== null ? 'none' : '';
@@ -119,7 +123,12 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
     const mine = (one: Event) => (one as PointerEvent).pointerId === event.pointerId;
     holder.addEventListener('pointermove', (one) => {
       if (!mine(one)) return;
-      const { clientX, clientY } = one as PointerEvent;
+      const { clientX, clientY, buttons } = one as PointerEvent;
+      // Let go where nobody told the page: the next movement without a button ends it.
+      if (buttons === 0) {
+        holder.releasePointerCapture(event.pointerId);
+        return;
+      }
       const dx = clientX - event.clientX;
       const dy = clientY - event.clientY;
       if (place === before && dx === 0 && dy === 0) return;
