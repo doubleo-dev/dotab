@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { FloatPlace, FloatSize } from '../core/floating.ts';
@@ -7,7 +7,7 @@ import { useDotabLabels } from './context.tsx';
 
 /** What a `FloatingWindow` is given. */
 export interface FloatingWindowProps {
-  /** Its name, drawn in its bar. Without one no bar is drawn: what it holds has one of its own, of the class `dotab-float__bar`. */
+  /** Its name, drawn in its bar. Without one no bar is drawn: what it holds has one of its own, marked `data-float-bar`. */
   readonly title?: ReactNode;
   /** Its name for a screen reader, where `title` is not given. */
   readonly label?: string;
@@ -23,7 +23,7 @@ export interface FloatingWindowProps {
   readonly size?: FloatSize | null;
   /** The smallest size it is resized to. */
   readonly min?: FloatSize;
-  /** Where a person left it before, as `onPlace` told it. */
+  /** Where a person left it before, as `onPlace` told it; changed to `null` it goes back to where it opened. */
   readonly place?: FloatPlace | null;
   readonly onPlace?: (place: FloatPlace) => void;
   readonly className?: string;
@@ -31,11 +31,14 @@ export interface FloatingWindowProps {
 }
 
 /** A window that floats over the page for as long as it is rendered (`floatWindow`), drawn at the end of the body. */
-export function FloatingWindow({ title, label, controls, onClose, modal = false, start, size, min, place = null, onPlace, className, children }: FloatingWindowProps) {
+export function FloatingWindow({ title, label, controls, onClose, modal = false, start, size, min, place, onPlace, className, children }: FloatingWindowProps) {
   const labels = useDotabLabels();
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const handleRef = useRef<FloatWindowHandle | null>(null);
+  // What the keyboard was on before anything of the window took it, and the field in it that asked for it (`autoFocus`).
+  const [opener] = useState(() => (typeof document === 'undefined' ? null : document.activeElement));
+  const asked = useRef<HTMLElement | null>(null);
   const latest = useRef({ onClose, onPlace });
   useLayoutEffect(() => {
     latest.current = { onClose, onPlace };
@@ -56,9 +59,12 @@ export function FloatingWindow({ title, label, controls, onClose, modal = false,
     };
     dialog.addEventListener('cancel', onCancel);
     dialog.addEventListener('close', onClosed);
-    handleRef.current = floatWindow(dialog, { modal, start, size, min, place, labels, onPlace: (next) => latest.current.onPlace?.(next) });
+    const within = document.activeElement;
+    if (within instanceof HTMLElement && within !== dialog && dialog.contains(within)) asked.current = within;
+    handleRef.current = floatWindow(dialog, { modal, start, size, min, place, labels, opener, onPlace: (next) => latest.current.onPlace?.(next) });
     // The browser would begin at the close mark, the first control there is.
-    if (modal) dialog.querySelector<HTMLElement>('.dotab-float__body :is(input, select, textarea, button, a[href], [tabindex="0"]):not(:disabled)')?.focus();
+    if (asked.current?.isConnected) asked.current.focus();
+    else if (modal) dialog.querySelector<HTMLElement>('.dotab-float__body :is(input, select, textarea, button, a[href], [tabindex="0"]):not(:disabled)')?.focus();
     return () => {
       dialog.removeEventListener('cancel', onCancel);
       dialog.removeEventListener('close', onClosed);
@@ -66,17 +72,25 @@ export function FloatingWindow({ title, label, controls, onClose, modal = false,
       handleRef.current = null;
       // Closed before it leaves the page, so that the keyboard goes back to where it was.
       dialog.close();
+      const left = document.activeElement;
+      if ((left === null || left === document.body || dialog.contains(left)) && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
-    // What it opens with; a place given later is put by the effect below.
-  }, [modal, start, labels]);
+    // What it opens with; a place and words given later are put by the effects below.
+  }, [modal, start]);
 
   useEffect(() => {
-    if (place !== null) handleRef.current?.setPlace(place);
-  }, [place?.x, place?.y, place?.width, place?.height]);
+    handleRef.current?.setLabels(labels);
+  }, [labels]);
+
+  useEffect(() => {
+    if (place !== undefined) handleRef.current?.setPlace(place);
+  }, [place === null, place?.x, place?.y, place?.width, place?.height]);
 
   return createPortal(
     <dialog
       ref={dialogRef}
+      // Open from the first, so that a field in it with `autoFocus` can take the keyboard; made modal before it is painted.
+      open
       className={className}
       aria-labelledby={title === undefined ? undefined : titleId}
       aria-label={title === undefined ? label : undefined}

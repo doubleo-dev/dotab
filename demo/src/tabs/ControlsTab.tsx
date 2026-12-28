@@ -99,7 +99,7 @@ export default function ControlsTab() {
             <p className="dotab-dialog__body">Aisle 4 has three shelves left uncounted.</p>
             <div className="dotab-dialog__actions">
               <button type="button" className="dotab-button dotab-button--primary" onClick={() => setDialog(false)}>Keep counting</button>
-              <button type="button" className="dotab-button" onClick={() => setDialog(false)}>Close it</button>
+              <button type="button" className="dotab-button" autoFocus={new URLSearchParams(window.location.search).has('autofocus')} onClick={() => setDialog(false)}>Close it</button>
             </div>
             <p className="dotab-dialog__hint">Nothing is lost either way.</p>
           </div>
@@ -112,6 +112,7 @@ export default function ControlsTab() {
         >
           <div className="demo-window">
             <label className="dotab-field"><span className="dotab-field__label">Remark</span><input /></label>
+            <button type="button" className="dotab-button dotab-button--small" onClick={() => setPlace(null)} data-testid="controls-beside-back">Back to its corner</button>
             {Array.from({ length: 24 }, (_, index) => <p key={index}>Shelf {index + 1}: counted.</p>)}
           </div>
         </FloatingWindow>

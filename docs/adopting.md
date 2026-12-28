@@ -341,8 +341,10 @@ Each of these is deliberate.
 ### The assistant's window
 
 `FloatingWindow` does what the application's own floating frame does: `start="corner"`, `size={{ width: 420, height: 560 }}`,
-the saved geometry as `place`, `onPlace` to save it, and `label` for its name. The conversation's own header takes the
-class `dotab-float__bar`, which makes it what moves the window; its buttons stay buttons. Docking, minimising and the
+the saved geometry as `place`, `onPlace` to save it, and `label` for its name. The conversation's own header is
+marked `data-float-bar`, which makes it what moves the window and leaves its look alone, docked and floating; its buttons
+stay buttons. The host of the conversation's container is an element inside the window that fills it:
+`display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden`, as `assistant-float__host` is today. Docking, minimising and the
 moving of the one conversation between its hosts stay the application's own.
 
 ### What stays the application's own

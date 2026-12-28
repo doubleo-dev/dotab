@@ -3,7 +3,7 @@
  * or corner, by a mouse, a finger or the keyboard. Plain functions over the element, with no React: a
  * page rendered on a server floats the dialogs it holds, and `FloatingWindow` is the component over it.
  */
-import { FLOAT_EDGES, FLOAT_MIN_SIZE, keepFloatInside, moveFloat, resizeFloat, type FloatEdge, type FloatPlace, type FloatRect, type FloatSize } from './core/floating.ts';
+import { FLOAT_EDGES, FLOAT_MIN_SIZE, isFloatPlace, keepFloatInside, moveFloat, resizeFloat, type FloatEdge, type FloatPlace, type FloatRect, type FloatSize } from './core/floating.ts';
 import { DEFAULT_EXTRA_LABELS, type DotabExtraLabels } from './locales/labels.ts';
 
 /** How a dialog floats. */
@@ -16,10 +16,12 @@ export interface FloatWindowOptions {
   readonly size?: FloatSize | null;
   /** The smallest size it is resized to: 320 by 240 pixels. */
   readonly min?: FloatSize;
-  /** Where a person left it before, as `onPlace` told it. */
+  /** Where a person left it before, as `onPlace` told it. What is no place counts as none; a size below the least is drawn at it. */
   readonly place?: FloatPlace | null;
   /** Told once a movement or a change of size has ended. */
   readonly onPlace?: (place: FloatPlace) => void;
+  /** What the keyboard goes back to when it closes: what it was on as the window opened, unless another is named. */
+  readonly opener?: Element | null;
   /** The words of its grip, in the program's language. */
   readonly labels?: Partial<Pick<DotabExtraLabels, 'floatGrip' | 'floatGripHint'>>;
 }
@@ -30,14 +32,17 @@ export interface FloatWindowHandle {
   readonly place: FloatPlace | null;
   /** Puts it somewhere, or back where it opened; `onPlace` is not told. */
   readonly setPlace: (place: FloatPlace | null) => void;
+  /** Gives the grip its words anew, as when the program's language changes. */
+  readonly setLabels: (labels: FloatWindowOptions['labels']) => void;
   /** Takes away what `floatWindow` added; the dialog stays open. A dialog that closes does this by itself. */
   readonly stop: () => void;
 }
 
-/** What moves a floating window: its bar, or the title of a `dotab-dialog`. */
-const BARS = '.dotab-float__bar, .dotab-dialog__title';
+/** What moves a floating window: its bar, the title of a `dotab-dialog`, or a heading with a look of its own. */
+const BARS = '.dotab-float__bar, .dotab-dialog__title, [data-float-bar]';
 /** What stays itself inside a bar. */
-const CONTROLS = 'button, a, input, textarea, select, summary, [contenteditable]';
+const CONTROLS = 'button, a, input, textarea, select, option, label, summary, audio, video, [contenteditable], [draggable="true"], [tabindex]:not([tabindex="-1"]), '
+  + ['button', 'link', 'checkbox', 'radio', 'switch', 'slider', 'spinbutton', 'combobox', 'textbox', 'tab', 'menuitem', 'option'].map((role) => `[role="${role}"]`).join(', ');
 /** The same threshold as the desk's collapse: at or below it a window is full width and stays where it is. */
 const NARROW = '(max-width: 767px)';
 /** How far one press of an arrow key moves or resizes. */
@@ -51,6 +56,12 @@ const MARGIN = 32;
 const floating = new WeakMap<HTMLDialogElement, FloatWindowHandle>();
 /** The windows that are not modal, the one in front last. */
 let order: HTMLDialogElement[] = [];
+
+/** Whether a press on `target` is one of a control inside the bar, not of the bar. */
+function holdsControl(bar: Element, target: Element): boolean {
+  const control = target.closest(CONTROLS);
+  return control !== null && control !== bar && bar.contains(control);
+}
 
 function layer(): void {
   order.forEach((dialog, index) => {
@@ -69,13 +80,16 @@ function viewportSize(): FloatSize {
  * (`dotab-float__body`), never in the dialog itself, whose handles reach over its edge.
  */
 export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptions = {}): FloatWindowHandle {
-  const already = floating.get(dialog);
-  if (already !== undefined && dialog.open) return already;
-  // Closed and opened again before its close was told.
-  already?.stop();
-
   const { modal = false, start = 'centre', size = null, min = FLOAT_MIN_SIZE, onPlace } = options;
-  let place = options.place ?? null;
+  const already = floating.get(dialog);
+  // The one it has serves a dialog that stands open as it is asked to: not one closed a moment ago, whose
+  // close is not told yet, nor one that was taken out of the page and put back, which is modal no more.
+  if (already !== undefined && dialog.open && dialog.matches(':modal') === modal) return already;
+  already?.stop();
+  const opener = options.opener === undefined ? document.activeElement : options.opener;
+  let place = isFloatPlace(options.place) ? options.place : null;
+  /** Ends the drag under way and tells its place. */
+  let endDrag: (() => void) | null = null;
   const added = new AbortController();
   const { signal } = added;
   const media = window.matchMedia(NARROW);
@@ -91,8 +105,16 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
     const viewport = viewportSize();
     // Anchored in the middle or a corner it keeps its margin: as high as the page, its bar would leave it.
     const free = place === null ? MARGIN : 0;
-    const width = place?.width ?? size?.width ?? null;
-    const height = place?.height ?? size?.height ?? null;
+    let width = place?.width ?? size?.width ?? null;
+    let height = place?.height ?? size?.height ?? null;
+    if ((width !== null && width < min.width) || (height !== null && height < min.height)) {
+      // Below the least size only as far as what it holds is smaller.
+      style.width = '';
+      style.height = '';
+      const own = rectNow();
+      if (width !== null) width = Math.max(width, Math.min(min.width, own.width));
+      if (height !== null) height = Math.max(height, Math.min(min.height, own.height));
+    }
     style.width = media.matches || width === null ? '' : `${Math.min(width, viewport.width - free)}px`;
     style.height = height === null ? '' : `${Math.min(height, viewport.height - free)}px`;
     // A size that was chosen may take the whole viewport; one by content leaves a margin (the sheet's).
@@ -116,6 +138,8 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
 
   function drag(event: PointerEvent, holder: Element, edge: FloatEdge | null): void {
     event.preventDefault();
+    // One at a time: a second finger moves nothing.
+    if (endDrag !== null) return;
     const began = rectNow();
     const before = place;
     const ended = new AbortController();
@@ -137,11 +161,14 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
       place = placeOf(edge === null ? moveFloat(began, dx, dy, viewportSize()) : resizeFloat(began, edge, dx, dy, viewportSize(), min), edge);
       draw();
     }, listening);
-    // Fired however the hold ends: the release, a cancel, or the element gone.
-    holder.addEventListener('lostpointercapture', (one) => {
-      if (!mine(one)) return;
+    endDrag = () => {
+      endDrag = null;
       ended.abort();
       if (place !== null && place !== before) onPlace?.(place);
+    };
+    // Fired however the hold ends: the release, a cancel, or the element gone.
+    holder.addEventListener('lostpointercapture', (one) => {
+      if (mine(one)) endDrag?.();
     }, listening);
   }
 
@@ -154,12 +181,15 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
     });
     return handle;
   });
-  const words = { ...DEFAULT_EXTRA_LABELS, ...options.labels };
   const grip = document.createElement('button');
   grip.type = 'button';
   grip.className = 'dotab-float__grip';
-  grip.setAttribute('aria-label', words.floatGrip);
-  grip.title = words.floatGripHint;
+  function setLabels(labels: FloatWindowOptions['labels']): void {
+    const words = { ...DEFAULT_EXTRA_LABELS, ...labels };
+    grip.setAttribute('aria-label', words.floatGrip);
+    grip.title = words.floatGripHint;
+  }
+  setLabels(options.labels);
   grip.addEventListener('pointerdown', (event) => {
     if (event.button === 0) drag(event, grip, 'se');
   });
@@ -179,7 +209,7 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
   dialog.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || media.matches || !(event.target instanceof Element)) return;
     const bar = event.target.closest(BARS);
-    if (bar !== null && dialog.contains(bar) && event.target.closest(CONTROLS) === null) drag(event, bar, null);
+    if (bar !== null && dialog.contains(bar) && !holdsControl(bar, event.target)) drag(event, bar, null);
   }, { signal });
 
   function toFront(): void {
@@ -190,15 +220,19 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
   dialog.addEventListener('pointerdown', toFront, { signal, capture: true });
   dialog.addEventListener('focusin', toFront, { signal });
 
-  const grown = new ResizeObserver(() => draw());
+  // One taken out of the page without being closed is told nothing; its size, gone, tells it.
+  const redraw = () => { if (dialog.isConnected) draw(); else handle.stop(); };
+  const grown = new ResizeObserver(redraw);
   const handle: FloatWindowHandle = {
     get place() { return place; },
     setPlace(next) {
-      place = next;
+      place = isFloatPlace(next) ? next : null;
       draw();
     },
+    setLabels,
     stop() {
       if (floating.get(dialog) !== handle) return;
+      endDrag?.();
       floating.delete(dialog);
       added.abort();
       grown.disconnect();
@@ -212,21 +246,30 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
   };
 
   // Told a task after it closed: one opened again meanwhile floats on.
-  dialog.addEventListener('close', () => { if (!dialog.open) handle.stop(); }, { signal });
-  // One taken out of the page without being closed is told nothing: found at the next change.
-  const redraw = () => { if (dialog.isConnected) draw(); else handle.stop(); };
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    // A modal one gives the keyboard back by itself; one beside the page leaves it nowhere.
+    const lost = document.activeElement === null || document.activeElement === document.body || dialog.contains(document.activeElement);
+    handle.stop();
+    if (lost && opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+  }, { signal });
   window.addEventListener('resize', redraw, { signal });
   media.addEventListener('change', redraw, { signal });
 
   floating.set(dialog, handle);
   dialog.classList.add('dotab-float');
   dialog.classList.toggle('dotab-float--corner', start === 'corner');
-  dialog.append(...parts);
+  if (dialog.open && dialog.matches(':modal') !== modal) {
+    if (modal) dialog.removeAttribute('open');
+    else dialog.close();
+  }
   // `show()` would take the keyboard from the page; a window beside the page leaves it where it is.
   if (!dialog.open) {
     if (modal) dialog.showModal();
     else dialog.setAttribute('open', '');
   }
+  // After it opened: the first focus is the program's first control, or the window itself, never the grip.
+  dialog.append(...parts);
   draw();
   toFront();
   grown.observe(dialog);

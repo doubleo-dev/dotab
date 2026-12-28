@@ -505,7 +505,7 @@
   border-bottom: 1px solid var(--dotab-border);
   border-radius: var(--dotab-radius) var(--dotab-radius) 0 0;
 }
-.dotab-float :is(.dotab-float__bar, .dotab-dialog__title) {
+.dotab-float :is(.dotab-float__bar, .dotab-dialog__title, [data-float-bar]) {
   cursor: move;
   user-select: none;
   touch-action: none;
@@ -530,6 +530,12 @@
   min-height: 0;
   overflow: auto;
   border-radius: inherit;
+  /* A column, so that a part of it with `flex: 1` fills the window; the others keep their height. */
+  display: flex;
+  flex-direction: column;
+}
+:where(.dotab-float__body) > * {
+  flex-shrink: 0;
 }
 /* The edges and corners it is resized from, each 5 pixels outside its border and 3 inside. */
 .dotab-float__edge {
@@ -612,12 +618,19 @@
   .dotab-float--corner {
     right: 0;
   }
-  .dotab-float :is(.dotab-float__bar, .dotab-dialog__title) {
+  .dotab-float :is(.dotab-float__bar, .dotab-dialog__title, [data-float-bar]) {
     cursor: auto;
     touch-action: auto;
   }
   .dotab-float__edge,
   .dotab-float__grip {
+    display: none;
+  }
+}
+
+/* On paper: what floats over a page is no part of it. */
+@media print {
+  .dotab-float[open] {
     display: none;
   }
 }

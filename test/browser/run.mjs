@@ -4780,8 +4780,8 @@ const suites = {
 
   /* ── A floating window ─────────────────────────────────────────────────────────────────── */
   async floating() {
-    const show = async (size) => {
-      const page = await open('/', size);
+    const show = async (size, path = '/') => {
+      const page = await open(path, size);
       const first = (await windows(page))[0].id;
       await page.evaluate(`dt.openLauncher(${JSON.stringify(first)})`);
       await page.waitFor('the launcher', '!!dt.menu()');
@@ -4845,6 +4845,14 @@ const suites = {
     await page.frames();
     await press(page, 'beside');
     rec.check('floating.kept', 'closed and opened again it stands where it was left', same(await rect(page, 'beside'), keyed), await rect(page, 'beside'));
+    // Another language: the same window, its grip in the new words.
+    await page.evaluate(`(() => { const typed = document.querySelector('.demo-beside input'); typed.focus(); window.same = document.querySelector('.demo-beside'); })()`);
+    const speak = (code) => page.evaluate(`(() => { const s = [...document.querySelectorAll('.dotab-topbar select')].find((one) => [...one.options].some((o) => o.value === 'ko')); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '${code}'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await speak('ko');
+    await page.frames();
+    rec.check('floating.language', 'another language leaves the window where it is, the keyboard in it, and gives its grip the new words', same(await rect(page, 'beside'), keyed) && await page.evaluate(`document.activeElement.matches('.demo-beside input') && document.querySelector('.demo-beside .dotab-float__grip').getAttribute('aria-label') === '창 위치와 크기'`));
+    await speak('en');
+    await page.frames();
     await page.viewport(900, 600);
     const pushed = await rect(page, 'beside');
     await page.viewport(1440, 900);
@@ -4856,7 +4864,24 @@ const suites = {
     await page.viewport(1440, 900);
     await page.evaluate(`document.documentElement.dataset.theme = 'light'`);
     await page.shot('floating-beside-light');
+    await page.evaluate(`document.querySelector('[data-testid="controls-beside-back"]').click()`);
+    await page.frames();
+    rec.check('floating.unplaced', 'its place given up, it stands in its corner in its own size again', same(await rect(page, 'beside'), beside), await rect(page, 'beside'));
+    await page.media('print');
+    rec.check('floating.print', 'on paper there is no floating window', await page.evaluate(`document.querySelector('.demo-beside').getClientRects().length === 0`));
+    await page.media('');
+    await page.evaluate(`document.querySelector('.demo-beside .dotab-window__control').focus()`);
+    await page.press('Enter');
+    await page.frames();
+    rec.check('floating.given-back', 'closed by its mark, a window beside the page gives the keyboard back to what opened it', await page.evaluate(`!document.querySelector('.demo-beside') && document.activeElement.dataset.testid === 'controls-beside-open'`), await page.evaluate('document.activeElement.outerHTML.slice(0, 120)'));
     quiet(page, 'floating');
+    const asked = await show(undefined, '/?autofocus');
+    await press(asked, 'dialog');
+    const first = await asked.evaluate('document.activeElement.textContent');
+    await asked.press('Escape');
+    await asked.frames();
+    rec.check('floating.autofocus', 'a later field that asks for the focus has it, and the keyboard goes back all the same', first === 'Close it' && await asked.evaluate(`document.activeElement.dataset.testid === 'controls-dialog-open'`), first);
+    await asked.close();
     await page.close();
 
     const finger = await show({ width: 1000, height: 800, touch: true });
@@ -4954,6 +4979,79 @@ const suites = {
       return seen;
     })()`);
     rec.check('floating.again', 'opened again as it closes it floats again, with one grip', same(again, [true, 1]), again);
+    // Closed and opened, or taken out and put back, in one task: its close is not told yet.
+    const reopened = await plain.evaluate(`(async () => {
+      const make = () => { const d = document.createElement('dialog'); d.innerHTML = '<div class="dotab-float__bar">Again</div><button>One</button>'; document.body.append(d); return d; };
+      const later = () => new Promise((done) => setTimeout(done, 80));
+      const seen = [], look = (d, modal) => seen.push([d.open, d.matches(':modal') === modal, d.querySelectorAll('.dotab-float__grip').length].join());
+      for (const shut of [(d) => d.close(), (d) => d.removeAttribute('open'), (d) => { d.remove(); document.body.append(d); }]) {
+        const d = make();
+        plainDemo.floatWindow(d, { modal: true });
+        shut(d);
+        plainDemo.floatWindow(d, { modal: true });
+        await later();
+        look(d, true);
+        plainDemo.floatWindow(d, { modal: false });
+        await later();
+        look(d, false);
+        d.close();
+        await later();
+        d.remove();
+      }
+      return seen;
+    })()`);
+    rec.check('floating.reopened', 'closed or taken out and opened again at once it is open, modal or not as asked, with one grip', reopened.length === 6 && reopened.every((one) => one === 'true,true,1'), reopened);
+    // The bar's own controls, a place that is none, the first focus, two fingers, a close in mid-drag.
+    await plain.evaluate(`(() => {
+      const d = document.createElement('dialog');
+      d.id = 'three';
+      d.innerHTML = '<div class="dotab-float__bar"><label id="tick"><input type="checkbox" tabindex="-1"> Keep</label><span role="button" id="role">Act</span><h2 tabindex="-1">Name</h2></div><div class="dotab-float__body"><p>One</p><div id="fill">Two</div></div>';
+      d.querySelector('#role').addEventListener('click', () => { window.acted = true; });
+      d.querySelector('#fill').style.cssText = 'flex: 1';
+      document.body.append(d);
+      window.places = [];
+      window.three = plainDemo.floatWindow(d, { place: { x: 'a', y: NaN }, size: { width: 400, height: 300 }, onPlace: (place) => places.push(place) });
+    })()`);
+    await plain.frames();
+    const unasked = await box('three');
+    const spot = (selector) => plain.evaluate(`(() => { const r = document.querySelector('#three ${selector}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    rec.check('floating.no-place', 'what is no place leaves it where it opens', near(unasked.x * 2 + unasked.w, 800, 2) && unasked.w === 400 && unasked.h === 300, unasked);
+    await plain.evaluate(`three.setPlace({ x: 10, y: 10, width: 30, height: 20 })`);
+    const least = await box('three');
+    rec.check('floating.least', 'a place smaller than the least size is drawn no smaller than what it holds needs', least.w >= 100 && least.h >= 60 && least.x === 10, least);
+    await plain.evaluate('three.setPlace({ x: 40, y: 40, width: 400, height: 300 })');
+    rec.check('floating.column', 'a part of the body with flex: 1 fills the window', await plain.evaluate(`(() => { const f = document.getElementById('fill').getBoundingClientRect(), d = document.getElementById('three').getBoundingClientRect(); return Math.abs(f.bottom - d.bottom) <= 1.5 && f.height > 180; })()`));
+    for (const one of ['#tick', '#role']) {
+      const [cx, cy] = await spot(one);
+      await plain.mouse('mousePressed', cx, cy);
+      await plain.mouse('mouseMoved', cx + 1, cy);
+      await plain.mouse('mouseReleased', cx + 1, cy);
+    }
+    rec.check('floating.controls', 'a label and a role="button" in the bar take their presses, and move nothing', await plain.evaluate(`document.querySelector('#tick input').checked && window.acted === true && places.length === 0`));
+    const [hx, hy] = await spot('h2');
+    await plain.mouse('mousePressed', hx, hy);
+    await plain.mouse('mouseMoved', hx + 30, hy + 20);
+    // A second pointer on the grip meanwhile.
+    await plain.evaluate(`document.querySelector('#three .dotab-float__grip').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 77, button: 0, bubbles: true, cancelable: true, clientX: 400, clientY: 300 }))`);
+    await plain.mouse('mouseMoved', hx + 60, hy + 40);
+    const alone = await box('three');
+    await plain.evaluate(`document.getElementById('three').close()`);
+    await sleep(80);
+    await plain.mouse('mouseReleased', hx + 60, hy + 40);
+    rec.check('floating.two-fingers', 'a second finger moves nothing while the first does', same(alone, { x: 100, y: 80, w: 400, h: 300 }), alone);
+    rec.check('floating.closed-in-hand', 'closed in the middle of a drag it still tells its place, once', same(await plain.evaluate('places'), [{ x: 100, y: 80, width: 400, height: 300 }]), await plain.evaluate('places'));
+    const bare = await plain.evaluate(`(async () => {
+      const d = document.createElement('dialog');
+      d.innerHTML = '<div class="dotab-float__bar">Wait</div>';
+      document.body.append(d);
+      plainDemo.floatWindow(d, { modal: true });
+      const on = document.activeElement === d;
+      d.remove();
+      await new Promise((done) => setTimeout(done, 200));
+      return [on, d.classList.contains('dotab-float')];
+    })()`);
+    rec.check('floating.first-focus', 'a modal window without a control takes the keyboard itself, not its grip', bare[0] === true, bare);
+    rec.check('floating.removed', 'one taken out of the page while open is let go at once', bare[1] === false, bare);
     // Modal, its dimming is the program's to set.
     const dim = await plain.evaluate(`(() => {
       const dialog = document.getElementById('one'), ground = () => getComputedStyle(dialog, '::backdrop').backgroundColor;

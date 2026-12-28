@@ -22,6 +22,10 @@ For a program built on dotab:
 
 - nothing changes until it calls either. `dotab-dialog` and its backdrop are drawn as before where no `floatWindow` opened them
 - a dialog that scrolled itself needs an element inside that scrolls (`dotab-float__body`): a floating window does not clip
+- a `dotab-dialog` that is floated has no padding of its own (1.75rem and 2rem otherwise): its title lies along the edge as a bar,
+  and the room round the rest belongs to the element that scrolls
+- a floating window is not printed: what floats over a page is no part of it. A program that prints one says so
+  (`.dotab-float[open] { display: flex; }` in its own print sheet)
 - a floating window has one more stop of the Tab key, its grip, after everything it holds
 
 ## 4.10.0 (2026-12-28)
