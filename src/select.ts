@@ -1,0 +1,398 @@
+/**
+ * A dropdown of dotab's own in place of the browser's: `ownSelect` takes over a native `<select>`,
+ * `ownSelects` every one of a part of the page, those that come later included. Plain DOM, with no
+ * React and no desk, so a page that wants the control alone loads this alone.
+ *
+ * The select stays in the document as the one truth: its value, its form, its validation, its
+ * `input` and `change` events, its options. It keeps its place and its size, unseen, with a button
+ * over it that shows its choice and opens the list; what reads or sets the select goes on working.
+ */
+import { placeMenu } from './core/placement.ts';
+import { typedLauncherEntry } from './react/types.ts';
+
+/** A select taken over: `sync` shows what a script set in a way nothing tells of (`option.selected`), `release` gives it back. */
+export interface OwnedSelect {
+  sync(): void;
+  release(): void;
+}
+
+/** The class of a select taken over, of what holds it and its button, and of the open list. */
+const TAKEN = 'dotab-select__native';
+/** Letters typed no further apart than this (ms) are read together. */
+const TYPED_TOGETHER = 700;
+
+const owned = new WeakMap<HTMLSelectElement, OwnedSelect>();
+let made = 0;
+/** Closes the list that is open, if one is: there is one at a time. */
+let closeOpen: ((refocus: boolean) => void) | null = null;
+
+/** Closes the list that is open, as a press outside it does: for a press the page does not hear, inside a frame. */
+export function closeSelectList(): void {
+  closeOpen?.(false);
+}
+
+/** Whether an option may be chosen: not disabled, nor in a disabled group, nor hidden. */
+function choosable(option: HTMLOptionElement): boolean {
+  const group = option.parentElement;
+  return !option.disabled && !option.hidden && !(group instanceof HTMLOptGroupElement && group.disabled);
+}
+
+/**
+ * Takes over a native select, once: asked again it answers what it answered before. A select of
+ * several choices, or one shown as a list (`multiple`, `size`), is left as it is.
+ */
+export function ownSelect(select: HTMLSelectElement): OwnedSelect {
+  const before = owned.get(select);
+  if (before !== undefined) return before;
+  if (select.multiple || select.size > 1) return { sync() {}, release() {} };
+
+  made += 1;
+  const id = `dotab-select-${made}`;
+  const holder = document.createElement('span');
+  holder.className = 'dotab-select';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'dotab-select__button';
+  button.setAttribute('role', 'combobox');
+  button.setAttribute('aria-haspopup', 'listbox');
+  button.setAttribute('aria-expanded', 'false');
+  const shown = document.createElement('span');
+  shown.className = 'dotab-select__shown';
+  shown.id = `${id}-shown`;
+  button.append(shown);
+
+  const tabIndex = select.getAttribute('tabindex');
+  const hidden = select.getAttribute('aria-hidden');
+  select.before(holder);
+  holder.append(select, button);
+  select.classList.add(TAKEN);
+  select.tabIndex = -1;
+  select.setAttribute('aria-hidden', 'true');
+
+  let list: HTMLDivElement | null = null;
+  let rows: { readonly option: HTMLOptionElement; readonly row: HTMLElement }[] = [];
+  let active = -1;
+  let typed = { letters: '', at: 0 };
+
+  function sync(): void {
+    const chosen = select.selectedOptions[0];
+    // A space that does not break keeps the line's height where the choice has no words.
+    const words = chosen?.label.trim() || '\u00a0';
+    if (shown.textContent !== words) shown.textContent = words;
+    if (button.disabled !== select.matches(':disabled')) button.disabled = select.matches(':disabled');
+    const labels = [...select.labels];
+    labels.forEach((label, index) => { if (label.id === '') label.id = `${id}-label-${index}`; });
+    const named = select.getAttribute('aria-labelledby') ?? labels.map((label) => label.id).join(' ');
+    const said = select.getAttribute('aria-label');
+    // The name, then the choice: a label that holds the select would otherwise read every option.
+    if (said !== null) button.setAttribute('aria-label', said);
+    else button.removeAttribute('aria-label');
+    if (said === null && named !== '') button.setAttribute('aria-labelledby', named);
+    else button.removeAttribute('aria-labelledby');
+    for (const name of ['title', 'aria-describedby', 'aria-invalid'] as const) {
+      const value = select.getAttribute(name);
+      if (value === null) button.removeAttribute(name);
+      else button.setAttribute(name, value);
+    }
+    if (select.required) button.setAttribute('aria-required', 'true');
+    else button.removeAttribute('aria-required');
+    if (button.disabled) close(false);
+  }
+
+  function mark(place: number, still = false): void {
+    rows[active]?.row.removeAttribute('data-active');
+    active = place;
+    const row = rows[place]?.row;
+    if (row === undefined) {
+      button.removeAttribute('aria-activedescendant');
+      return;
+    }
+    row.setAttribute('data-active', '');
+    button.setAttribute('aria-activedescendant', row.id);
+    if (!still) row.scrollIntoView({ block: 'nearest' });
+  }
+
+  function step(from: number, by: 1 | -1): void {
+    for (let place = from; place >= 0 && place < rows.length; place += by) {
+      if (choosable(rows[place]!.option)) {
+        mark(place);
+        return;
+      }
+    }
+  }
+
+  function draw(menu: HTMLDivElement): void {
+    rows = [];
+    const rowOf = (option: HTMLOptionElement): HTMLElement => {
+      const row = document.createElement('div');
+      row.className = 'dotab-select__option';
+      row.id = `${id}-option-${rows.length}`;
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', String(option.selected));
+      if (!choosable(option)) row.setAttribute('aria-disabled', 'true');
+      row.dataset.value = option.value;
+      row.textContent = option.label.trim() || '\u00a0';
+      rows.push({ option, row });
+      return row;
+    };
+    const drawn: HTMLElement[] = [];
+    for (const child of select.children) {
+      if (child instanceof HTMLOptionElement && !child.hidden) drawn.push(rowOf(child));
+      if (!(child instanceof HTMLOptGroupElement) || child.hidden) continue;
+      const group = document.createElement('div');
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', child.label);
+      const title = document.createElement('div');
+      title.className = 'dotab-select__group';
+      title.setAttribute('aria-hidden', 'true');
+      title.textContent = child.label;
+      group.append(title, ...[...child.children].filter((option): option is HTMLOptionElement => option instanceof HTMLOptionElement && !option.hidden).map(rowOf));
+      drawn.push(group);
+    }
+    menu.replaceChildren(...drawn);
+  }
+
+  function place(menu: HTMLDivElement): void {
+    const anchor = button.getBoundingClientRect();
+    menu.style.minWidth = `${anchor.width}px`;
+    menu.style.maxHeight = '';
+    const at = placeMenu(anchor, { width: menu.offsetWidth, height: menu.offsetHeight }, { width: document.documentElement.clientWidth, height: window.innerHeight });
+    menu.style.left = `${at.left}px`;
+    menu.style.top = `${at.top}px`;
+    menu.style.maxHeight = `${at.maxHeight}px`;
+  }
+
+  function open(): void {
+    if (list !== null || button.disabled) return;
+    closeOpen?.(false);
+    sync();
+    const menu = document.createElement('div');
+    menu.className = 'dotab-select__list';
+    menu.id = `${id}-list`;
+    menu.setAttribute('role', 'listbox');
+    const name = button.getAttribute('aria-label');
+    const names = button.getAttribute('aria-labelledby');
+    if (name !== null) menu.setAttribute('aria-label', name);
+    else if (names !== null) menu.setAttribute('aria-labelledby', names);
+    // The keyboard stays on the button: a press in the list must not take it.
+    menu.addEventListener('pointerdown', (event) => event.preventDefault());
+    menu.addEventListener('mousedown', (event) => event.preventDefault());
+    menu.addEventListener('pointermove', (event) => {
+      const over = rows.findIndex(({ row }) => row.contains(event.target as Node));
+      if (over >= 0 && over !== active && choosable(rows[over]!.option)) mark(over, true);
+    });
+    menu.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const over = rows.findIndex(({ row }) => row.contains(event.target as Node));
+      if (over >= 0) choose(over);
+    });
+    list = menu;
+    draw(menu);
+    // What stands outside an open modal dialog cannot be pressed; the top layer is over every box.
+    (button.closest('dialog[open]') ?? document.body).append(menu);
+    if (typeof menu.showPopover === 'function') {
+      menu.popover = 'manual';
+      menu.showPopover();
+    }
+    place(menu);
+    button.setAttribute('aria-expanded', 'true');
+    button.setAttribute('aria-controls', menu.id);
+    const chosen = rows.findIndex(({ option }) => option.selected);
+    if (chosen >= 0) mark(chosen);
+    else step(0, 1);
+    closeOpen = close;
+    document.addEventListener('pointerdown', onOutside, true);
+    document.addEventListener('scroll', onMoved, true);
+    window.addEventListener('resize', onMoved);
+    window.addEventListener('blur', onLeft);
+  }
+
+  function close(refocus: boolean): void {
+    if (list === null) return;
+    list.remove();
+    list = null;
+    rows = [];
+    active = -1;
+    typed = { letters: '', at: 0 };
+    closeOpen = null;
+    button.setAttribute('aria-expanded', 'false');
+    button.removeAttribute('aria-controls');
+    button.removeAttribute('aria-activedescendant');
+    document.removeEventListener('pointerdown', onOutside, true);
+    document.removeEventListener('scroll', onMoved, true);
+    window.removeEventListener('resize', onMoved);
+    window.removeEventListener('blur', onLeft);
+    if (refocus) button.focus({ preventScroll: true });
+  }
+
+  function choose(at: number): void {
+    const option = rows[at]?.option;
+    if (option === undefined || !choosable(option)) return;
+    close(true);
+    if (option.selected) return;
+    option.selected = true;
+    sync();
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function onOutside(event: Event): void {
+    const target = event.target as Node;
+    if (!list?.contains(target) && !button.contains(target)) close(false);
+  }
+  function onLeft(): void {
+    close(false);
+  }
+  /** The page moved under the list: it goes with its button, and closes once the button is out of sight. */
+  function onMoved(event: Event): void {
+    if (list === null || (event.target instanceof Node && list.contains(event.target))) return;
+    const at = button.getBoundingClientRect();
+    if (!button.isConnected || at.bottom < 0 || at.top > window.innerHeight) close(false);
+    else place(list);
+  }
+
+  function onKeyDown(event: KeyboardEvent): void {
+    if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey) return;
+    const { key } = event;
+    const used = () => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    if (event.altKey) {
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        used();
+        if (list === null) open();
+        else close(true);
+      }
+      return;
+    }
+    const letter = [...key].length === 1 && (key !== ' ' || (typed.letters !== '' && event.timeStamp - typed.at <= TYPED_TOGETHER));
+    if (list === null) {
+      if (key !== 'ArrowDown' && key !== 'ArrowUp' && key !== 'Enter' && key !== ' ' && !letter) return;
+      used();
+      if (event.repeat) return;
+      open();
+      if (!letter) return;
+    }
+    if (key === 'ArrowDown') { used(); step(active + 1, 1); }
+    else if (key === 'ArrowUp') { used(); step(active - 1, -1); }
+    else if (key === 'Home') { used(); step(0, 1); }
+    else if (key === 'End') { used(); step(rows.length - 1, -1); }
+    else if (key === 'Escape') { used(); close(true); }
+    else if (key === 'Tab') close(false);
+    else if (key === 'Enter' || (key === ' ' && !letter)) {
+      used();
+      if (!event.repeat) choose(active);
+    } else if (letter) {
+      used();
+      typed = { letters: (event.timeStamp - typed.at <= TYPED_TOGETHER ? typed.letters : '') + key, at: event.timeStamp };
+      const found = typedLauncherEntry(rows.map(({ option }) => (choosable(option) ? option.label : '')), active, typed.letters);
+      if (found >= 0) mark(found);
+    }
+  }
+  /** Firefox presses a button as Space is let go, whatever became of the key's press. */
+  function onKeyUp(event: KeyboardEvent): void {
+    if (event.key === ' ') event.preventDefault();
+  }
+  function onClick(): void {
+    if (list === null) open();
+    else close(true);
+  }
+  function onFocus(): void {
+    button.focus();
+  }
+  function onReset(event: Event): void {
+    // The form puts its fields back after its listeners have run.
+    if (event.target === select.form) queueMicrotask(() => setTimeout(sync));
+  }
+
+  button.addEventListener('keydown', onKeyDown);
+  button.addEventListener('keyup', onKeyUp);
+  button.addEventListener('click', onClick);
+  select.addEventListener('focus', onFocus);
+  select.addEventListener('input', sync);
+  select.addEventListener('change', sync);
+  document.addEventListener('reset', onReset);
+
+  // A value set by a script is told by no event: the select's own setters tell of it.
+  for (const name of ['value', 'selectedIndex'] as const) {
+    const native = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, name)!;
+    Object.defineProperty(select, name, {
+      configurable: true,
+      enumerable: true,
+      get: () => native.get!.call(select) as unknown,
+      set: (value: unknown) => {
+        native.set!.call(select, value);
+        sync();
+      },
+    });
+  }
+  Object.defineProperty(select, 'focus', { configurable: true, value: (options?: FocusOptions) => button.focus(options) });
+
+  const observer = new MutationObserver(() => {
+    sync();
+    if (list === null) return;
+    const kept = rows[active]?.option;
+    draw(list);
+    active = -1;
+    const again = rows.findIndex(({ option }) => option === kept);
+    if (again >= 0) mark(again);
+    else step(0, 1);
+    place(list);
+  });
+  observer.observe(select, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'required', 'label', 'hidden', 'selected', 'title', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-invalid'] });
+  // A fieldset may switch its fields off.
+  const fieldset = select.closest('fieldset');
+  if (fieldset !== null) observer.observe(fieldset, { attributes: true, attributeFilter: ['disabled'] });
+
+  const handle: OwnedSelect = {
+    sync,
+    release() {
+      if (!owned.delete(select)) return;
+      close(false);
+      observer.disconnect();
+      document.removeEventListener('reset', onReset);
+      select.removeEventListener('focus', onFocus);
+      select.removeEventListener('input', sync);
+      select.removeEventListener('change', sync);
+      for (const name of ['value', 'selectedIndex', 'focus']) Reflect.deleteProperty(select, name);
+      select.classList.remove(TAKEN);
+      if (tabIndex === null) select.removeAttribute('tabindex');
+      else select.setAttribute('tabindex', tabIndex);
+      if (hidden === null) select.removeAttribute('aria-hidden');
+      else select.setAttribute('aria-hidden', hidden);
+      if (holder.contains(select)) holder.replaceWith(select);
+      else holder.remove();
+    },
+  };
+  owned.set(select, handle);
+  sync();
+  return handle;
+}
+
+/**
+ * Takes over every select under `root`, now and as they come (a fragment swapped in, a dialog, an
+ * editor made by a script), and lets go of each that leaves the page. Answers the way to stop,
+ * which gives them all back. A select inside an element marked `data-native-select` is left alone.
+ */
+export function ownSelects(root: ParentNode & Node): () => void {
+  const held = new Map<HTMLSelectElement, OwnedSelect>();
+  const look = () => {
+    for (const select of root.querySelectorAll('select')) {
+      if (!held.has(select) && !owned.has(select) && select.closest('[data-native-select]') === null) held.set(select, ownSelect(select));
+    }
+    for (const [select, handle] of held) {
+      if (select.isConnected) continue;
+      held.delete(select);
+      handle.release();
+    }
+  };
+  look();
+  const observer = new MutationObserver(look);
+  observer.observe(root, { childList: true, subtree: true });
+  return () => {
+    observer.disconnect();
+    for (const handle of held.values()) handle.release();
+    held.clear();
+  };
+}
