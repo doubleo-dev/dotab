@@ -197,7 +197,7 @@ page, `/vanilla.html`, is the same desk in a page with no React of its own, and 
 | `dotab/viewer` | The file viewer's bar, keys, wheel and fingers over what a program draws, without React ([A file viewer](docs/adopting.md#a-file-viewer)). |
 | `dotab/styles.css` | The tokens, the desk's chrome and the controls, as one file. |
 | `dotab/styles/base.css` | The page rules (body, headings, links): for a page that is wholly the program's own. |
-| `dotab/styles/tokens.css`, `shell.css`, `controls.css` | The parts of `styles.css`, one by one. |
+| `dotab/styles/tokens.css`, `shell.css`, `controls.css`, `select.css` | The parts of `styles.css`, one by one. |
 | `dotab/styles/viewer.css` | The file viewer's sheet, no part of `styles.css`. |
 
 **The model is pure and the renderer is thin.** Everything the desk *is* lives in one immutable

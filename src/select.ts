@@ -8,7 +8,7 @@
  * over it that shows its choice and opens the list; what reads or sets the select goes on working.
  */
 import { placeMenu } from './core/placement.ts';
-import { typedLauncherEntry } from './react/types.ts';
+import { typedLauncherEntry } from './core/typed.ts';
 
 /** A select taken over: `sync` shows what a script set in a way nothing tells of (`option.selected`), `release` gives it back. */
 export interface OwnedSelect {
@@ -66,11 +66,14 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
 
   const tabIndex = select.getAttribute('tabindex');
   const hidden = select.getAttribute('aria-hidden');
+  // Moved, the select loses the keyboard it may have: the button takes it on.
+  const focused = document.activeElement === select;
   if (drawn === null) {
     select.before(holder);
     holder.append(select);
   }
   holder.append(button);
+  if (select.dataset.testid !== undefined) button.dataset.testid = `${select.dataset.testid}-button`;
   select.classList.add(TAKEN);
   select.tabIndex = -1;
   select.setAttribute('aria-hidden', 'true');
@@ -376,6 +379,7 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   };
   owned.set(select, handle);
   sync();
+  if (focused) button.focus({ preventScroll: true });
   return handle;
 }
 

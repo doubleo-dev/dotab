@@ -156,8 +156,14 @@ describe('the sources', () => {
     for (const file of sources) {
       const text = readFileSync(join(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
       assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacent|DOMParser|document\.write|\bfetch\(|XMLHttpRequest|WebSocket|Storage|postMessage|https?:\/\/(?!www\.w3\.org)/, file);
-      for (const [, from] of text.matchAll(/\bfrom '([^']+)'/g)) assert.match(from!, /^\.\.?\/(?:locales\/viewer|model|shell|\.\.\/locales\/viewer)\.ts$|^\.\.\/locales\/viewer\.ts$/, file);
+      for (const [, from] of text.matchAll(/\bfrom '([^']+)'/g)) assert.match(from!, /^\.\.?\/(?:locales\/viewer|model|shell|\.\.\/locales\/viewer)\.ts$|^\.\.\/locales\/viewer\.ts$|^\.\.\/select\.ts$/, file);
     }
+  });
+
+  test('the dropdown the bar uses brings none of these either: two plain functions and nothing else', () => {
+    const text = readFileSync(join(root, 'src/select.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacent|DOMParser|document\.write|\bfetch\(|XMLHttpRequest|WebSocket|Storage|postMessage/);
+    assert.deepEqual([...text.matchAll(/\bfrom '([^']+)'/g)].map((found) => found[1]), ['./core/placement.ts', './core/typed.ts']);
   });
 
   test('the desk\'s own entries do not reach the viewer, so their bundle does not grow', () => {

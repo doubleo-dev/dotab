@@ -17,7 +17,8 @@ Added or changed:
   `<select>` drawn so
 - the select stays in the document as the one truth: its value, form, validation, label, options, `input` and `change`.
   It keeps its place and size, unseen and out of the tab order, with a button over it that opens a listbox in the top layer
-- dotab's own selects (the link control, `TopBarSelect`, `LocaleSwitch`) are drawn so
+- a sheet of its own, `dotab/styles/select.css`, which `dotab/styles.css` holds
+- dotab's own selects (the file viewer's zoom, the link control, `TopBarSelect`, `LocaleSwitch`) are drawn so
 - `--dotab-list-type` (13px) and `--dotab-list-row` (27px): the type and the least row of every list that opens. The type
   was 14 pixels, a row 29 in a menu and 31 in the launcher; under a finger a row is as it was
 
@@ -25,6 +26,7 @@ For a program built on dotab:
 
 - its bar's `TopBarSelect` and `LocaleSwitch` and the link control are a `button.dotab-select__button` over the select: a
   test that presses or focuses the select presses the button; one that sets its value goes on working
+- a page that loads the file viewer without `dotab/styles.css` loads `select.css` beside `viewer.css`
 - a select of the program's own stays the browser's until the program takes it over. A `multiple` one, and one inside
   `[data-native-select]`, is left alone
 - a sheet that styles its selects styles `.dotab-select__button` with them, and gives `.dotab-select` a width it gave as a share

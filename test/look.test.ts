@@ -80,7 +80,7 @@ function selectorsOf(list: string): string[] {
 
 const shell = rulesOf('shell.css');
 const controls = rulesOf('controls.css');
-const every = [...shell, ...controls];
+const every = [...shell, ...controls, ...rulesOf('select.css')];
 
 /** The declaration a selector's own top-level rules give a property, the last one winning. */
 function declared(rules: readonly Rule[], selector: string, property: string): string | undefined {
@@ -164,7 +164,7 @@ describe('faces', () => {
 describe('room', () => {
   test('every height of the viewport is given twice, the dynamic one after the plain: what the browser\'s bar leaves in view', () => {
     let found = 0;
-    for (const name of ['base.css', 'shell.css', 'controls.css', 'tokens.css']) {
+    for (const name of ['base.css', 'shell.css', 'controls.css', 'select.css', 'tokens.css']) {
       for (const [, body = ''] of read(name).matchAll(/\{([^{}]*)\}/g)) {
         const lines = body.split(';').map((line) => line.trim().replace(/\s+/g, ' '));
         lines.forEach((line, at) => {

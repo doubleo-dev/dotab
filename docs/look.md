@@ -1,12 +1,13 @@
 # The look
 
-dotab's look is three stylesheets over one set of tokens. A program takes the whole look by
+dotab's look is four stylesheets over one set of tokens. A program takes the whole look by
 loading them and using their classes, and changes it in one place by setting tokens again.
 
 | Sheet | Import | What it styles |
 |---|---|---|
 | `tokens.css` | in `dotab/styles.css` | Nothing by itself: the custom properties everything else is drawn with. |
 | `shell.css` | in `dotab/styles.css` | The frame, the top bar, the desk, windows, tab strips, the launcher, link badges. |
+| `select.css` | in `dotab/styles.css` | The dropdown over a native select; a page of the file viewer alone loads it beside `viewer.css`. |
 | `controls.css` | in `dotab/styles.css` | What a surface is built from: pages, panels, forms, buttons, tables, badges, banners, a dialog. |
 | `base.css` | `dotab/styles/base.css` | The page itself: `body`, headings, tables, links, native controls. |
 
