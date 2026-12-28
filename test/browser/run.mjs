@@ -204,6 +204,13 @@ const suites = {
     await page.frames();
     rec.check('selects.inner-scroll', "in a box that scrolls the list goes with its button, and closes once the button is out of the box", followed.open && followed.gap <= 1 && await page.evaluate("!list() && document.querySelector('#cut').open"), followed);
 
+    // The box itself grown smaller, as with its window: no scroll says so.
+    await page.evaluate("document.querySelector('#inner').scrollTop = 0; heard.length = 0; window.was = kind.value");
+    await click('button()');
+    const reopened = await page.evaluate('!!list()');
+    await page.evaluate("document.querySelector('#inner').style.cssText = 'height: 0; overflow: hidden'; window.dispatchEvent(new Event('resize'))");
+    rec.check('selects.inner-size', 'a box that no longer shows the button closes the list too, and nothing was chosen', reopened && await page.evaluate("!list() && kind.value === was && heard.length === 0 && document.querySelector('#cut').matches(':modal')"));
+    await page.evaluate("document.querySelector('#inner').style.cssText = 'height: 100px; overflow: auto'");
     await page.evaluate("document.querySelector('#inner').scrollTop = 0; kind.dataset.enter = 'leave'; window.enters = []; document.querySelector('#cut').addEventListener('keydown', (e) => { if (e.key === 'Enter') enters.push(e.target === button()); }); button().focus(); heard.length = 0; kind.value = 'a'");
     await press('Enter');
     const leftAlone = await page.evaluate("({ open: !!list(), enters })");

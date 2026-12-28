@@ -257,14 +257,24 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   function onLeft(): void {
     close(false);
   }
+  /** Whether any of the button is in view: in the window, and in every box around it that cuts what stands out of it. */
+  function inView(): boolean {
+    const at = button.getBoundingClientRect();
+    const within = (box: { top: number; bottom: number; left: number; right: number }) => at.bottom > box.top && at.top < box.bottom && at.right > box.left && at.left < box.right;
+    if (!within({ top: 0, left: 0, bottom: window.innerHeight, right: window.innerWidth })) return false;
+    for (let around = holder.parentElement; around !== null && around !== document.body; around = around.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(around);
+      if ((overflowX !== 'visible' || overflowY !== 'visible') && !within(around.getBoundingClientRect())) return false;
+      // In the top layer nothing around it cuts it.
+      if (around.matches('dialog:modal')) return true;
+    }
+    return true;
+  }
   /** The page, or a box in it, moved under the list: it goes with its button, and closes once the button is out of sight. */
   function onMoved(event: Event): void {
     if (list === null || (event.target instanceof Node && list.contains(event.target))) return;
-    const at = button.getBoundingClientRect();
-    const box = event.target instanceof Element && event.target.contains(button) ? event.target.getBoundingClientRect() : null;
-    const past = box !== null && (at.bottom <= box.top || at.top >= box.bottom || at.right <= box.left || at.left >= box.right);
-    if (!button.isConnected || past || at.bottom < 0 || at.top > window.innerHeight) close(false);
-    else place(list);
+    if (button.isConnected && inView()) place(list);
+    else close(false);
   }
 
   function onKeyDown(event: KeyboardEvent): void {
