@@ -1,6 +1,6 @@
 // The same desk in a page that is not a React program: the top bar is markup, the tabs' surfaces
 // are drawn with the DOM, and the theme is two plain functions.
-import { STACK_MEDIA_QUERY, applyTheme, mountDesk, type MountDeskOptions, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext, type TabHandle, type TabRefreshResult } from 'dotab/vanilla';
+import { STACK_MEDIA_QUERY, applyTheme, floatWindow, mountDesk, type MountDeskOptions, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext, type TabHandle, type TabRefreshResult } from 'dotab/vanilla';
 import { ko } from 'dotab/locales';
 import 'dotab/styles.css';
 import 'dotab/styles/base.css';
@@ -141,4 +141,4 @@ document.getElementById('open-counter')!.addEventListener('click', () => desk.ac
 document.getElementById('theme')!.addEventListener('click', () => toggleTheme(THEME));
 
 // For the page's checks: the desk, what its surfaces were told, and the counters' own handles.
-Object.assign(window, { plainDemo: { desk, calls, tabs, refreshes, mountAgain: (outside = options.outside) => mountDesk<PlainState>(document.getElementById('desk')!, { ...options, outside }) } });
+Object.assign(window, { plainDemo: { floatWindow, desk, calls, tabs, refreshes, mountAgain: (outside = options.outside) => mountDesk<PlainState>(document.getElementById('desk')!, { ...options, outside }) } });

@@ -51,6 +51,11 @@ export { COLLAPSE_MEDIA_QUERY, STACK_MEDIA_QUERY, useViewportCollapsed } from '.
 export { defineTabType, drawableLauncherEntries, launcherEntryGroups, launcherGroups, launcherShortcuts, paletteSlot, tabElementIds, tabGlyph, tabNameOf } from './types.ts';
 export type { LauncherCategory, LauncherEntry, LauncherEntryGroup, LauncherGroup, LauncherOptions, LauncherShortcuts, TabTypeDefinition } from './types.ts';
 
+export { FloatingWindow } from './FloatingWindow.tsx';
+export type { FloatingWindowProps } from './FloatingWindow.tsx';
+export { floatWindow } from '../floating.ts';
+export type { FloatWindowHandle, FloatWindowOptions } from '../floating.ts';
+
 /* The parts the desk is composed of, for a program that composes one of its own. */
 export { DeskMenu } from './DeskMenu.tsx';
 export type { DeskMenuItem, DeskMenuProps } from './DeskMenu.tsx';

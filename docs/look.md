@@ -54,6 +54,7 @@ programs on one origin that keep the default share the choice.
 | `--dotab-accent-wash` | 8 % of the accent | 7 % | the focused window's heading |
 | `--dotab-on-accent` | `#011412` | the same | text set on the accent; a program that sets it sets it in both themes |
 | `--dotab-overlay` | 55 % black | 35 % ink | behind a dialog |
+| `--dotab-float-overlay` | 15 % black | 15 % ink | behind a modal floating window, whose page stays readable; `transparent` leaves it undimmed |
 | `--dotab-ok`, `--dotab-warn`, `--dotab-danger`, `--dotab-info` | `#3ecf8e`, `#e8b93f`, `#e85f5f`, `#5b9cf6` | `#137a39`, `#a84d08`, `#b91c1c`, `#2563c9` | states, and the ink of their badges and banners |
 | `--dotab-on-danger` | `#0a0d11` | `#ffffff` | text set on the danger colour: a destructive button |
 | `--dotab-ok-soft`, `--dotab-warn-soft`, `--dotab-danger-soft`, `--dotab-info-soft` | 10 % of each dark state colour | the same | a banner's ground |
@@ -292,6 +293,7 @@ last, the refresh: of the tabs in view (`RefreshTabsButton`), or of everything t
 | `dotab-banner`, `--ok`, `--info`, `--warn`, `--danger` | A message across a surface. |
 | `dotab-notice`, `__title`, `__list`, `__dismiss` | A notice above the desk that a person dismisses. |
 | `dotab-dialog__backdrop`, `dotab-dialog`, `__title`, `__body`, `__actions`, `__hint` | A dialog that asks one thing and waits. |
+| `dotab-float`, `--corner`, `__bar`, `__title`, `__controls`, `__body`, `__edge`, `__edge--n`, `__edge--ne`, `__edge--e`, `__edge--s`, `__edge--sw`, `__edge--w`, `__edge--nw`, `__grip` | A floating window: a `dialog` that `floatWindow` opened, which gives it the first class, the edges and the grip. The bar, the title of a `dotab-dialog` in it, or any element marked `data-float-bar`, moves it; the body is what scrolls, a column. It is not printed. `--dotab-float-width`, set by a program on the dialog, is the widest it is by its content. |
 | `dotab-pane-resizer`, `--horizontal` | A surface's own drag bar between a side column and its main area, drawn as the desk's divider is. |
 
 ```html

@@ -5,9 +5,12 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
-## Unreleased
+## 5.0.0 (unreleased)
 
-A dropdown of dotab's own in place of the browser's, and every list that opens a little denser.
+A dropdown of dotab's own in place of the browser's, every list that opens a little denser, and a window that floats over
+the desk.
+
+### The dropdown and the lists
 
 Added or changed:
 
@@ -37,6 +40,29 @@ For a program built on dotab:
   program's listeners, its target the button
 - a script sets the select as it always did (`value`, `selectedIndex`, `option.selected`, new options): the button follows
 - a program that wants the lists as they were sets the two tokens to `14px` and `29px`
+
+### The floating window
+
+Added or changed:
+
+- `floatWindow(dialog, options)` (`dotab/vanilla`, `dotab/react`) opens a `<dialog>` as a floating window: moved by its bar,
+  resized from four edges and four corners by a mouse or a finger, and by the arrow keys (with Shift: resized) at
+  the grip in its corner; modal or beside the page; kept inside the page; full width and fixed at 767 pixels or less
+- `FloatingWindow` (`dotab/react`) is the component over it, with a bar, a title and a close mark
+- `moveFloat`, `resizeFloat`, `keepFloatInside`, `isFloatPlace`, `FLOAT_EDGES` and `FLOAT_MIN_SIZE` (`dotab/core`) are its arithmetic
+- the token `--dotab-float-overlay`, the dimming behind a modal one, the classes `dotab-float…` (`docs/look.md`), and two words in each language: `floatGrip`, `floatGripHint`
+
+For a program built on dotab:
+
+- nothing changes until it calls either. `dotab-dialog` and its backdrop are drawn as before where no `floatWindow` opened them
+- a dialog that scrolled itself needs an element inside that scrolls (`dotab-float__body`): a floating window does not clip
+- a `dotab-dialog` that is floated has no padding of its own (1.75rem and 2rem otherwise): its title lies along the edge as a bar,
+  and the room round the rest belongs to the element that scrolls
+- a floating window is not printed: what floats over a page is no part of it. A program that prints one says so
+  (`.dotab-float[open] { display: flex; }` in its own print sheet)
+- an element in the bar that only listens for clicks (a `span`, an element of the program's own) moves the window until it has
+  a control's role or `tabindex="0"`
+- a floating window has one more stop of the Tab key, its grip, after everything it holds
 
 ## 4.10.0 (2026-12-28)
 

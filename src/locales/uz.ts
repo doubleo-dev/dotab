@@ -64,5 +64,7 @@ export const uz: DotabAllLabels = {
   tabsHeld: 'Tahrirlanayotgani uchun qoldirilgan varaqlar: {count}.',
   tabsFailed: 'Yangilab boʻlmagan varaqlar: {count}.',
   noTabsToRefresh: 'Yangilanadigan varaq yoʻq.',
+  floatGrip: 'Oynaning joyi va oʻlchami',
+  floatGripHint: 'Oʻlchamini oʻzgartirish uchun torting. Koʻchirish: strelkalar, oʻlcham: Shift va strelka',
   linkGroupNames: ['Qahrabo', 'Feruza', 'Binafsha', 'Och yashil', 'Pushti', 'Kulrang', 'Zangori', 'Marjon'],
 };

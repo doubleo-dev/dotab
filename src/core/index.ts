@@ -164,6 +164,9 @@ export type { TopicBus } from './topics.ts';
 export { placeMenu } from './placement.ts';
 export type { MenuPlacement, PlacementRect } from './placement.ts';
 
+export { FLOAT_EDGES, FLOAT_MIN_SIZE, isFloatPlace, keepFloatInside, moveFloat, resizeFloat } from './floating.ts';
+export type { FloatEdge, FloatPlace, FloatRect, FloatSize } from './floating.ts';
+
 export { tabFullName, tabTitle } from './tabTitle.ts';
 export type { TabTitle } from './tabTitle.ts';
 

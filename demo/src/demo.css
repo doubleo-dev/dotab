@@ -143,3 +143,9 @@
 .demo-dot .dotab-link-control--dot {
   display: block;
 }
+
+/* What a floating window of the demo holds. */
+.demo-window {
+  flex: 1 0 auto;
+  padding: 12px 16px 16px;
+}
