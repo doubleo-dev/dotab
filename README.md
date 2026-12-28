@@ -197,7 +197,7 @@ page, `/vanilla.html`, is the same desk in a page with no React of its own, and 
 | `dotab/viewer` | The file viewer's bar, keys, wheel and fingers over what a program draws, without React ([A file viewer](docs/adopting.md#a-file-viewer)). |
 | `dotab/styles.css` | The tokens, the desk's chrome and the controls, as one file. |
 | `dotab/styles/base.css` | The page rules (body, headings, links): for a page that is wholly the program's own. |
-| `dotab/styles/tokens.css`, `shell.css`, `controls.css` | The parts of `styles.css`, one by one. |
+| `dotab/styles/tokens.css`, `shell.css`, `controls.css`, `select.css` | The parts of `styles.css`, one by one. |
 | `dotab/styles/viewer.css` | The file viewer's sheet, no part of `styles.css`. |
 
 **The model is pure and the renderer is thin.** Everything the desk *is* lives in one immutable
@@ -371,6 +371,24 @@ name, and is never taken with Ctrl, Alt or the command key, held down, or while 
 Right after typed letters that led to an entry (within 0.7 seconds) a key is one more letter of the name.
 A key is the character the keyboard types at that moment: a Latin letter is not heard while a Korean layout is
 on, and where figures stand behind Shift, as on a French keyboard, 1 to 9 are pressed with Shift or on the number pad.
+
+### Dropdowns
+
+dotab's own dropdown takes the place of the browser's over a native `<select>`, which stays in the
+document as the one truth: its value, its form, its label, its events, its options that come and go.
+
+```ts
+const stop = ownSelects(document.body);      // every select of the page, those that come later included
+const { sync, release } = ownSelect(select); // or one
+closeSelectList();                           // for a press the page does not hear, inside a frame
+```
+
+In React, `<OwnSelect value={…} onChange={…}>` takes what a `<select>` takes. The list opens by a press,
+Enter, Space or an arrow; the arrows, Home, End and a typed name move in it, Enter chooses, Escape, Tab
+and a press elsewhere leave the choice as it was. A script sets
+the select as ever, in whatever way, and the button follows. On the closed control an arrow, Home, End or a page opens the
+list with that neighbour in hand, and a typed name is chosen at once. It prints as its value alone.
+`data-enter="leave"` on a select leaves Enter on the closed control to the program (an editor saved by Enter).
 
 ### Without React
 

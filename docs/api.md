@@ -182,6 +182,10 @@ The model: plain data and pure functions, with no React and no DOM.
 - **`pageTopics()`** (function): The page's own bus: the one every provider uses unless it is handed another, and everything outside a provider too. Code that is no component announces here (a handler of the server's events, say: `pageTopics().announce('tasks')`), and every tab that reads the topic reads again, in whichever desk of the page it sits.
 - **`TopicBus`** (interface): Counts how often each topic was announced and tells its listeners of every announcement.
 
+### `src/core/typed.ts`
+
+- **`typedLauncherEntry(labels, at, typed)`** (function): Where the letters typed in a list (the launcher's, a dropdown's) lead: the place in `labels` (in the order seen) of the next one that begins with them after `at`, the place that has the focus (-1 for none), round the end; -1 for no match. One letter, or the same one again and again, goes on to the next match; more letters keep the place they already match.
+
 ### `src/core/windowTree.ts`
 
 - **`addTabToWindow(root, windowId, tabId, index)`** (function): Adds `tabId` to window `windowId` at `index` (the strip's end by default) and makes it the window's active tab. A no-op (same reference) if the window is missing or already holds the tab.
@@ -257,6 +261,10 @@ The provider, the desk, the top bar and the hooks.
 - **`LinkGroupControlProps`** (interface): What the link-group control takes: the groups on offer, the current one, and a callback for each thing it does.
 - **`TabLinkGroupControl(props)`** (function): The link-group control of the tab it is rendered in: `LinkGroupControl` wired to `useTab`. A surface that can be linked puts this in its toolbar and reads `useTab().linkGroup` for what the group shares.
 - **`TabLinkGroupControlProps`** (interface): What a tab's own link-group control takes: what the tab is over, and the shared state a new group starts from.
+
+### `src/react/OwnSelect.tsx`
+
+- **`OwnSelect(props)`** (function): A `<select>` drawn and opened by dotab's own dropdown (`ownSelect`): given what a select is given, its options as its children. Rendered on a server it is the native select until the page runs.
 
 ### `src/react/TabBodyLayer.tsx`
 
@@ -457,6 +465,13 @@ The desk for a page that is not a React program, and the theme as plain function
 
 - **`COLLAPSE_MEDIA_QUERY`** (constant): The desk's collapse breakpoint: the SAME 767px threshold as the `@media (max-width: 767px)` block of the stylesheet, restated here as a `matchMedia` query so the desk's collapse and the top bar's own narrow layout cannot drift apart.
 - **`STACK_MEDIA_QUERY`** (constant): A screen no wider than the collapse breakpoint and taller than wide (or square), or one under 600 pixels wide whatever its height: the query a program hands `Desk` as `stackQuery` to have its windows one below the other there. The second part is for a phone whose browser shrinks the page for its on-screen keyboard: wider than tall for as long as somebody types, it stays as it was.
+
+### `src/select.ts`
+
+- **`closeSelectList()`** (function): Closes the list that is open, as a press outside it does: for a press the page does not hear, inside a frame.
+- **`OwnedSelect`** (interface): A select taken over: `sync` shows it as it is now, which nothing in a page should need to ask for; `release` gives it back.
+- **`ownSelect(select)`** (function): Takes over a native select, once: asked again it answers what it answered before. A select of several choices, or one shown as a list (`multiple`, `size`), is left as it is. `data-enter="leave"` on the select leaves Enter to the program while the list is closed (an editor saved by Enter, say): it opens nothing, and goes on to the program's own listeners.
+- **`ownSelects(root)`** (function): Takes over every select under `root`, now and as they come (a fragment swapped in, a dialog, an editor made by a script), and lets go of each that leaves the page. Answers the way to stop, which gives them all back. A select inside an element marked `data-native-select` is left alone.
 
 ### `src/settings.ts`
 

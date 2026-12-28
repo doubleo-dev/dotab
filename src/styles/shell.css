@@ -132,7 +132,8 @@
 .dotab-topbar__item--none {
   color: var(--dotab-text-faint);
 }
-.dotab-topbar__item select {
+.dotab-topbar__item select,
+.dotab-topbar__item .dotab-select__button {
   min-height: 24px;
   background: var(--dotab-bg-panel);
   border: 1px solid var(--dotab-border-field);
@@ -250,7 +251,8 @@ a.dotab-topbar__identity {
   letter-spacing: 0.06em;
   color: var(--dotab-text-faint);
 }
-.dotab-locale-switch select {
+.dotab-locale-switch select,
+.dotab-locale-switch .dotab-select__button {
   min-height: 24px;
   background: var(--dotab-bg-panel);
   border: 1px solid var(--dotab-border-field);
@@ -1057,7 +1059,8 @@ a.dotab-topbar__identity {
   stroke-linecap: round;
 }
 /* Named with the field, so that it outweighs the field's own padding in the controls' sheet. */
-.dotab-link-control--heading .dotab-field select {
+.dotab-link-control--heading .dotab-field select,
+.dotab-link-control--heading .dotab-field .dotab-select__button {
   max-width: 9rem;
   /* Its height is given, not its text's: the heading is no higher with it than without. */
   height: 24px;
@@ -1241,10 +1244,12 @@ a.dotab-topbar__identity {
 .dotab-menu__item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   width: 100%;
-  min-height: 28px;
-  padding: 4px 8px;
+  min-height: var(--dotab-list-row);
+  padding: 3px 8px;
+  font-size: var(--dotab-list-type);
+  line-height: 1.35;
   background: none;
   border: none;
   border-radius: var(--dotab-radius);
@@ -1388,7 +1393,10 @@ a.dotab-topbar__identity {
   border: none;
   color: var(--dotab-text);
   cursor: pointer;
-  padding: 5px 6px;
+  min-height: var(--dotab-list-row);
+  padding: 3px 6px;
+  font-size: var(--dotab-list-type);
+  line-height: 1.35;
   border-radius: var(--dotab-radius);
   text-align: left;
 }
@@ -1424,14 +1432,10 @@ a.dotab-topbar__identity {
     display: none;
   }
 }
-/* A launcher of a program's own entries (`LauncherOptions`): no wider than the viewport allows, each
-   entry a target of at least 24 pixels, its label and its muted second line cut with an ellipsis,
+/* A launcher of a program's own entries (`LauncherOptions`): no wider than the viewport allows, its label and its muted second line cut with an ellipsis,
    and the words of an empty list in the muted ink. A launcher of types is drawn as before. */
 .dotab-launcher__menu--entries {
   max-width: min(28rem, calc(100vw - 8px));
-}
-.dotab-launcher__menu--entries .dotab-launcher__entry {
-  min-height: 28px;
 }
 .dotab-launcher__menu--entries .dotab-launcher__glyph {
   flex: none;

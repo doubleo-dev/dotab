@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { refreshTabs, tabsInView, type RefreshTab, type RefreshedTabs } from '../core/refresh.ts';
 import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
 import type { Theme } from '../theme.ts';
+import { OwnSelect } from './OwnSelect.tsx';
 import { useDotab, useDotabLabels } from './context.tsx';
 import { useRefresh } from './tab.tsx';
 import { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollapsed.ts';
@@ -136,13 +137,13 @@ export function TopBarSelect({ label, value, options, onChange }: TopBarSelectPr
   return (
     <label className="dotab-topbar__item">
       <span className="dotab-topbar__label">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
+      <OwnSelect value={value} onChange={(event) => onChange(event.target.value)}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
-      </select>
+      </OwnSelect>
     </label>
   );
 }
@@ -220,13 +221,13 @@ export function LocaleSwitch({ locale, locales, onChange, expanded }: LocaleSwit
   return (
     <label className={`dotab-locale-switch${expanded ? '' : ' dotab-locale-switch--compact'}`}>
       <span className="dotab-locale-switch__label">{labels.language}</span>
-      <select value={locale} onChange={(event) => onChange(event.target.value)} aria-label={labels.language}>
+      <OwnSelect value={locale} onChange={(event) => onChange(event.target.value)} aria-label={labels.language}>
         {locales.map((candidate) => (
           <option key={candidate.value} value={candidate.value}>
             {candidate.label}
           </option>
         ))}
-      </select>
+      </OwnSelect>
     </label>
   );
 }

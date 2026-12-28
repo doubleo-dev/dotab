@@ -80,7 +80,7 @@ function selectorsOf(list: string): string[] {
 
 const shell = rulesOf('shell.css');
 const controls = rulesOf('controls.css');
-const every = [...shell, ...controls];
+const every = [...shell, ...controls, ...rulesOf('select.css')];
 
 /** The declaration a selector's own top-level rules give a property, the last one winning. */
 function declared(rules: readonly Rule[], selector: string, property: string): string | undefined {
@@ -91,7 +91,7 @@ function declared(rules: readonly Rule[], selector: string, property: string): s
 
 /** A font size in pixels: `px` as it is, `rem` at the browser's 16 pixels, the base size token as the sheet gives it. */
 function pixels(size: string): number | null {
-  const token = /^var\((--dotab-(?:font|tab-name)-size)\)$/.exec(size)?.[1];
+  const token = /^var\((--dotab-(?:font-size|tab-name-size|list-type))\)$/.exec(size)?.[1];
   if (token !== undefined) return pixels(new RegExp(`${token}:\\s*([^;]+);`).exec(read('tokens.css'))?.[1] ?? '');
   const match = /^([\d.]+)(px|rem)$/.exec(size);
   if (!match) return null;
@@ -164,7 +164,7 @@ describe('faces', () => {
 describe('room', () => {
   test('every height of the viewport is given twice, the dynamic one after the plain: what the browser\'s bar leaves in view', () => {
     let found = 0;
-    for (const name of ['base.css', 'shell.css', 'controls.css', 'tokens.css']) {
+    for (const name of ['base.css', 'shell.css', 'controls.css', 'select.css', 'tokens.css']) {
       for (const [, body = ''] of read(name).matchAll(/\{([^{}]*)\}/g)) {
         const lines = body.split(';').map((line) => line.trim().replace(/\s+/g, ' '));
         lines.forEach((line, at) => {

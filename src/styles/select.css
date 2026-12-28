@@ -1,0 +1,159 @@
+/* A dropdown of dotab's own (`ownSelect`). The native select stays where it was, unseen, and gives the
+   place and the size; the button lies over it in the one cell. A sheet that sets a select's width
+   as a share of its room gives the holder that width. */
+.dotab-select {
+  display: inline-grid;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.dotab-field > .dotab-select {
+  display: grid;
+}
+.dotab-field--inline > .dotab-select {
+  display: inline-grid;
+}
+/* The select keeps its own least width, so the two are never narrower than it was by itself. */
+.dotab-select > * {
+  grid-area: 1 / 1;
+}
+/* Unseen whatever a sheet says of a select, one that is disabled say. */
+.dotab-select > .dotab-select__native {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+.dotab-select__button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0 7px;
+  font: inherit;
+  color: var(--dotab-text);
+  text-align: left;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border-field);
+  border-radius: var(--dotab-radius);
+  cursor: pointer;
+}
+.dotab-select__button[hidden] {
+  display: none;
+}
+.dotab-select__button::after {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: -3px 2px 0 0;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.dotab-select__button:focus-visible,
+.dotab-select__button[aria-expanded='true'] {
+  outline: 2px solid var(--dotab-accent);
+  outline-offset: 0;
+}
+.dotab-select__button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.dotab-select__shown {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dotab-select__list {
+  position: fixed;
+  inset: auto;
+  z-index: 60;
+  box-sizing: border-box;
+  max-width: min(28rem, calc(100vw - 8px));
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-family: var(--dotab-font-sans);
+  font-size: var(--dotab-list-type);
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--dotab-text);
+  text-align: left;
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-border-strong);
+  border-radius: var(--dotab-radius);
+  box-shadow: var(--dotab-shadow-menu);
+}
+/* The browser's words for a choice that is missing: under the button and no wider, in the page's own flow,
+   so that they stand over nothing. */
+.dotab-select > .dotab-select__said {
+  grid-area: 2 / 1;
+  width: 0;
+  min-width: 100%;
+  padding-top: 3px;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: normal;
+  color: var(--dotab-danger);
+  pointer-events: none;
+}
+.dotab-select__option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--dotab-list-row);
+  padding: 2px 8px;
+  overflow-wrap: anywhere;
+  border-radius: var(--dotab-radius);
+  cursor: pointer;
+  user-select: none;
+}
+.dotab-select__option::before {
+  content: '';
+  flex: none;
+  width: 1em;
+}
+.dotab-select__option[aria-selected='true'] {
+  font-weight: 600;
+}
+.dotab-select__option[aria-selected='true']::before {
+  content: '✓';
+}
+.dotab-select__option[data-active] {
+  background: var(--dotab-accent-soft);
+  outline: 1px solid transparent;
+}
+.dotab-select__option[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+.dotab-select__group {
+  padding: 6px 8px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dotab-text-faint);
+}
+@media (pointer: coarse) {
+  .dotab-select__option {
+    min-height: 40px;
+  }
+}
+@media print {
+  /* Its value alone, whatever a program's own sheet draws the button with. */
+  .dotab-select__list,
+  .dotab-select > .dotab-select__said,
+  .dotab-select > .dotab-select__button::after {
+    display: none;
+  }
+  .dotab-select > .dotab-select__button {
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    outline: none;
+    opacity: 1;
+  }
+}

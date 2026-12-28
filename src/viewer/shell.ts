@@ -3,6 +3,7 @@
  * It makes every element itself, by name, takes no markup and asks no address: what a file holds,
  * how it is read, and what it may do are the program's.
  */
+import { ownSelect } from '../select.ts';
 import { viewerLabelsFor, type ViewerLabels } from '../locales/viewer.ts';
 import {
   clampZoom, clockTime, isLength, NO_WHEEL_TURNS, pageInView, pagesToDraw, pageTops, readViewerLook, scaleOf, sharedSharpness, sharpness, turnByWheel, VIEWER_GAP,
@@ -299,6 +300,7 @@ function documentView(root: HTMLElement, source: PagedDocument | ElementDocument
   called(menu, words.zoom);
   const into = button('in', words.zoomIn, () => step('in'));
   sizing.append(out, menu, into);
+  teardown.push(ownSelect(menu).release);
   const single = button('one', words.onePage, () => setMode(mode === 'one' ? 'all' : 'one'));
   if (options.print) button('print', words.print, options.print);
   const said = make('span', 'said', bar);
