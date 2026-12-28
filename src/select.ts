@@ -40,6 +40,9 @@ function choosable(option: HTMLOptionElement): boolean {
 /**
  * Takes over a native select, once: asked again it answers what it answered before. A select of
  * several choices, or one shown as a list (`multiple`, `size`), is left as it is.
+ *
+ * `data-enter="leave"` on the select leaves Enter to the program while the list is closed (an editor
+ * saved by Enter, say): it opens nothing, and goes on to the program's own listeners.
  */
 export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   const before = owned.get(select);
@@ -254,11 +257,13 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   function onLeft(): void {
     close(false);
   }
-  /** The page moved under the list: it goes with its button, and closes once the button is out of sight. */
+  /** The page, or a box in it, moved under the list: it goes with its button, and closes once the button is out of sight. */
   function onMoved(event: Event): void {
     if (list === null || (event.target instanceof Node && list.contains(event.target))) return;
     const at = button.getBoundingClientRect();
-    if (!button.isConnected || at.bottom < 0 || at.top > window.innerHeight) close(false);
+    const box = event.target instanceof Element && event.target.contains(button) ? event.target.getBoundingClientRect() : null;
+    const past = box !== null && (at.bottom <= box.top || at.top >= box.bottom || at.right <= box.left || at.left >= box.right);
+    if (!button.isConnected || past || at.bottom < 0 || at.top > window.innerHeight) close(false);
     else place(list);
   }
 
@@ -278,6 +283,11 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
       return;
     }
     const letter = [...key].length === 1 && (key !== ' ' || (typed.letters !== '' && event.timeStamp - typed.at <= TYPED_TOGETHER));
+    if (list === null && key === 'Enter' && select.dataset.enter === 'leave') {
+      // Not the press of a button either, which would open the list.
+      event.preventDefault();
+      return;
+    }
     if (list === null) {
       if (key !== 'ArrowDown' && key !== 'ArrowUp' && key !== 'Enter' && key !== ' ' && !letter) return;
       used();

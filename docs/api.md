@@ -470,7 +470,7 @@ The desk for a page that is not a React program, and the theme as plain function
 
 - **`closeSelectList()`** (function): Closes the list that is open, as a press outside it does: for a press the page does not hear, inside a frame.
 - **`OwnedSelect`** (interface): A select taken over: `sync` shows what a script set in a way nothing tells of (`option.selected`), `release` gives it back.
-- **`ownSelect(select)`** (function): Takes over a native select, once: asked again it answers what it answered before. A select of several choices, or one shown as a list (`multiple`, `size`), is left as it is.
+- **`ownSelect(select)`** (function): Takes over a native select, once: asked again it answers what it answered before. A select of several choices, or one shown as a list (`multiple`, `size`), is left as it is. `data-enter="leave"` on the select leaves Enter to the program while the list is closed (an editor saved by Enter, say): it opens nothing, and goes on to the program's own listeners.
 - **`ownSelects(root)`** (function): Takes over every select under `root`, now and as they come (a fragment swapped in, a dialog, an editor made by a script), and lets go of each that leaves the page. Answers the way to stop, which gives them all back. A select inside an element marked `data-native-select` is left alone.
 
 ### `src/settings.ts`

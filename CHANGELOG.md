@@ -30,6 +30,8 @@ For a program built on dotab:
 - a select of the program's own stays the browser's until the program takes it over. A `multiple` one, and one inside
   `[data-native-select]`, is left alone
 - a sheet that styles its selects styles `.dotab-select__button` with them, and gives `.dotab-select` a width it gave as a share
+- a program that saves by Enter on a select says `data-enter="leave"` on it: Enter then opens nothing and reaches the
+  program's listeners, its target the button
 - a script that chooses by `option.selected = true` calls `sync()`; `select.value` and `selectedIndex` need nothing
 - a program that wants the lists as they were sets the two tokens to `14px` and `29px`
 

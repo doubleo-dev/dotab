@@ -192,6 +192,45 @@ const suites = {
     rec.check('selects.dialog', 'in a dialog the list is drawn over its edge, above the button where there is no room below', above.list.y + above.list.h <= above.button.y + 1 && above.top === 'dotab-select__option', above);
     await press('Escape');
     rec.check('selects.dialog-stays', 'Escape closes the list and not the dialog', await page.evaluate("!list() && document.querySelector('#cut').open"));
+    // A dialog whose content scrolls in a box of its own.
+    await page.evaluate("(() => { const d = document.querySelector('#cut'), box = document.createElement('div'), after = document.createElement('div'); d.style.height = '160px'; box.id = 'inner'; box.style.cssText = 'height: 100px; overflow: auto'; after.style.height = '600px'; box.append(d.querySelector('form'), after); d.append(box); })()");
+    await click('button()');
+    await page.evaluate("document.querySelector('#inner').scrollTop = 6");
+    await page.frames();
+    const followed = await page.evaluate("({ open: !!list(), gap: list() ? Math.min(Math.abs(list().getBoundingClientRect().top - button().getBoundingClientRect().bottom), Math.abs(list().getBoundingClientRect().bottom - button().getBoundingClientRect().top)) : null })");
+    await page.evaluate("document.querySelector('#inner').scrollTop = 400");
+    await page.frames();
+    rec.check('selects.inner-scroll', "in a box that scrolls the list goes with its button, and closes once the button is out of the box", followed.open && followed.gap <= 1 && await page.evaluate("!list() && document.querySelector('#cut').open"), followed);
+
+    await page.evaluate("document.querySelector('#inner').scrollTop = 0; kind.dataset.enter = 'leave'; window.enters = []; document.querySelector('#cut').addEventListener('keydown', (e) => { if (e.key === 'Enter') enters.push(e.target === button()); }); button().focus(); heard.length = 0; kind.value = 'a'");
+    await press('Enter');
+    const leftAlone = await page.evaluate("({ open: !!list(), enters })");
+    await press('ArrowDown', 'End', 'Enter');
+    rec.check('selects.enter-left', "with data-enter=\"leave\" Enter on the closed control opens nothing and reaches the program; on an option it chooses, and goes no further",
+      !leftAlone.open && same(leftAlone.enters, [true]) && await page.evaluate("!list() && kind.value === 'e' && enters.length === 1"), leftAlone);
+
+    // A part of the page drawn anew, again and again, its list open: nothing of it stays.
+    const left50 = await page.evaluate(`(async () => {
+      const counts = new Map(), undo = [];
+      for (const on of [document, window]) for (const [name, by] of [['addEventListener', 1], ['removeEventListener', -1]]) {
+        const native = on[name];
+        on[name] = function (type, ...rest) { counts.set(type, (counts.get(type) ?? 0) + by); return native.call(on, type, ...rest); };
+        undo.push(() => { on[name] = native; });
+      }
+      const region = document.createElement('div'); document.querySelector('#cut').append(region);
+      for (let turn = 0; turn < 50; turn += 1) {
+        region.innerHTML = '<select><option>1</option><option>2</option></select>';
+        await new Promise((done) => setTimeout(done));
+        region.querySelector('.dotab-select__button').click();
+        if (!list()) throw new Error('no list at ' + turn);
+      }
+      region.remove();
+      await new Promise((done) => setTimeout(done));
+      undo.forEach((one) => one());
+      return { lists: dt.all('.dotab-select__list').length, listeners: [...counts].filter(([, count]) => count !== 0) };
+    })()`);
+    rec.check('selects.redrawn', 'fifty redraws with the list open leave no list and no listener', left50.lists === 0 && same(left50.listeners, []), left50);
+
     await page.evaluate('stop(); stopDialog()');
     rec.check('selects.release', 'given back, the select is as it was', await page.evaluate("kind.parentElement.tagName === 'LABEL' && !kind.hasAttribute('tabindex') && !kind.hasAttribute('aria-hidden') && kind.className === '' && !document.querySelector('#cut .dotab-select')"));
     const native = await page.evaluate("dt.all('select').filter((s) => !s.classList.contains('dotab-select__native') && s !== kind).length");
