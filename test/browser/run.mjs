@@ -108,6 +108,73 @@ const suites = {
     await page.close();
   },
 
+  /* ── The launcher's keys ───────────────────────────────────────────────────────────────── */
+  async keys() {
+    const read = (page, root = 'document') => page.evaluate(`dt.all('.dotab-launcher__entry', ${root}).map((e) => [e.dataset.entryId ?? e.dataset.tabType, e.querySelector('.dotab-launcher__key')?.textContent ?? null, e.getAttribute('aria-keyshortcuts')])`);
+    const say = (page, key, more = {}) => page.evaluate(`(() => { const e = new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true, cancelable: true, ...${JSON.stringify(more)} }); document.activeElement.dispatchEvent(e); return e.defaultPrevented; })()`);
+    const chosen = (page) => page.evaluate('demoLog.chosen.map((c) => c.id)');
+    const plus = "document.querySelector('.dotab-launcher__toggle')";
+
+    const page = await open('/?launcher=nested');
+    await page.evaluate(`${plus}.click()`);
+    await page.waitFor('the menu', "document.querySelector('body > .dotab-launcher__menu') !== null");
+    const drawn = await read(page);
+    rec.check('keys.drawn', 'the entries show 1 to 6 in the order drawn, the children in their place, and tell them to a screen reader',
+      same(drawn, ['projects', 'alpha', 'chogyeok', 'long', 'calculator', 'archive'].map((id, at) => [id, String(at + 1), String(at + 1)])), drawn);
+    const room = await page.evaluate(`dt.all('.dotab-launcher__entry').map((e) => { const box = e.getBoundingClientRect(), key = e.querySelector('.dotab-launcher__key').getBoundingClientRect(), text = e.querySelector('.dotab-launcher__text').getBoundingClientRect(); return [Math.round(box.right - key.right), key.left >= text.right, key.top >= box.top && key.bottom <= box.bottom]; })`);
+    rec.check('keys.room', "a key stands at its entry's end, beside its words and not over them, a long name too", room.every(([end, clear, inside]) => end === room[0][0] && clear && inside), room);
+    const name = await page.accessibleName("document.querySelector('.dotab-launcher__entry[data-entry-id=\"calculator\"]')");
+    rec.check('keys.name', "the key is no part of the entry's name", name === 'Calculator', name);
+    await page.shot('launcher-keys');
+    const refused = [await say(page, '2', { ctrlKey: true }), await say(page, '2', { altKey: true }), await say(page, '2', { metaKey: true }), await say(page, '2', { isComposing: true }), await say(page, '7')];
+    await say(page, '2', { repeat: true });
+    rec.check('keys.refused', 'with Ctrl, Alt or the command key, while composing, held down, or given to no entry, a key chooses nothing', !refused.some(Boolean) && same(await chosen(page), []) && await page.evaluate("document.querySelector('body > .dotab-launcher__menu') !== null"), refused);
+    await page.evaluate("document.querySelector('.dotab-launcher__entry').focus()");
+    await page.press('3');
+    rec.check('keys.chooses', 'the key chooses its entry, once, and the menu closes', same(await chosen(page), ['chogyeok']) && await page.settles("document.querySelector('body > .dotab-launcher__menu') === null"), await chosen(page));
+
+    // Opened by the mouse the menu leaves the keyboard on the "+".
+    const at = await page.evaluate(`${plus}.getBoundingClientRect().toJSON()`);
+    await page.mouse('mousePressed', at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse('mouseReleased', at.x + at.width / 2, at.y + at.height / 2);
+    await page.waitFor('the menu', "document.querySelector('body > .dotab-launcher__menu') !== null");
+    await page.press('5');
+    rec.check('keys.from-the-plus', 'a menu opened by the mouse takes a key too', same(await chosen(page), ['chogyeok', 'calculator']), await chosen(page));
+    await page.press('1');
+    rec.check('keys.closed', 'with the menu closed a figure chooses nothing', same(await chosen(page), ['chogyeok', 'calculator']), await chosen(page));
+
+    const [left] = await windows(page);
+    await act(page, left.id, 'Split right');
+    const inline = "document.querySelector('.dotab-launcher--inline')";
+    await page.waitFor('the empty window', `${inline} !== null`);
+    await page.press('1');
+    const outside = await chosen(page);
+    await page.evaluate(`${inline}.querySelector('.dotab-launcher__entry').focus()`);
+    await page.press('6');
+    const now = await chosen(page);
+    rec.check('keys.inline', "an empty window's list shows the keys and takes them while the keyboard is in it, not from elsewhere",
+      (await read(page, inline)).length === 6 && outside.length === 2 && same(now.slice(2), ['archive']), { outside, now });
+    quiet(page, 'keys');
+    await page.close();
+
+    const letters = await open('/?keys=letters');
+    await letters.evaluate(`${plus}.click()`);
+    await letters.waitFor('the menu', 'dt.menu() !== null');
+    const byLetter = await read(letters);
+    rec.check('keys.by-rule', "a program's own rule gives the keys of a launcher of types, and none past what it answers",
+      same(byLetter.slice(0, 5).map((e) => e.slice(1)), [['N', 'n'], ['O', 'o'], ['P', 'p'], ['Q', 'q'], [null, null]]), byLetter);
+    await letters.press('O');
+    rec.check('keys.letter', 'a letter given as a key chooses its entry, in either case, before the name it begins', await letters.settles('dt.menu() === null') && (await windows(letters)).some((w) => w.focused && w.titles[w.tabs.indexOf(w.active)] === 'Tasks'), await windows(letters));
+    await letters.close();
+
+    const none = await open('/?keys=none');
+    await none.evaluate(`${plus}.click()`);
+    await none.waitFor('the menu', 'dt.menu() !== null');
+    await none.press('1');
+    rec.check('keys.none', 'a program can have none', (await read(none)).every((e) => e[1] === null && e[2] === null) && await none.evaluate('dt.menu() !== null'));
+    await none.close();
+  },
+
   /* ── The launcher ──────────────────────────────────────────────────────────────────────── */
   async launcher() {
     const page = await open();

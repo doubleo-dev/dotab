@@ -57,6 +57,7 @@ import {
   type LauncherCategory,
   type LauncherEntry,
   type LauncherOptions,
+  type LauncherShortcuts,
   type TabTypeDefinition,
 } from './types.ts';
 import type { DotabActions } from './useDotabSession.ts';
@@ -105,6 +106,13 @@ export interface DeskProps {
    * used when one is chosen. With it, `categories` and `offers` are not used.
    */
   readonly launcher?: LauncherOptions;
+  /**
+   * The keys that choose an entry of the launcher while its list has the keyboard, drawn at the
+   * entry's end, in a launcher of types and of the program's own entries alike: 1 to 9 for the
+   * first nine unless given, `false` for none, or a function that answers an entry's key by the entry
+   * and its place. An entry's (or a type's) own `shortcut` goes before it.
+   */
+  readonly launcherShortcuts?: LauncherShortcuts;
   /** Told when a tab's surface throws; the tab itself already shows a panel with a retry. */
   readonly onTabError?: (error: Error, info: ErrorInfo, tab: TabRecord) => void;
   /**
@@ -309,6 +317,16 @@ export function Desk(props: DeskProps) {
   const inlineEntries = anyEmpty ? readEntries() : NO_ENTRIES;
   const readInlineEntries = () => inlineEntries;
 
+  const { launcherShortcuts: keysOf } = props;
+  const shortcuts: LauncherShortcuts | undefined = typeof keysOf !== 'function' ? keysOf : (entry, place) => {
+    try {
+      return keysOf(entry, place);
+    } catch (error) {
+      report('launcherShortcuts() threw', error);
+      return null;
+    }
+  };
+
   function launcherFor(windowId: string, inline: boolean) {
     // Without the program's own launcher the props are exactly those of a launcher of types.
     const ownLauncher = launcher === undefined ? {} : {
@@ -328,6 +346,7 @@ export function Desk(props: DeskProps) {
         types={offered}
         categories={props.categories}
         labels={labels}
+        shortcuts={shortcuts}
         onOpen={(typeId) => handle.openTab({ typeId, windowId: own(windowId) })}
         {...ownLauncher}
       />

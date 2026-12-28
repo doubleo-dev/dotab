@@ -39,6 +39,9 @@ browser's own uses of that button (autoscroll, and pasting the selection on Linu
 tabs. It does nothing new anywhere else: on the strip beside its tabs, on the "+", on the list of a
 full strip's tabs, on a window's controls or in a tab's body.
 
+In a launcher the key drawn at an entry's end (1 to 9 unless the program says otherwise:
+`launcherShortcuts`) chooses the entry, pressed bare while the list has the keyboard.
+
 From the keyboard each strip is one stop of the Tab order (the WAI-ARIA tabs pattern): the arrow
 keys move along it, Home and End go to its ends, Enter or Space bring a tab forward, Delete closes
 it (a window's last tab gives the keyboard to the desk's focused tab, or to an empty window's

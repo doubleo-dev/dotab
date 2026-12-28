@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { placeMenu } from '../core/placement.ts';
 import { DEFAULT_EXTRA_LABELS, DEFAULT_LABELS, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
-import { launcherEntryGroups, launcherGroups, tabGlyph, typedLauncherEntry, type LauncherCategory, type LauncherEntry, type TabTypeDefinition } from './types.ts';
+import { launcherEntryGroups, launcherGroups, launcherShortcuts, shortcutPlace, tabGlyph, typedLauncherEntry, type LauncherCategory, type LauncherEntry, type LauncherShortcuts, type TabTypeDefinition } from './types.ts';
 
 /** Launchers made in this page: what keeps the ids of each its own, also over two desks (two React roots). */
 let launchersMade = 0;
@@ -49,6 +49,8 @@ export interface TabLauncherProps {
   readonly onChooseEntry?: (entry: LauncherEntry) => void;
   /** The words shown when `entries` gives none; the labels' `launcherEmpty` unless given. */
   readonly empty?: string;
+  /** The keys that choose an entry: 1 to 9 for the first nine unless given; see `LauncherShortcuts`. */
+  readonly shortcuts?: LauncherShortcuts;
 }
 
 /**
@@ -82,6 +84,10 @@ export interface TabLauncherProps {
  * A typed letter goes to the next entry that begins with it, in either level, and letters typed
  * together to the one that begins with them; a Hangul consonant stands for the syllables it begins.
  * Keys of an input method's composition are left to it.
+ *
+ * An entry's key (`launcherShortcuts`) is drawn at its end, and pressed bare, once, while the list has
+ * the keyboard it chooses the entry as a press on it does, before any typed letter is looked for. An
+ * open dropdown has the keyboard also while it is still on the "+", as after a press of the mouse.
  */
 export function TabLauncher(props: TabLauncherProps) {
   const labels = { ...DEFAULT_LABELS, ...DEFAULT_EXTRA_LABELS, ...props.labels };
@@ -103,6 +109,27 @@ export function TabLauncher(props: TabLauncherProps) {
   const byKeyboard = useRef(false);
   const groups = launcherGroups(props.types, props.categories);
   const menuOpen = props.inline || open;
+  const entries = props.entries === undefined ? null : props.inline ? props.entries() : listed;
+  const entryGroups = launcherEntryGroups(entries ?? []);
+  // Each entry's key, by its place in the order drawn: the order of the entries' elements in the menu.
+  const drawn: readonly LauncherEntry[] = !menuOpen ? [] : entries !== null
+    ? entryGroups.flatMap((group) => group.entries.flatMap((entry) => [entry, ...(entry.children ?? [])]))
+    : groups.flatMap((group) => group.entries.map(({ id, title, category, shortcut }) => ({ id, label: title, group: category, shortcut })));
+  const keys = launcherShortcuts(drawn, props.shortcuts);
+  const keyOf = new Map(drawn.map((entry, place) => [entry, keys[place]!]));
+  const typeKeyOf = new Map(drawn.map((entry, place) => [entry.id, keys[place]!]));
+
+  /** Chooses the entry whose key this is, if any, as a press on it does; whether the press is done with. */
+  function takeKey(event: KeyboardEvent): boolean {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.altKey || event.metaKey) return false;
+    const place = shortcutPlace(keys, event.key);
+    if (place < 0) return false;
+    event.preventDefault();
+    if (!event.repeat) menuRef.current?.querySelectorAll<HTMLElement>('.dotab-launcher__entry')[place]?.click();
+    return true;
+  }
+  const latestTakeKey = useRef(takeKey);
+  latestTakeKey.current = takeKey;
 
   const reposition = useCallback(() => {
     const toggle = toggleRef.current;
@@ -133,6 +160,9 @@ export function TabLauncher(props: TabLauncherProps) {
       setOpen(false);
     }
     function onKeyDown(event: KeyboardEvent) {
+      // The keyboard on the "+", or nowhere (what has it holds the "+" too, the page itself, say).
+      const toggle = toggleRef.current;
+      if (toggle !== null && document.activeElement?.contains(toggle) && latestTakeKey.current(event)) return;
       // An Escape that ends a composition belongs to the input method.
       if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
       if (menuRef.current?.contains(document.activeElement)) toggleRef.current?.focus();
@@ -169,6 +199,11 @@ export function TabLauncher(props: TabLauncherProps) {
 
   function onMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (takeKey(event.nativeEvent)) {
+      // The key has done its work: it is no shortcut of the program's page as well.
+      event.stopPropagation();
+      return;
+    }
     const entries = [...event.currentTarget.querySelectorAll<HTMLElement>('.dotab-launcher__entry')];
     const at = entries.indexOf(document.activeElement as HTMLElement);
     const go = (index: number) => {
@@ -199,6 +234,11 @@ export function TabLauncher(props: TabLauncherProps) {
     }
   }
 
+  function hint(key: string | null | undefined) {
+    return key === null || key === undefined ? null
+      : <kbd className="dotab-launcher__key" aria-hidden="true">{[...key].length === 1 ? key.toLocaleUpperCase() : key}</kbd>;
+  }
+
   function entryButton(entry: LauncherEntry, labelId?: string) {
     return (
       <button
@@ -206,6 +246,7 @@ export function TabLauncher(props: TabLauncherProps) {
         role="menuitem"
         className="dotab-launcher__entry"
         data-entry-id={entry.id}
+        aria-keyshortcuts={keyOf.get(entry) ?? undefined}
         onClick={() => chooseEntry(entry)}
       >
         {entry.glyph !== undefined && entry.glyph !== '' && <span className="dotab-launcher__glyph" aria-hidden="true">{entry.glyph}</span>}
@@ -213,11 +254,11 @@ export function TabLauncher(props: TabLauncherProps) {
           <span id={labelId} className="dotab-launcher__label">{entry.label}</span>
           {entry.detail !== undefined && entry.detail !== '' && <span className="dotab-launcher__detail">{entry.detail}</span>}
         </span>
+        {hint(keyOf.get(entry))}
       </button>
     );
   }
 
-  const entries = props.entries === undefined ? null : props.inline ? props.entries() : listed;
   const nested = entries?.some((entry) => (entry.children?.length ?? 0) > 0) ?? false;
   const menu = menuOpen && entries !== null ? (
     <div
@@ -233,7 +274,7 @@ export function TabLauncher(props: TabLauncherProps) {
           {props.empty ?? labels.launcherEmpty}
         </div>
       ) : (
-        launcherEntryGroups(entries).map((group, index) => (
+        entryGroups.map((group, index) => (
           <section
             key={group.title === null ? `\u0000${index}` : `g:${group.title}`}
             className="dotab-launcher__category"
@@ -289,10 +330,12 @@ export function TabLauncher(props: TabLauncherProps) {
                   role="menuitem"
                   className="dotab-launcher__entry"
                   data-tab-type={tabType.id}
+                  aria-keyshortcuts={typeKeyOf.get(tabType.id) ?? undefined}
                   onClick={() => choose(tabType.id)}
                 >
                   {tabGlyph(tabType) !== '' && <span className="dotab-launcher__glyph" aria-hidden="true">{tabGlyph(tabType)}</span>}
                   <span className="dotab-launcher__label">{tabType.title}</span>
+                  {hint(typeKeyOf.get(tabType.id))}
                 </button>
               </li>
             ))}

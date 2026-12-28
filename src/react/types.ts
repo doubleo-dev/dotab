@@ -34,6 +34,8 @@ export interface TabTypeDefinition<S = unknown> extends TabTypeRule {
    * still opens through `openTab`: a detail tab opened from a list, say.
    */
   readonly launchable?: boolean;
+  /** The key that chooses this type in a launcher of types; `null` for none. See `launcherShortcuts`. */
+  readonly shortcut?: string | null;
   /** The state a new tab of this type starts with when the caller gives none. */
   readonly initialState?: () => S;
   /** The surface, */
@@ -72,6 +74,58 @@ export interface LauncherEntry {
    * not read.
    */
   readonly children?: readonly LauncherEntry[];
+  /**
+   * The key that chooses the entry while the list has the keyboard, as `KeyboardEvent.key` gives it
+   * ('3', 'n', 'F2'), a letter in either case; `null` for none. Left out, the desk's
+   * `launcherShortcuts` says. A child has its own.
+   */
+  readonly shortcut?: string | null;
+}
+
+/**
+ * Which key an entry of the launcher has that names none itself: `false` for none, or a function of
+ * the entry and its place in the list as it is drawn (from 0, an entry's children right after it),
+ * answering the key, or nothing for none. In a launcher of types it is handed the type's id, title
+ * and category as `id`, `label` and `group`. Called as the list is drawn, so pure and cheap.
+ */
+export type LauncherShortcuts = false | ((entry: LauncherEntry, place: number) => string | null | undefined);
+
+/** The keys a launcher has uses of its own for, and those that are no press of their own. */
+const KEPT_KEYS = new Set([
+  ' ', 'Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End',
+  'Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Dead', 'Process', 'Unidentified',
+]);
+
+/** A key as two are compared: a single character without case, a named key as it is. */
+function comparedKey(key: string): string {
+  return [...key].length === 1 ? key.toLocaleLowerCase() : key;
+}
+
+/** The first nine entries get 1 to 9, the rest none: what a launcher does when the program says nothing. */
+function firstNine(_entry: LauncherEntry, place: number): string | null {
+  return place < 9 ? String(place + 1) : null;
+}
+
+/**
+ * The key of each entry of a launcher, in the order drawn, `null` for none. The keys the entries name
+ * themselves (`shortcut`) are given out first, then those `shortcuts` answers for the others (1 to 9
+ * unless given). A key already given out is not given again: the first entry in the order drawn has
+ * it, the other none. A key the launcher uses itself (the arrows, Enter, Escape, …) is none.
+ */
+export function launcherShortcuts(entries: readonly LauncherEntry[], shortcuts: LauncherShortcuts = firstNine): readonly (string | null)[] {
+  const taken = new Set<string>();
+  const give = (key: unknown): string | null => {
+    if (typeof key !== 'string' || key === '' || KEPT_KEYS.has(key) || taken.has(comparedKey(key))) return null;
+    taken.add(comparedKey(key));
+    return key;
+  };
+  const own = entries.map((entry) => give(entry.shortcut));
+  return entries.map((entry, place) => (entry.shortcut === undefined && shortcuts !== false ? give(shortcuts(entry, place)) : own[place]!));
+}
+
+/** The place of the entry a pressed key chooses, among the keys `launcherShortcuts` gave; -1 for none. */
+export function shortcutPlace(keys: readonly (string | null)[], pressed: string): number {
+  return keys.findIndex((key) => key !== null && comparedKey(key) === comparedKey(pressed));
 }
 
 /**

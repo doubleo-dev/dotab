@@ -1405,6 +1405,25 @@ a.dotab-topbar__identity {
   background: var(--dotab-bg-panel-muted);
   border: 1px solid var(--dotab-border);
 }
+/* The key that chooses an entry, at the entry's end; not where the hand on the page is a finger. */
+.dotab-launcher__key {
+  flex: none;
+  margin-left: auto;
+  min-width: 18px;
+  padding: 1px 4px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--dotab-text-muted);
+  border: 1px solid var(--dotab-border);
+  border-radius: var(--dotab-radius);
+}
+@media (hover: none) and (pointer: coarse) {
+  .dotab-launcher__key {
+    display: none;
+  }
+}
 /* A launcher of a program's own entries (`LauncherOptions`): no wider than the viewport allows, each
    entry a target of at least 24 pixels, its label and its muted second line cut with an ellipsis,
    and the words of an empty list in the muted ink. A launcher of types is drawn as before. */

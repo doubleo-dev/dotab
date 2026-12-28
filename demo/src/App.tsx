@@ -233,8 +233,10 @@ export default function App() {
  * `?launcher=throwing` has `entries()` throw and `?launcher=refusing` has `onChoose` throw;
  * `?launcher=nested` lists a list with its items under it, between other entries;
  * `?launcher=ragged` gives good rows among rows that cannot be drawn.
+ * `?keys=none` gives the launcher's entries no key, and `?keys=letters` letters by their place.
  */
 const offerNothing = (): boolean => false;
+const letterKeys = (_entry: LauncherEntry, place: number) => 'nopq'[place];
 
 /** The entries the demo's launcher lists when `?launcher=` asks for some, by kind. */
 function demoEntries(kind: string): readonly LauncherEntry[] {
@@ -294,6 +296,7 @@ function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; rea
   const headings = divides || stacks || search.get('narrow') === 'headings';
   const none = search.get('offers') === 'none';
   const listing = search.get('launcher');
+  const keys = search.get('keys');
   const { actions } = useDotab<DemoState, DemoShared>();
   const launcher = useMemo<LauncherOptions | undefined>(() => (listing === null ? undefined : {
     entries: () => {
@@ -313,6 +316,7 @@ function DemoDesk(props: { readonly categories: readonly LauncherCategory[]; rea
   return (
     <Desk
       launcher={launcher}
+      launcherShortcuts={keys === 'none' ? false : keys === 'letters' ? letterKeys : undefined}
       categories={props.categories}
       offers={none ? offerNothing : props.offers}
       collapseQuery={never || divides || stacks ? null : undefined}

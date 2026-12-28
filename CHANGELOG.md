@@ -5,6 +5,33 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.10.0 (unreleased)
+
+Each entry of a launcher may have a key, drawn at its end, that chooses it.
+
+Added or changed:
+
+- in the dropdown of a "+" and in an empty window's list, of types and of a program's own entries alike, the
+  first nine entries in the order drawn (children in their place) show the keys 1 to 9. The key, pressed bare
+  while the list has the keyboard, does what a press on the entry does. An open dropdown takes it also while the
+  keyboard is still on the "+", as after a press of the mouse
+- `launcherShortcuts`, on `Desk` and `mountDesk` (`shortcuts` of `TabLauncher`), says which keys: `false` for none,
+  or `(entry, place) => key`. `shortcut` of a `LauncherEntry` (a child too) and of a `TabTypeDefinition` is that
+  entry's own key and goes before it; `null` is none
+- `launcherShortcuts(entries, shortcuts)` of `dotab/react` answers the keys as they are given out
+
+For a program built on dotab:
+
+- its launcher shows 1 to 9 and takes them without its doing anything; `launcherShortcuts: false` leaves it as it was
+- a key is what `KeyboardEvent.key` gives, a letter in either case; the keys the launcher uses itself (the arrows,
+  Home, End, Enter, Space, Escape, Tab) cannot be given; of two entries with one key the first in the order drawn has it
+- a key goes before the typed letters that find an entry by its name: a program whose names begin with figures, or that
+  gives letters as keys, can no longer find an entry by typing those
+- the text content of an entry's element ends in its key: read `.dotab-launcher__label` for the name. The key is
+  hidden from a screen reader, which is told it by `aria-keyshortcuts`
+- the hint is not drawn where the pointer is a finger
+- no word was added in any language
+
 ## 4.9.0 (2026-12-28)
 
 A window's heading is three pixels higher.
