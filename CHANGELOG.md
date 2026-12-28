@@ -1,14 +1,21 @@
 # Changelog
 
-dotab's versions are semantic: a change that breaks a program built on it is a major version,
-a feature a minor one, a fix released on its own a patch. Each version is an annotated tag
-`v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
-stood; the package's own version field read 0.1.0 until 2.16.0.
+dotab's versions are three numbers. From 5.0.0 on: an update that changes in a large way how the
+screen as a whole looks or behaves is a major version; a change of the interface that a program
+built on the version before cannot take as it is, is a minor one; everything such a program can
+take without a change of its own, a new feature too, is a patch. A released version is never
+released again under another number. Up to 4.10.0 a change that broke a program was a major
+version and a feature a minor one, also where it changed a program's screen without its asking,
+and no patch was tagged. Each version is an annotated tag `v<version>` on `main`. The versions up
+to 2.13.0 were given on 2026-12-25 to the history that stood; the package's own version field read
+0.1.0 until 2.16.0.
 
-## 5.0.0 (unreleased)
+## 5.0.0 (2026-12-28)
 
 A dropdown of dotab's own in place of the browser's, every list that opens a little denser, and a window that floats over
-the desk.
+the desk. A major version by the rule above: the screen of every program changes in a large way without its asking (its
+selects of dotab's parts are drawn and opened anew, its lists are lower and smaller in type), and a dialog becomes a window
+that is moved and resized where a program asks for it.
 
 ### Touch as a mouse, for a program that asks
 
