@@ -52,6 +52,48 @@ function hearAsking(element: HTMLFormElement | HTMLSelectElement): void {
   });
 }
 
+/**
+ * What only a computed style tells of a control (whether it is hidden, what of its label is), asked for
+ * all that are in doubt at once, in a microtask: every answer is read first and written afterwards.
+ * Read and written one by one, each control of a long table cost a style pass of the whole page.
+ */
+const doubtful = new Set<() => () => void>();
+function settle(): void {
+  const asked = [...doubtful];
+  doubtful.clear();
+  const answers = asked.map((read) => read());
+  for (const write of answers) write();
+}
+function doubt(read: () => () => void): void {
+  if (doubtful.size === 0) queueMicrotask(settle);
+  doubtful.add(read);
+}
+
+/** One observer for every select: one taken out of the page's flow, or put back, by a class or a rule, changes its size. */
+const resized = new Map<Element, () => void>();
+let sizes: ResizeObserver | null = null;
+function watchSize(select: HTMLSelectElement, told: () => void): void {
+  sizes ??= new ResizeObserver((entries) => {
+    for (const { target } of entries) resized.get(target)?.();
+  });
+  resized.set(select, told);
+  sizes.observe(select);
+}
+function forgetSize(select: HTMLSelectElement): void {
+  sizes?.unobserve(select);
+  resized.delete(select);
+  if (resized.size > 0) return;
+  sizes?.disconnect();
+  sizes = null;
+}
+
+/** Sets an attribute, or takes it off for `null`, only where that changes it. */
+function put(element: Element, name: string, value: string | null): void {
+  if (element.getAttribute(name) === value) return;
+  if (value === null) element.removeAttribute(name);
+  else element.setAttribute(name, value);
+}
+
 /** Whether an option may be chosen: not disabled, nor in a disabled group, nor hidden. */
 function choosable(option: HTMLOptionElement): boolean {
   const group = option.parentElement;
@@ -145,18 +187,35 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   // A label around the control is read, not pointed at, so its words are watched as they change.
   const heardLabels = new WeakSet<HTMLLabelElement>();
   const labelled = new MutationObserver((changes) => {
-    if (changes.some((change) => !holder.contains(change.target))) sync();
+    if (changes.some((change) => !holder.contains(change.target))) doubt(ask);
   });
+  // What `ask` last found: whether the select is hidden, and the words of the labels around it.
+  let gone = false;
+  let words = '';
+  /** Whether a label holds the control, whose words are its name then unless the select says another. */
+  function namedAround(): boolean {
+    return !select.hasAttribute('aria-labelledby') && !select.hasAttribute('aria-label') && [...select.labels].some((label) => label.contains(holder));
+  }
+  /** Reads what a computed style alone tells; answers what writes it. */
+  function ask(): () => void {
+    // Shown where the select is: one hidden, by itself or by a class, has no button in view.
+    const none = getComputedStyle(select).display === 'none';
+    const read = namedAround() ? [...select.labels].map(wordsOf).join(' ').trim() : '';
+    return () => {
+      gone = none;
+      words = read;
+      sync();
+    };
+  }
 
+  /** Shows the select as it is now. It asks for no style and no box: what does is `ask`. */
   function sync(): void {
     if (select.form !== null) hearAsking(select.form);
-    // Shown where the select is: one hidden, by itself or by a class, has no button in view.
-    const gone = getComputedStyle(select).display === 'none';
     if (button.hidden !== gone) button.hidden = gone;
     const chosen = select.selectedOptions[0];
     // A space that does not break keeps the line's height where the choice has no words.
-    const words = chosen?.label.trim() || '\u00a0';
-    if (shown.textContent !== words) shown.textContent = words;
+    const choice = chosen?.label.trim() || '\u00a0';
+    if (shown.textContent !== choice) shown.textContent = choice;
     if (button.disabled !== select.matches(':disabled')) button.disabled = select.matches(':disabled');
     const labels = [...select.labels];
     // A label around the control holds the choice as well, which is the control's value and no part of its name.
@@ -169,21 +228,17 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     if (!around) labels.forEach((label, index) => { if (label.id === '') label.id = `${id}-label-${index}`; });
     const named = select.getAttribute('aria-labelledby') ?? (around ? '' : labels.map((label) => label.id).join(' '));
     // As ARIA has it: what the select is pointed at goes before what it is called.
-    const called = select.hasAttribute('aria-labelledby') ? null : select.getAttribute('aria-label') ?? (around && named === '' ? labels.map(wordsOf).join(' ').trim() : null);
+    const called = select.hasAttribute('aria-labelledby') ? null : select.getAttribute('aria-label') ?? (around && named === '' ? words : null);
     // The name, then the choice: a label that holds the select would otherwise read every option.
-    if (called !== null) button.setAttribute('aria-label', called);
-    else button.removeAttribute('aria-label');
-    if (called === null && named !== '') button.setAttribute('aria-labelledby', named);
-    else button.removeAttribute('aria-labelledby');
+    put(button, 'aria-label', called);
+    put(button, 'aria-labelledby', called === null && named !== '' ? named : null);
     if (said !== null && (!select.willValidate || select.validity.valid)) unsay();
     for (const name of ['title', 'aria-describedby', 'aria-invalid'] as const) {
       const own = select.getAttribute(name);
       const value = said === null || name === 'title' ? own : name === 'aria-invalid' ? 'true' : [own, said.id].filter(Boolean).join(' ');
-      if (value === null) button.removeAttribute(name);
-      else button.setAttribute(name, value);
+      put(button, name, value);
     }
-    if (select.required) button.setAttribute('aria-required', 'true');
-    else button.removeAttribute('aria-required');
+    put(button, 'aria-required', select.required ? 'true' : null);
     if (button.disabled || gone) close(false);
   }
 
@@ -270,7 +325,7 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   function open(): void {
     if (list !== null || button.disabled) return;
     closeOpen?.(false);
-    sync();
+    ask()();
     // Worked by its keys while it is scrolled away, it comes back into view, as the browser's own does.
     if (!inView()) button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     // A press of a finger gives a button the keyboard in no browser of a phone; the list goes with it.
@@ -510,7 +565,7 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   button.addEventListener('keyup', onKeyUp);
   button.addEventListener('click', onClick);
   button.addEventListener('blur', onBlur);
-  button.addEventListener('focus', sync);
+  button.addEventListener('focus', refresh);
   select.addEventListener('invalid', onInvalid);
   select.addEventListener('focus', onFocus);
   select.addEventListener('input', sync);
@@ -554,13 +609,11 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
       sync();
     },
   });
-  // Taken out of the page's flow, or put back, by a class or a rule: its size tells.
-  const sized = new ResizeObserver(sync);
-  sized.observe(select);
+  watchSize(select, () => doubt(ask));
 
   const observer = new MutationObserver(() => {
     watchOptions();
-    sync();
+    refresh();
     if (list === null) return;
     const kept = rows[active]?.option;
     draw(list);
@@ -575,13 +628,20 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   const fieldset = select.closest('fieldset');
   if (fieldset !== null) observer.observe(fieldset, { attributes: true, attributeFilter: ['disabled'] });
 
+  /** All of it: at once what the select says itself, and in a moment what its style does. */
+  function refresh(): void {
+    sync();
+    doubt(ask);
+  }
+
   const handle: OwnedSelect = {
-    sync,
+    sync: refresh,
     release() {
       if (!owned.delete(select)) return;
       close(false);
       observer.disconnect();
-      sized.disconnect();
+      forgetSize(select);
+      doubtful.delete(ask);
       labelled.disconnect();
       unsay();
       document.removeEventListener('reset', onReset);
@@ -605,7 +665,7 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   };
   owned.set(select, handle);
   watchOptions();
-  sync();
+  refresh();
   if (focused) button.focus({ preventScroll: true });
   return handle;
 }
