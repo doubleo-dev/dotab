@@ -77,7 +77,9 @@ function viewportSize(): FloatSize {
  * Opens `dialog` as a floating window and answers its handle; a dialog that floats already keeps the one
  * it has. It closes as any dialog does (`dialog.close()`, a form of `method="dialog"`, Escape when modal),
  * and what was added to it goes with it. What it holds scrolls in an element of its own
- * (`dotab-float__body`), never in the dialog itself, whose handles reach over its edge.
+ * (`dotab-float__body`), never in the dialog itself, whose handles reach over its edge. In its bar the controls
+ * keep their presses: a button, a field, a label, whatever has a control's role or `tabindex="0"`. Anything else
+ * there that only listens for clicks is taken for the bar until it has one of the two.
  */
 export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptions = {}): FloatWindowHandle {
   const { modal = false, start = 'centre', size = null, min = FLOAT_MIN_SIZE, onPlace } = options;
@@ -87,7 +89,7 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
   if (already !== undefined && dialog.open && dialog.matches(':modal') === modal) return already;
   already?.stop();
   const opener = options.opener === undefined ? document.activeElement : options.opener;
-  let place = isFloatPlace(options.place) ? options.place : null;
+  let place: FloatPlace | null = null;
   /** Ends the drag under way and tells its place. */
   let endDrag: (() => void) | null = null;
   const added = new AbortController();
@@ -105,16 +107,8 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
     const viewport = viewportSize();
     // Anchored in the middle or a corner it keeps its margin: as high as the page, its bar would leave it.
     const free = place === null ? MARGIN : 0;
-    let width = place?.width ?? size?.width ?? null;
-    let height = place?.height ?? size?.height ?? null;
-    if ((width !== null && width < min.width) || (height !== null && height < min.height)) {
-      // Below the least size only as far as what it holds is smaller.
-      style.width = '';
-      style.height = '';
-      const own = rectNow();
-      if (width !== null) width = Math.max(width, Math.min(min.width, own.width));
-      if (height !== null) height = Math.max(height, Math.min(min.height, own.height));
-    }
+    const width = place?.width ?? size?.width ?? null;
+    const height = place?.height ?? size?.height ?? null;
     style.width = media.matches || width === null ? '' : `${Math.min(width, viewport.width - free)}px`;
     style.height = height === null ? '' : `${Math.min(height, viewport.height - free)}px`;
     // A size that was chosen may take the whole viewport; one by content leaves a margin (the sheet's).
@@ -129,11 +123,50 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
     style.top = `${y}px`;
   }
 
+  /**
+   * A place given from outside, its size no less than the least one, or than what the window holds where
+   * that is smaller. Measured once, here: measured at every step of a movement it would lose its scroll.
+   */
+  function fitted(given: FloatPlace | null | undefined): FloatPlace | null {
+    if (!isFloatPlace(given)) return null;
+    let { width, height } = given;
+    if ((width === null || width >= min.width) && (height === null || height >= min.height)) return given;
+    dialog.style.width = '';
+    dialog.style.height = '';
+    const own = rectNow();
+    if (width !== null) width = Math.max(width, Math.min(min.width, own.width));
+    if (height !== null) height = Math.max(height, Math.min(min.height, own.height));
+    return { ...given, width, height };
+  }
+
   /** The place that `rect` is, with a size only where one was chosen, now or before. */
   function placeOf(rect: FloatRect, edge: FloatEdge | null): FloatPlace {
     const across = edge !== null && /[ew]/.test(edge);
     const down = edge !== null && /[ns]/.test(edge);
     return { x: rect.x, y: rect.y, width: across ? rect.width : place?.width ?? null, height: down ? rect.height : place?.height ?? null };
+  }
+
+  /** What the program put into the window, without the edges and the grip. */
+  function held(): HTMLElement[] {
+    return [...dialog.children].filter((one): one is HTMLElement => one instanceof HTMLElement && !parts.includes(one));
+  }
+
+  /** Stands the grip beside a scrollbar that ends in its corner, never over it. */
+  function placeGrip(): void {
+    const box = dialog.getBoundingClientRect();
+    let right = 0;
+    let bottom = 0;
+    for (const one of held()) {
+      const at = one.getBoundingClientRect();
+      if (at.width === 0 || at.right < box.right - 2 || at.bottom < box.bottom - 2) continue;
+      const { borderLeftWidth, borderRightWidth, borderTopWidth, borderBottomWidth } = getComputedStyle(one);
+      right = Math.max(right, one.offsetWidth - one.clientWidth - parseFloat(borderLeftWidth) - parseFloat(borderRightWidth));
+      bottom = Math.max(bottom, one.offsetHeight - one.clientHeight - parseFloat(borderTopWidth) - parseFloat(borderBottomWidth));
+    }
+    grip.toggleAttribute('data-beside', right >= 1);
+    grip.toggleAttribute('data-above', bottom >= 1);
+    grip.style.setProperty('--float-beside', `${right}px`);
+    grip.style.setProperty('--float-above', `${bottom}px`);
   }
 
   function drag(event: PointerEvent, holder: Element, edge: FloatEdge | null): void {
@@ -221,12 +254,21 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
   dialog.addEventListener('focusin', toFront, { signal });
 
   // One taken out of the page without being closed is told nothing; its size, gone, tells it.
-  const redraw = () => { if (dialog.isConnected) draw(); else handle.stop(); };
+  const redraw = () => {
+    if (!dialog.isConnected) {
+      handle.stop();
+      return;
+    }
+    draw();
+    placeGrip();
+  };
   const grown = new ResizeObserver(redraw);
   const handle: FloatWindowHandle = {
     get place() { return place; },
     setPlace(next) {
-      place = isFloatPlace(next) ? next : null;
+      // The same again, as a program that keeps the place hands it back, changes nothing.
+      if (next !== null && place !== null && next.x === place.x && next.y === place.y && next.width === place.width && next.height === place.height) return;
+      place = fitted(next);
       draw();
     },
     setLabels,
@@ -270,8 +312,10 @@ export function floatWindow(dialog: HTMLDialogElement, options: FloatWindowOptio
   }
   // After it opened: the first focus is the program's first control, or the window itself, never the grip.
   dialog.append(...parts);
+  place = fitted(options.place);
   draw();
   toFront();
-  grown.observe(dialog);
+  // What it holds as well: its scrollbar comes and goes without a change of the window's own size.
+  for (const one of [dialog, ...held()]) grown.observe(one);
   return handle;
 }

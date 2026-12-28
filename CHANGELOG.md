@@ -26,6 +26,8 @@ For a program built on dotab:
   and the room round the rest belongs to the element that scrolls
 - a floating window is not printed: what floats over a page is no part of it. A program that prints one says so
   (`.dotab-float[open] { display: flex; }` in its own print sheet)
+- an element in the bar that only listens for clicks (a `span`, an element of the program's own) moves the window until it has
+  a control's role or `tabindex="0"`
 - a floating window has one more stop of the Tab key, its grip, after everything it holds
 
 ## 4.10.0 (2026-12-28)

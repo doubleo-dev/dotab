@@ -243,7 +243,7 @@ The provider, the desk, the top bar and the hooks.
 
 ### `src/floating.ts`
 
-- **`floatWindow(dialog, options)`** (function): Opens `dialog` as a floating window and answers its handle; a dialog that floats already keeps the one it has. It closes as any dialog does (`dialog.close()`, a form of `method="dialog"`, Escape when modal), and what was added to it goes with it. What it holds scrolls in an element of its own (`dotab-float__body`), never in the dialog itself, whose handles reach over its edge.
+- **`floatWindow(dialog, options)`** (function): Opens `dialog` as a floating window and answers its handle; a dialog that floats already keeps the one it has. It closes as any dialog does (`dialog.close()`, a form of `method="dialog"`, Escape when modal), and what was added to it goes with it. What it holds scrolls in an element of its own (`dotab-float__body`), never in the dialog itself, whose handles reach over its edge. In its bar the controls keep their presses: a button, a field, a label, whatever has a control's role or `tabindex="0"`. Anything else there that only listens for clicks is taken for the bar until it has one of the two.
 - **`FloatWindowHandle`** (interface): An open floating window.
 - **`FloatWindowOptions`** (interface): How a dialog floats.
 
@@ -457,7 +457,7 @@ The desk for a page that is not a React program, and the theme as plain function
 
 ### `src/floating.ts`
 
-- **`floatWindow(dialog, options)`** (function): Opens `dialog` as a floating window and answers its handle; a dialog that floats already keeps the one it has. It closes as any dialog does (`dialog.close()`, a form of `method="dialog"`, Escape when modal), and what was added to it goes with it. What it holds scrolls in an element of its own (`dotab-float__body`), never in the dialog itself, whose handles reach over its edge.
+- **`floatWindow(dialog, options)`** (function): Opens `dialog` as a floating window and answers its handle; a dialog that floats already keeps the one it has. It closes as any dialog does (`dialog.close()`, a form of `method="dialog"`, Escape when modal), and what was added to it goes with it. What it holds scrolls in an element of its own (`dotab-float__body`), never in the dialog itself, whose handles reach over its edge. In its bar the controls keep their presses: a button, a field, a label, whatever has a control's role or `tabindex="0"`. Anything else there that only listens for clicks is taken for the bar until it has one of the two.
 - **`FloatWindowHandle`** (interface): An open floating window.
 - **`FloatWindowOptions`** (interface): How a dialog floats.
 

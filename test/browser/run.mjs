@@ -4791,7 +4791,8 @@ const suites = {
     };
     const press = (page, name) => page.evaluate(`(() => { const b = document.querySelector('[data-testid="controls-${name}-open"]'); b.focus(); b.click(); })()`).then(() => page.frames());
     const rect = (page, name) => page.evaluate(`(() => { const d = document.querySelector('.demo-${name}'); return d && dt.box(d); })()`);
-    const at = (page, name, part) => page.evaluate(`(() => { const r = document.querySelector('.demo-${name} ${part}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    // A corner is pressed in the outer 8 pixels of its box, which is an L.
+    const at = (page, name, part) => page.evaluate(`(() => { const r = document.querySelector('.demo-${name} ${part}').getBoundingClientRect(), corner = /--(ne|nw|sw)$/.exec('${part}')?.[1] ?? ''; return [corner.includes('w') ? r.x + 4 : corner.includes('e') ? r.right - 4 : r.x + r.width / 2, corner.startsWith('n') ? r.y + 4 : corner.startsWith('s') ? r.bottom - 4 : r.y + r.height / 2]; })()`);
     const drag = async (page, [x, y], dx, dy) => {
       await page.mouse('mousePressed', x, y);
       await page.mouse('mouseMoved', x + dx / 2, y + dy / 2);
@@ -5064,6 +5065,44 @@ const suites = {
     rec.check('floating.grip', 'the grip has a name for a screen reader', (await plain.accessibleName(`document.querySelector('#one .dotab-float__grip')`)) === 'Place and size of the window');
     quiet(plain, 'floating.plain');
     await plain.close();
+
+    const barred = await startChrome({ scrollbars: true });
+    const wide = await barred.newPage();
+    await wide.navigate(`${demo.base}/vanilla.html`);
+    // A window that scrolls: moved it keeps its scroll, and its handles leave its bar and what it holds alone.
+    await wide.evaluate(`(() => {
+      const d = document.createElement('dialog');
+      d.id = 'long';
+      d.innerHTML = '<div class="dotab-float__bar"><h2>Long</h2><button id="mark">x</button></div><div class="dotab-float__body"><p>' + 'A line of words. '.repeat(24) + '</p></div>';
+      d.querySelector('#mark').style.cssText = 'margin: 0 -4px 0 auto; align-self: stretch; width: 24px';
+      document.body.append(d);
+      plainDemo.floatWindow(d, { min: { width: 200, height: 240 }, place: { x: 60, y: 60, width: 600, height: null } });
+    })()`);
+    await wide.frames();
+    const pull = async (from, dx, dy) => {
+      const [px, py] = await wide.evaluate(`(() => { const r = document.querySelector('#long ${from}').getBoundingClientRect(); return [r.x + 6, r.y + 6]; })()`);
+      await wide.mouse('mousePressed', px, py);
+      for (const part of [0.3, 0.6, 1]) await wide.mouse('mouseMoved', px + dx * part, py + dy * part);
+      await wide.mouse('mouseReleased', px + dx, py + dy);
+      await wide.frames();
+    };
+    await pull('.dotab-float__grip', -350, 0);
+    await wide.evaluate(`document.querySelector('#long .dotab-float__body').scrollTop = 30`);
+    const kept = () => wide.evaluate(`[document.querySelector('#long .dotab-float__body').scrollTop, ...Object.values(dt.box(document.getElementById('long')))]`);
+    const held = await kept();
+    await pull('h2', 20, 20);
+    const carried = await kept();
+    rec.check('floating.scroll', 'a low window that is moved keeps its scroll', held[4] < 240 && held[0] === 30 && carried[0] === 30 && carried[1] === held[1] + 20, [held, carried]);
+    const over = await wide.evaluate(`(() => {
+      const d = document.getElementById('long'), b = d.querySelector('.dotab-float__body'), r = b.getBoundingClientRect(), m = document.getElementById('mark').getBoundingClientRect(), bar = b.offsetWidth - b.clientWidth, wrong = [];
+      const ours = (x, y, inside) => { const hit = document.elementFromPoint(x, y); if (hit !== inside) wrong.push([Math.round(x), Math.round(y), hit?.className]); };
+      for (let y = r.top + 1; y < r.bottom; y += 2) for (const x of [r.right - 1, r.right - bar / 2, r.right - bar + 1]) ours(x, y, b);
+      for (let y = m.top + 0.5; y < m.bottom; y += 2) for (const x of [m.left + 1, m.right - 1]) ours(x, y, document.getElementById('mark'));
+      return { bar, wrong };
+    })()`);
+    rec.check('floating.clear', 'neither an edge nor the grip lies over the scrollbar or a control at the window\'s edge', over.bar >= 10 && over.wrong.length === 0, over);
+    quiet(wide, 'floating.scrollbars');
+    await barred.stop();
   },
 };
 

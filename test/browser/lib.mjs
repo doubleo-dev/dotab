@@ -87,11 +87,13 @@ function findChrome() {
  * tab in a browser context of its own (storage apart from every other), so a check starts as a
  * first visit does.
  */
-export async function startChrome() {
+export async function startChrome({ scrollbars = false } = {}) {
   const scratch = mkdtempSync(join(process.env.DOTAB_SCRATCH ?? tmpdir(), 'dotab-chrome-'));
   const chrome = spawn(findChrome(), [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${scratch}`,
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars=false', '--window-size=1440,900',
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--window-size=1440,900',
+    // The switch hides them whatever its value; without it they take room, as on a desktop with a mouse.
+    ...(scrollbars ? [] : ['--hide-scrollbars']),
     // A name that is no loopback one, answered by this machine: a page read there over plain HTTP is no
     // secure context, as on a server of an internal network.
     '--host-resolver-rules=MAP plain.test 127.0.0.1', 'about:blank',
