@@ -341,6 +341,51 @@ const suites = {
     await page.close();
   },
 
+  /* ── Many dropdowns at once: one style pass, not one each ──────────────────────────────── */
+  async many() {
+    const page = await open();
+    const seen = await page.evaluate(`(async () => {
+      const N = 300, counted = { reads: 0, passes: 0 }; let dirty = true;
+      // A read of a style or a box after a write is a pass over the page; a second read with nothing written between is none.
+      const read = () => { counted.reads += 1; if (dirty) counted.passes += 1; dirty = false; };
+      const native = window.getComputedStyle; window.getComputedStyle = (...all) => { read(); return native.call(window, ...all); };
+      const wrap = (proto, name, before) => { const is = Object.getOwnPropertyDescriptor(proto, name), of = (f) => f && function (...all) { before(); return f.apply(this, all); };
+        Object.defineProperty(proto, name, typeof is.value === 'function' ? { ...is, value: of(is.value) } : { ...is, get: before === read ? of(is.get) : is.get, set: before === read ? is.set : of(is.set) }); };
+      for (const name of ['getBoundingClientRect', 'getClientRects', 'checkVisibility', 'clientWidth', 'clientHeight', 'scrollHeight']) wrap(Element.prototype, name, read);
+      for (const name of ['offsetWidth', 'offsetHeight', 'innerText']) wrap(HTMLElement.prototype, name, read);
+      const write = () => { dirty = true; };
+      for (const name of ['setAttribute', 'removeAttribute', 'append', 'before', 'after', 'replaceChildren', 'replaceWith', 'remove', 'className', 'id']) wrap(Element.prototype, name, write);
+      for (const name of ['appendChild', 'insertBefore', 'removeChild', 'textContent']) wrap(Node.prototype, name, write);
+      for (const name of ['hidden', 'title', 'tabIndex']) wrap(HTMLElement.prototype, name, write);
+      for (const name of ['add', 'remove', 'toggle']) wrap(DOMTokenList.prototype, name, write);
+      wrap(HTMLButtonElement.prototype, 'disabled', write);
+      const rows = () => Array.from({ length: N }, (_, n) => '<tr><td>' + (n % 3 === 0 ? '<label><span>Kind ' + n + '</span><span hidden>secret</span>' : '') + '<select ' + (n % 3 === 0 ? '' : 'aria-label="Kind ' + n + '"') + (n === 7 ? ' hidden' : '') + '><option>a</option><option>b</option></select>' + (n % 3 === 0 ? '</label>' : '') + '</td></tr>').join('');
+      const host = document.createElement('div'); host.style.cssText = 'position: fixed; inset: 60px 0 0; overflow: auto; z-index: 30; background: var(--dotab-bg)';
+      host.innerHTML = '<table><tbody>' + rows() + '</tbody></table>'; document.body.append(host);
+      const quiet = async () => { for (let turn = 0; turn < 4; turn += 1) await new Promise((done) => requestAnimationFrame(() => setTimeout(done))); };
+      await quiet();
+      const out = {}, body = host.querySelector('tbody');
+      const step = async (name, what) => { counted.reads = counted.passes = 0; const from = performance.now(); what(); await quiet(); out[name] = { ...counted, ms: Math.round(performance.now() - from) }; };
+      let stop;
+      await step('taken', () => { stop = dotabSelect.ownSelects(host); });
+      const stands = () => { const all = [...host.querySelectorAll('select')], b = (n) => all[n].nextElementSibling; return [all.length, host.querySelectorAll('.dotab-select__button').length, b(0).getAttribute('aria-label'), b(1).getAttribute('aria-label'), b(7).hidden, b(8).hidden]; };
+      out.first = stands();
+      await step('swapped', () => { body.innerHTML = rows(); });
+      out.second = stands();
+      await step('synced', () => { for (const select of host.querySelectorAll('select')) dotabSelect.ownSelect(select).sync(); });
+      await step('set', () => { for (const select of host.querySelectorAll('select')) { select.value = 'b'; select.classList.add('x'); } });
+      out.shown = host.querySelectorAll('select')[299].nextElementSibling.textContent;
+      stop(); host.remove();
+      return out;
+    })()`);
+    const stood = [300, 300, 'Kind 0', 'Kind 1', true, false];
+    rec.check('many.stands', 'of 300 selects in a table each has its button, its name and its place, taken over and swapped in', same(seen.first, stood) && same(seen.second, stood) && seen.shown === 'b', seen);
+    const passes = ['taken', 'swapped', 'synced', 'set'].map((step) => [step, seen[step].passes, seen[step].ms]);
+    rec.check('many.passes', '300 taken over, swapped, synced or set by a script ask for a few style passes, not for one each', passes.every(([, count, ms]) => count <= 6 && ms < 1500), passes);
+    quiet(page, 'many');
+    await page.close();
+  },
+
   /* ── The rows of the lists under a finger ───────────────────────────────────────────────── */
   async rows() {
     const page = await chrome.newPage({ width: 1200, height: 900, touch: true });

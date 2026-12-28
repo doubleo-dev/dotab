@@ -10,6 +10,21 @@ and no patch was tagged. Each version is an annotated tag `v<version>` on `main`
 to 2.13.0 were given on 2026-12-25 to the history that stood; the package's own version field read
 0.1.0 until 2.16.0.
 
+## 5.0.1 (unreleased)
+
+A page with many dropdowns no longer stands still as they are drawn.
+
+Mended:
+
+- taking over many selects, a part of the page with many swapped in, and a script that sets many asked for a style pass of the whole
+  page for each: a table of 124 held Chrome for six seconds. They ask for all at once now, reading first and writing afterwards,
+  and write only what changes
+
+For a program built on dotab:
+
+- nothing to do. A select hidden by a class, and the name a label around it gives, show in the button a microtask later than
+  before, and before the page is painted
+
 ## 5.0.0 (2026-12-28)
 
 A dropdown of dotab's own in place of the browser's, every list that opens a little denser, and a window that floats over
