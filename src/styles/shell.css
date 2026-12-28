@@ -132,7 +132,8 @@
 .dotab-topbar__item--none {
   color: var(--dotab-text-faint);
 }
-.dotab-topbar__item :is(select, .dotab-select__button) {
+.dotab-topbar__item select,
+.dotab-topbar__item .dotab-select__button {
   min-height: 24px;
   background: var(--dotab-bg-panel);
   border: 1px solid var(--dotab-border-field);
@@ -250,7 +251,8 @@ a.dotab-topbar__identity {
   letter-spacing: 0.06em;
   color: var(--dotab-text-faint);
 }
-.dotab-locale-switch :is(select, .dotab-select__button) {
+.dotab-locale-switch select,
+.dotab-locale-switch .dotab-select__button {
   min-height: 24px;
   background: var(--dotab-bg-panel);
   border: 1px solid var(--dotab-border-field);
@@ -1057,7 +1059,8 @@ a.dotab-topbar__identity {
   stroke-linecap: round;
 }
 /* Named with the field, so that it outweighs the field's own padding in the controls' sheet. */
-.dotab-link-control--heading .dotab-field :is(select, .dotab-select__button) {
+.dotab-link-control--heading .dotab-field select,
+.dotab-link-control--heading .dotab-field .dotab-select__button {
   max-width: 9rem;
   /* Its height is given, not its text's: the heading is no higher with it than without. */
   height: 24px;

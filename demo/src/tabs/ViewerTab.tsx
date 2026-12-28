@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { TabLinkGroupControl, useLinkedState, useTab, useTabVisible } from 'dotab';
+import { OwnSelect, TabLinkGroupControl, useLinkedState, useTab, useTabVisible } from 'dotab';
 
 import { DOCUMENTS } from '../data.ts';
 import { scopeOf, useDocumentCursor } from './documentTab.ts';
@@ -43,7 +43,7 @@ export default function ViewerTab() {
       <div className="demo-toolbar">
         <label className="dotab-field dotab-field--inline">
           <span className="dotab-field__label">Document</span>
-          <select
+          <OwnSelect
             value={cursor.docId ?? ''}
             onChange={(event) => cursor.setDocument(event.target.value || null)}
             data-testid="viewer-document"
@@ -52,7 +52,7 @@ export default function ViewerTab() {
             {DOCUMENTS.map((document) => (
               <option key={document.id} value={document.id}>{document.name}</option>
             ))}
-          </select>
+          </OwnSelect>
         </label>
         {cursor.document && <TabLinkGroupControl scope={scopeOf(cursor.docId)} shared={() => ({ line })} />}
         {cursor.document && (

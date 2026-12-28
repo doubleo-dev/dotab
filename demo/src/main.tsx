@@ -1,3 +1,4 @@
+import { closeSelectList, ownSelect, ownSelects } from 'dotab/vanilla';
 import { createElement, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -36,3 +37,6 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// For the checks of a page's own selects.
+Object.assign(window, { dotabSelect: { closeSelectList, ownSelect, ownSelects } });

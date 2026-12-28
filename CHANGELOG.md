@@ -5,6 +5,32 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## Unreleased
+
+A dropdown of dotab's own in place of the browser's, and every list that opens a little denser.
+
+Added or changed:
+
+- `ownSelect(select)` takes over a native `<select>` and answers `{ sync, release }`; `ownSelects(root)` every one under
+  `root`, those that come later included, and answers the way to stop; `closeSelectList()` closes the open list, for a
+  press the page does not hear (inside a frame). All three from `dotab/vanilla`. `OwnSelect` of `dotab/react` is a
+  `<select>` drawn so
+- the select stays in the document as the one truth: its value, form, validation, label, options, `input` and `change`.
+  It keeps its place and size, unseen and out of the tab order, with a button over it that opens a listbox in the top layer
+- dotab's own selects (the link control, `TopBarSelect`, `LocaleSwitch`) are drawn so
+- `--dotab-list-type` (13px) and `--dotab-list-row` (27px): the type and the least row of every list that opens. The type
+  was 14 pixels, a row 29 in a menu and 31 in the launcher; under a finger a row is as it was
+
+For a program built on dotab:
+
+- its bar's `TopBarSelect` and `LocaleSwitch` and the link control are a `button.dotab-select__button` over the select: a
+  test that presses or focuses the select presses the button; one that sets its value goes on working
+- a select of the program's own stays the browser's until the program takes it over. A `multiple` one, and one inside
+  `[data-native-select]`, is left alone
+- a sheet that styles its selects styles `.dotab-select__button` with them, and gives `.dotab-select` a width it gave as a share
+- a script that chooses by `option.selected = true` calls `sync()`; `select.value` and `selectedIndex` need nothing
+- a program that wants the lists as they were sets the two tokens to `14px` and `29px`
+
 ## 4.10.0 (2026-12-28)
 
 Each entry of a launcher may have a key, drawn at its end, that chooses it.

@@ -1,3 +1,4 @@
+import { OwnSelect } from 'dotab/react';
 import { useState } from 'react';
 
 /**
@@ -43,10 +44,10 @@ export default function ControlsTab() {
           </label>
           <label className="dotab-field">
             <span className="dotab-field__label">Kind</span>
-            <select defaultValue="count">
+            <OwnSelect defaultValue="count">
               <option value="count">Count</option>
               <option value="move">Move</option>
-            </select>
+            </OwnSelect>
           </label>
           <label className="dotab-field">
             <span className="dotab-field__label">Code</span>

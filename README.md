@@ -372,6 +372,21 @@ Right after typed letters that led to an entry (within 0.7 seconds) a key is one
 A key is the character the keyboard types at that moment: a Latin letter is not heard while a Korean layout is
 on, and where figures stand behind Shift, as on a French keyboard, 1 to 9 are pressed with Shift or on the number pad.
 
+### Dropdowns
+
+dotab's own dropdown takes the place of the browser's over a native `<select>`, which stays in the
+document as the one truth: its value, its form, its label, its events, its options that come and go.
+
+```ts
+const stop = ownSelects(document.body);      // every select of the page, those that come later included
+const { sync, release } = ownSelect(select); // or one
+closeSelectList();                           // for a press the page does not hear, inside a frame
+```
+
+In React, `<OwnSelect value={…} onChange={…}>` takes what a `<select>` takes. The list opens by a press,
+Enter, Space or an arrow; the arrows, Home, End and a typed name move in it, Enter chooses, Escape, Tab
+and a press elsewhere leave the choice as it was. Only a script that sets `option.selected` itself calls `sync()`.
+
 ### Without React
 
 A page that is not a React program mounts the desk into an element and draws its surfaces with

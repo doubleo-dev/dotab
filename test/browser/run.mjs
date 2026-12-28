@@ -108,6 +108,98 @@ const suites = {
     await page.close();
   },
 
+  /* ── A dropdown of dotab's own ─────────────────────────────────────────────────────────── */
+  async selects() {
+    const page = await open();
+    await page.evaluate(`(() => {
+      const host = document.createElement('div');
+      host.id = 'host';
+      host.style.cssText = 'position: fixed; left: 300px; top: 300px; z-index: 30; background: var(--dotab-bg)';
+      host.innerHTML = '<form><label>Kind <select name="kind" required><option value="">Choose</option><option value="a">Apple</option><option value="b" disabled>Banana</option><optgroup label="Others"><option value="c">Cherry</option><option value="d">Damson 26</option></optgroup></select></label><button type="submit">Save</button><button type="reset">Reset</button></form>';
+      document.body.append(host);
+      window.heard = [];
+      host.addEventListener('change', (e) => heard.push('change ' + e.target.value));
+      host.addEventListener('input', (e) => heard.push('input ' + e.target.value));
+      host.firstChild.addEventListener('submit', (e) => { e.preventDefault(); heard.push('submit ' + new FormData(e.target).get('kind')); });
+      window.stop = dotabSelect.ownSelects(host);
+      window.kind = host.querySelector('select');
+      window.button = () => host.querySelector('.dotab-select__button');
+      window.list = () => document.querySelector('.dotab-select__list');
+      window.state = () => ({ value: kind.value, shown: button().textContent, open: !!list(), active: list()?.querySelector('[data-active]')?.textContent ?? null, focus: document.activeElement === button() });
+    })()`);
+    const state = () => page.evaluate('state()');
+    const heard = () => page.evaluate('heard.splice(0)');
+    const press = async (...keys) => { for (const key of keys) await page.press(key); };
+    const middle = async (what) => { const at = await page.evaluate(`${what}.getBoundingClientRect().toJSON()`); return [at.x + at.width / 2, at.y + at.height / 2]; };
+    const click = async (what) => { const [x, y] = await middle(what); await page.mouse('mousePressed', x, y); await page.mouse('mouseReleased', x, y); };
+
+    const boxes = await page.evaluate('({ a: dt.box(kind), b: dt.box(button()), name: button().getAttribute("aria-labelledby") !== null })');
+    rec.check('selects.place', 'the button stands where the select was, with its size', same(boxes.a, boxes.b) && boxes.a.w > 40, boxes);
+    const named = await page.accessibleName('button()');
+    rec.check('selects.name', "it is named by the select's label", named.startsWith('Kind'), named);
+    await click('button()');
+    const opened = await page.evaluate('({ ...state(), rows: dt.all("[role=option]", list()).map((o) => [o.textContent, o.getAttribute("aria-selected"), o.getAttribute("aria-disabled")]), under: dt.box(list()).y >= dt.box(button()).y + dt.box(button()).h - 1, expanded: button().getAttribute("aria-expanded") })');
+    rec.check('selects.opens', 'a press opens the list under it, with every option', opened.open && opened.under && opened.expanded === 'true' && opened.rows.length === 5 && same(opened.rows[2], ['Banana', 'false', 'true']), opened);
+    await page.shot('select-open');
+    await click('list().querySelector("[data-value=b]")');
+    rec.check('selects.disabled', 'a disabled option is not chosen', (await state()).open && (await state()).value === '', await state());
+    await click('list().querySelector("[data-value=c]")');
+    const chosen = await state();
+    rec.check('selects.chooses', 'a press on an option chooses it: the select says input, then change', chosen.value === 'c' && chosen.shown === 'Cherry' && !chosen.open && chosen.focus && same(await heard(), ['input c', 'change c']), chosen);
+
+    await press('ArrowDown', 'Home', 'ArrowDown', 'ArrowDown');
+    const walked = await state();
+    await press('Escape');
+    const left = await state();
+    rec.check('selects.keys', 'the arrows open and walk the list past a disabled option, and Escape leaves the value', walked.active === 'Cherry' && walked.value === 'c' && !left.open && left.focus && left.value === 'c' && same(await heard(), []), { walked, left });
+    await press('Enter', 'End', 'Enter');
+    rec.check('selects.enter', 'Enter opens and chooses, and submits nothing', (await state()).value === 'd' && same(await heard(), ['input d', 'change d']), await state());
+    await press(' ', 'a');
+    const found = await state();
+    await press('Tab');
+    const gone = await state();
+    rec.check('selects.typing', 'a letter finds an option by its name; Tab closes, chooses nothing and goes on', found.active === 'Apple' && !gone.open && !gone.focus && gone.value === 'd', { found, gone });
+    await click('button()');
+    await click('document.querySelector(".dotab-topbar")');
+    rec.check('selects.outside', 'a press outside closes it', !(await state()).open);
+
+    await page.evaluate("kind.value = 'a'");
+    const set = await state();
+    await page.evaluate("kind.options[1].textContent = 'Apricot'; kind.append(new Option('Elder', 'e'))");
+    await page.frames();
+    const renamed = await state();
+    await page.evaluate('kind.focus()');
+    const focused = await state();
+    await page.evaluate('kind.disabled = true');
+    await page.frames();
+    const off = await page.evaluate('button().disabled');
+    await page.evaluate('kind.disabled = false; kind.form.reset()');
+    await sleep(50);
+    rec.check('selects.truth', 'what a script does to the select shows: its value, its options, its focus, its state, its form put back',
+      set.shown === 'Apple' && renamed.shown === 'Apricot' && focused.focus && off && (await state()).shown === 'Choose', { set, renamed, focused, off, now: await state() });
+    await page.evaluate("document.querySelector('#host [type=submit]').click()");
+    await page.frames();
+    const refused = await state();
+    await page.evaluate("kind.value = 'c'; document.querySelector('#host [type=submit]').click()");
+    rec.check('selects.form', 'the form is refused while the choice is missing, the keyboard on it, and sent with it', refused.focus && same(await heard(), ['submit c']), refused);
+
+    // Near the foot of the page, in a dialog that cuts what stands out of it.
+    await page.evaluate(`(() => { const d = document.createElement('dialog'); d.id = 'cut'; d.style.cssText = 'position: fixed; margin: 0; left: 500px; top: auto; bottom: 10px; width: 220px; height: 60px; overflow: hidden'; document.body.append(d); d.append(document.querySelector('#host form')); window.stopDialog = dotabSelect.ownSelects(d); d.showModal(); })()`);
+    await page.frames();
+    await page.evaluate("window.button = () => document.querySelector('#cut .dotab-select__button')");
+    await click('button()');
+    const above = await page.evaluate('({ list: dt.box(list()), button: dt.box(button()), top: document.elementFromPoint(dt.box(list()).x + 20, dt.box(list()).y + 15)?.className })');
+    rec.check('selects.dialog', 'in a dialog the list is drawn over its edge, above the button where there is no room below', above.list.y + above.list.h <= above.button.y + 1 && above.top === 'dotab-select__option', above);
+    await press('Escape');
+    rec.check('selects.dialog-stays', 'Escape closes the list and not the dialog', await page.evaluate("!list() && document.querySelector('#cut').open"));
+    await page.evaluate('stop(); stopDialog()');
+    rec.check('selects.release', 'given back, the select is as it was', await page.evaluate("kind.parentElement.tagName === 'LABEL' && !kind.hasAttribute('tabindex') && !kind.hasAttribute('aria-hidden') && kind.className === '' && !document.querySelector('#cut .dotab-select')"));
+    const native = await page.evaluate("dt.all('select').filter((s) => !s.classList.contains('dotab-select__native') && s !== kind).length");
+    rec.check('selects.own', 'dotab draws no select of the browser itself', native === 0, native);
+    quiet(page, 'selects');
+    await page.close();
+  },
+
   /* ── The launcher's keys ───────────────────────────────────────────────────────────────── */
   async keys() {
     const read = (page, root = 'document') => page.evaluate(`dt.all('.dotab-launcher__entry', ${root}).map((e) => [e.dataset.entryId ?? e.dataset.tabType, e.querySelector('.dotab-launcher__key')?.textContent ?? null, e.getAttribute('aria-keyshortcuts')])`);

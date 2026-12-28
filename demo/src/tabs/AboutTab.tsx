@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 
-import { useDotab } from 'dotab';
+import { OwnSelect, useDotab } from 'dotab';
 
 import { DemoSettings } from '../settings.ts';
 
@@ -35,12 +35,12 @@ export default function AboutTab() {
         </p>
         <label className="dotab-field dotab-field--inline">
           <span className="dotab-field__label">File</span>
-          <select value={name} onChange={(event) => choose(event.target.value)} data-testid="about-settings">
+          <OwnSelect value={name} onChange={(event) => choose(event.target.value)} data-testid="about-settings">
             <option value="">none: dotab's own look</option>
             <option value="plum">plum.json: violet, dots, three groups</option>
             <option value="dots">dots.json: dotab's own look, with dots</option>
             <option value="harbour">harbour.json: blue, four groups</option>
-          </select>
+          </OwnSelect>
         </label>
       </section>
     </div>

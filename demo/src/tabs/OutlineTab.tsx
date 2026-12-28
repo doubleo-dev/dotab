@@ -1,4 +1,4 @@
-import { TabLinkGroupControl } from 'dotab';
+import { OwnSelect, TabLinkGroupControl } from 'dotab';
 
 import { DOCUMENTS, headingsOf } from '../data.ts';
 import { scopeOf, useDocumentCursor } from './documentTab.ts';
@@ -18,7 +18,7 @@ export default function OutlineTab() {
       <div className="demo-toolbar">
         <label className="dotab-field dotab-field--inline">
           <span className="dotab-field__label">Document</span>
-          <select
+          <OwnSelect
             value={cursor.docId ?? ''}
             onChange={(event) => cursor.setDocument(event.target.value || null)}
             data-testid="outline-document"
@@ -27,7 +27,7 @@ export default function OutlineTab() {
             {DOCUMENTS.map((document) => (
               <option key={document.id} value={document.id}>{document.name}</option>
             ))}
-          </select>
+          </OwnSelect>
         </label>
         {cursor.document && <TabLinkGroupControl scope={scopeOf(cursor.docId)} shared={() => ({ line: cursor.line })} />}
       </div>
