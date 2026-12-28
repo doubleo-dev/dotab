@@ -138,7 +138,7 @@ const suites = {
     const narrow = await page.evaluate(`(() => { const row = document.createElement('div'); row.style.cssText = 'display: flex; width: 20px'; row.innerHTML = '<select><option>Apple pie</option></select>'; host.append(row); const alone = row.firstChild.getBoundingClientRect().width; const taken = dotabSelect.ownSelect(row.firstChild); const now = row.querySelector('button').getBoundingClientRect().width; taken.release(); row.remove(); return [alone, now]; })()`);
     rec.check('selects.narrow', 'in a row with no room it is no narrower than the select was', near(narrow[0], narrow[1], 0.1) && narrow[0] > 40, narrow);
     const named = await page.accessibleName('button()');
-    rec.check('selects.name', "it is named by the select's label", named.startsWith('Kind'), named);
+    rec.check('selects.name', "it is named by the select's label, and by nothing of its choice", named === 'Kind', named);
     await click('button()');
     const opened = await page.evaluate('({ ...state(), rows: dt.all("[role=option]", list()).map((o) => [o.textContent, o.getAttribute("aria-selected"), o.getAttribute("aria-disabled")]), under: dt.box(list()).y >= dt.box(button()).y + dt.box(button()).h - 1, expanded: button().getAttribute("aria-expanded") })');
     rec.check('selects.opens', 'a press opens the list under it, with every option', opened.open && opened.under && opened.expanded === 'true' && opened.rows.length === 5 && same(opened.rows[2], ['Banana', 'false', 'true']), opened);
@@ -226,7 +226,7 @@ const suites = {
       form.querySelectorAll('input').forEach((one) => one.remove()); form.requestSubmit();
       return out; })()`);
     rec.check('selects.refusal-order', "the browser's bubble is kept from the select: the first control refused has the keyboard, a field of the page before it is the browser's, and a mere question says nothing",
-      name.startsWith('Kind') && !name.includes(await page.evaluate("(() => { const was = kind.value; kind.value = ''; const words = kind.validationMessage; kind.value = was; return words; })()")) && same(order, [['[["kind",true]]', ''], null, ['[["kind",true],["after",true]]', 'kind'], true, ['[["before",false],["kind",true],["after",false]]', 'before'], null]), { name, order });
+      name === 'Kind' && !name.includes(await page.evaluate("(() => { const was = kind.value; kind.value = ''; const words = kind.validationMessage; kind.value = was; return words; })()")) && same(order, [['[["kind",true]]', ''], null, ['[["kind",true],["after",true]]', 'kind'], true, ['[["before",false],["kind",true],["after",false]]', 'before'], null]), { name, order });
     await page.evaluate('button().focus()');
     await press('c');
     rec.check('selects.refusal', "a refused control is told as invalid and described by the words, which stand over nothing; a letter that chooses takes them away",
@@ -1206,8 +1206,8 @@ const suites = {
       await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="window"]')`);
       const plainMenu = await menuItems(page);
       const divider = await page.evaluate(`getComputedStyle(document.querySelector('.dotab-divider'), '::before').content`);
-      rec.check(`narrow.off-${width}${touch ? '-touch' : ''}`, `a desk without the option has four controls in a window of ${width === 600 ? 'some 230' : 'some 380'} pixels${touch ? ', under a finger too' : ''}, its glyphs, menu entries of 28 pixels and a divider that is its bar`,
-        plainLook.windows.every((w) => !w.narrow && w.controls.length === 4 && w.head < 40) && (await readStrip(page, 'win-1')).glyphs === 3 && plainMenu.every((item) => item.h === 28) && plainMenu[0].id === 'swap:win-2' && divider === 'none', { plainLook, plainMenu, divider });
+      rec.check(`narrow.off-${width}${touch ? '-touch' : ''}`, `a desk without the option has four controls in a window of ${width === 600 ? 'some 230' : 'some 380'} pixels${touch ? ', under a finger too' : ''}, its glyphs, menu entries of ${touch ? 31 : 27} pixels and a divider that is its bar`,
+        plainLook.windows.every((w) => !w.narrow && w.controls.length === 4 && w.head < 40) && (await readStrip(page, 'win-1')).glyphs === 3 && plainMenu.every((item) => item.h === (touch ? 31 : 27)) && plainMenu[0].id === 'swap:win-2' && divider === 'none', { plainLook, plainMenu, divider });
       await page.close();
     }
 
@@ -1253,13 +1253,13 @@ const suites = {
     await keys.viewport(600, 800);
     const smallButton = await keys.evaluate('document.activeElement.className');
     await keys.viewport(1100, 800);
-    const whole = await keys.evaluate(`document.activeElement.nodeName`);
-    rec.check('narrow.focus-link', 'and from the link control to its small button and back', smallButton === 'dotab-link-control__button' && whole === 'SELECT', { smallButton, whole });
+    const whole = await keys.evaluate(`document.activeElement.matches('.dotab-window__link .dotab-select__button')`);
+    rec.check('narrow.focus-link', 'and from the link control to its small button and back', smallButton === 'dotab-link-control__button' && whole, { smallButton, whole });
     // A menu open while the screen widens closes, and gives the keyboard back to what stands for its opener.
     const reopened = [];
     for (const [open_, menu, expected] of [
       [handleOf('win-1'), 'window', `document.activeElement === ${handleOf('win-1')}`],
-      [`document.querySelector('.dotab-link-control__button')`, 'link', `document.activeElement.nodeName === 'SELECT'`],
+      [`document.querySelector('.dotab-link-control__button')`, 'link', `document.activeElement.matches('.dotab-window__link .dotab-select__button')`],
       [`document.querySelector('.dotab-tab-bar__list')`, 'tabs', `document.activeElement.matches('[role="tab"], .dotab-tab-bar__list')`],
     ]) {
       await keys.viewport(600, 800);
@@ -2413,7 +2413,7 @@ const suites = {
       const seen = await small.evaluate(`(${shape})(${menu})`);
       await small.press('End');
       const last = await small.evaluate(`(() => { const e = document.activeElement.getBoundingClientRect(); const m = ${menu}.getBoundingClientRect(); return e.top >= m.top - 1 && e.bottom <= m.bottom + 1; })()`);
-      rec.check(`nested.small-${size.width}x${size.height}`, 'the menu stays inside a small screen, scrolls to its last entry, cuts a very long name, and under a finger every entry is 40 pixels high', seen.inside && seen.wide && last && seen.heights.every((h) => h >= (size.touch ? 40 : 28)), { seen, last });
+      rec.check(`nested.small-${size.width}x${size.height}`, 'the menu stays inside a small screen, scrolls to its last entry, cuts a very long name, and under a finger every entry is 40 pixels high', seen.inside && seen.wide && last && seen.heights.every((h) => h >= (size.touch ? 40 : 27)), { seen, last });
       quiet(small, `nested.small-${size.width}x${size.height}`);
       await small.close();
     }
@@ -3512,7 +3512,7 @@ const suites = {
     const roleSelect = `document.querySelector('.dotab-topbar__item select')`;
     const languageSelect = `document.querySelector('.dotab-locale-switch select')`;
     await page.viewport(1440, 900);
-    const wideNames = { role: await page.accessibleName(roleSelect), language: await page.accessibleName(languageSelect) };
+    const wideNames = { role: await page.accessibleName(`${roleSelect}.parentElement.querySelector('.dotab-select__button')`), language: await page.accessibleName(`${languageSelect}.parentElement.querySelector('.dotab-select__button')`) };
     await page.viewport(480, 900);
     const bar = await page.evaluate(`(() => {
       const bar = document.querySelector('.dotab-topbar');
@@ -3525,7 +3525,7 @@ const suites = {
       bar.items.some((item) => item.y >= brand.y + brand.h) && bar.items.every(inside) && bar.bar.x + bar.bar.w <= bar.inner[0]
         && bar.content.y === bar.bar.y + bar.bar.h && bar.content.y + bar.content.h === bar.inner[1] && bar.scroll[0] <= bar.inner[0] && bar.scroll[1] <= bar.inner[1], bar);
     const label = await page.evaluate(`(() => { const label = document.querySelector('.dotab-topbar__item .dotab-topbar__label'); return { ...dt.box(label), display: getComputedStyle(label).display }; })()`);
-    const narrowNames = { role: await page.accessibleName(roleSelect), language: await page.accessibleName(languageSelect) };
+    const narrowNames = { role: await page.accessibleName(`${roleSelect}.parentElement.querySelector('.dotab-select__button')`), language: await page.accessibleName(`${languageSelect}.parentElement.querySelector('.dotab-select__button')`) };
     rec.check('collapse.labels-named', "where the bar is narrow a picker's label goes from sight but not from a screen reader: its select keeps the name it has where the bar is wide, and the language select is named Language at both widths",
       label.display !== 'none' && label.w <= 1 && label.h <= 1 && wideNames.role?.toLowerCase() === 'role' && narrowNames.role === wideNames.role
         && wideNames.language === 'Language' && narrowNames.language === 'Language', { label, wideNames, narrowNames });

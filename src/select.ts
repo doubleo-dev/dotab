@@ -128,6 +128,13 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     }
   }
 
+  /** A label's own words, without the control it may hold. */
+  function wordsOf(label: HTMLLabelElement): string {
+    const own = label.cloneNode(true) as HTMLLabelElement;
+    own.querySelectorAll('.dotab-select').forEach((one) => one.remove());
+    return (own.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
   function sync(): void {
     if (select.form !== null) hearAsking(select.form);
     // Shown where the select is: one hidden, by itself or by a class, has no button in view.
@@ -139,9 +146,11 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     if (shown.textContent !== words) shown.textContent = words;
     if (button.disabled !== select.matches(':disabled')) button.disabled = select.matches(':disabled');
     const labels = [...select.labels];
-    labels.forEach((label, index) => { if (label.id === '') label.id = `${id}-label-${index}`; });
-    const named = select.getAttribute('aria-labelledby') ?? labels.map((label) => label.id).join(' ');
-    const called = select.getAttribute('aria-label');
+    // A label around the control holds the choice as well, which is the control's value and no part of its name.
+    const around = labels.some((label) => label.contains(holder));
+    if (!around) labels.forEach((label, index) => { if (label.id === '') label.id = `${id}-label-${index}`; });
+    const named = select.getAttribute('aria-labelledby') ?? (around ? '' : labels.map((label) => label.id).join(' '));
+    const called = select.getAttribute('aria-label') ?? (around && named === '' ? labels.map(wordsOf).join(' ').trim() : null);
     // The name, then the choice: a label that holds the select would otherwise read every option.
     if (called !== null) button.setAttribute('aria-label', called);
     else button.removeAttribute('aria-label');
