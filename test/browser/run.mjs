@@ -135,6 +135,8 @@ const suites = {
 
     const boxes = await page.evaluate('({ a: dt.box(kind), b: dt.box(button()), name: button().getAttribute("aria-labelledby") !== null })');
     rec.check('selects.place', 'the button stands where the select was, with its size', same(boxes.a, boxes.b) && boxes.a.w > 40, boxes);
+    const narrow = await page.evaluate(`(() => { const row = document.createElement('div'); row.style.cssText = 'display: flex; width: 20px'; row.innerHTML = '<select><option>Apple pie</option></select>'; host.append(row); const alone = row.firstChild.getBoundingClientRect().width; const taken = dotabSelect.ownSelect(row.firstChild); const now = row.querySelector('button').getBoundingClientRect().width; taken.release(); row.remove(); return [alone, now]; })()`);
+    rec.check('selects.narrow', 'in a row with no room it is no narrower than the select was', near(narrow[0], narrow[1], 0.1) && narrow[0] > 40, narrow);
     const named = await page.accessibleName('button()');
     rec.check('selects.name', "it is named by the select's label", named.startsWith('Kind'), named);
     await click('button()');

@@ -12,9 +12,9 @@
 .dotab-field--inline > .dotab-select {
   display: inline-grid;
 }
+/* The select keeps its own least width, so the two are never narrower than it was by itself. */
 .dotab-select > * {
   grid-area: 1 / 1;
-  min-width: 0;
 }
 .dotab-select > .dotab-select__native {
   opacity: 0;
