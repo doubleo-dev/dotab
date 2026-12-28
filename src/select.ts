@@ -48,8 +48,11 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
 
   made += 1;
   const id = `dotab-select-${made}`;
-  const holder = document.createElement('span');
-  holder.className = 'dotab-select';
+  // A program that draws the holder itself (React, which must find its own elements where it put them)
+  // gives the select in one.
+  const drawn = select.parentElement?.classList.contains('dotab-select') === true ? select.parentElement : null;
+  const holder = drawn ?? document.createElement('span');
+  holder.classList.add('dotab-select');
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'dotab-select__button';
@@ -63,8 +66,11 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
 
   const tabIndex = select.getAttribute('tabindex');
   const hidden = select.getAttribute('aria-hidden');
-  select.before(holder);
-  holder.append(select, button);
+  if (drawn === null) {
+    select.before(holder);
+    holder.append(select);
+  }
+  holder.append(button);
   select.classList.add(TAKEN);
   select.tabIndex = -1;
   select.setAttribute('aria-hidden', 'true');
@@ -234,6 +240,8 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     sync();
     select.dispatchEvent(new Event('input', { bubbles: true }));
     select.dispatchEvent(new Event('change', { bubbles: true }));
+    // A listener may have put another choice in its place.
+    queueMicrotask(sync);
   }
 
   function onOutside(event: Event): void {
@@ -361,7 +369,8 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
       else select.setAttribute('tabindex', tabIndex);
       if (hidden === null) select.removeAttribute('aria-hidden');
       else select.setAttribute('aria-hidden', hidden);
-      if (holder.contains(select)) holder.replaceWith(select);
+      if (drawn !== null) button.remove();
+      else if (holder.contains(select)) holder.replaceWith(select);
       else holder.remove();
     },
   };

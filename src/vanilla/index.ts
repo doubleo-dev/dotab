@@ -24,3 +24,5 @@ export type { DotabActions } from '../react/useDotabSession.ts';
 export type { LauncherCategory, LauncherEntry, LauncherOptions, LauncherShortcuts } from '../react/types.ts';
 export type { HeadingLinkControl } from '../react/Desk.tsx';
 export { COLLAPSE_MEDIA_QUERY, STACK_MEDIA_QUERY } from '../react/useViewportCollapsed.ts';
+export { closeSelectList, ownSelect, ownSelects } from '../select.ts';
+export type { OwnedSelect } from '../select.ts';

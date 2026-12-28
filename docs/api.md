@@ -258,6 +258,10 @@ The provider, the desk, the top bar and the hooks.
 - **`TabLinkGroupControl(props)`** (function): The link-group control of the tab it is rendered in: `LinkGroupControl` wired to `useTab`. A surface that can be linked puts this in its toolbar and reads `useTab().linkGroup` for what the group shares.
 - **`TabLinkGroupControlProps`** (interface): What a tab's own link-group control takes: what the tab is over, and the shared state a new group starts from.
 
+### `src/react/OwnSelect.tsx`
+
+- **`OwnSelect(props)`** (function): A `<select>` drawn and opened by dotab's own dropdown (`ownSelect`): given what a select is given, its options as its children. Rendered on a server it is the native select until the page runs.
+
 ### `src/react/TabBodyLayer.tsx`
 
 - **`TabBodyLayer(props)`** (function): Every open tab's body, in ONE flat list keyed by the tab's id and positioned over the body of the window holding it: that window's slot below its header. A tab moved to another window, a window split or a sibling closed changes only the rectangle of this element, never its place in the list, so the surface inside keeps its state. Nested inside its window, the body would be remounted whenever the tab or its window moved in the tree. EVERY tab in every window stays mounted; the inactive ones are hidden. Rendering only the active tab would unmount all the others, and React discards an unmounted subtree's state, so leaving a tab and coming back would reset everything the person had set up (an expanded tree, a filter, a half-filled form, a scroll position). Hidden rather than destroyed, the tab is exactly as it was left. A surface must measure its geometry in event handlers or observers, never once at mount: a `display: none` pane has no size. Each body is told whether it is the shown one (`useTabVisible`), so a hidden surface can pause its own timers and fetches without being unmounted. The list follows the order of the open tab records, which only ever grows at the end or loses an entry, so moving a tab between windows never moves its element among its siblings either (a moved element would lose its scroll position). Presentation only: the model is imported as types alone.
@@ -457,6 +461,13 @@ The desk for a page that is not a React program, and the theme as plain function
 
 - **`COLLAPSE_MEDIA_QUERY`** (constant): The desk's collapse breakpoint: the SAME 767px threshold as the `@media (max-width: 767px)` block of the stylesheet, restated here as a `matchMedia` query so the desk's collapse and the top bar's own narrow layout cannot drift apart.
 - **`STACK_MEDIA_QUERY`** (constant): A screen no wider than the collapse breakpoint and taller than wide (or square), or one under 600 pixels wide whatever its height: the query a program hands `Desk` as `stackQuery` to have its windows one below the other there. The second part is for a phone whose browser shrinks the page for its on-screen keyboard: wider than tall for as long as somebody types, it stays as it was.
+
+### `src/select.ts`
+
+- **`closeSelectList()`** (function): Closes the list that is open, as a press outside it does: for a press the page does not hear, inside a frame.
+- **`OwnedSelect`** (interface): A select taken over: `sync` shows what a script set in a way nothing tells of (`option.selected`), `release` gives it back.
+- **`ownSelect(select)`** (function): Takes over a native select, once: asked again it answers what it answered before. A select of several choices, or one shown as a list (`multiple`, `size`), is left as it is.
+- **`ownSelects(root)`** (function): Takes over every select under `root`, now and as they come (a fragment swapped in, a dialog, an editor made by a script), and lets go of each that leaves the page. Answers the way to stop, which gives them all back. A select inside an element marked `data-native-select` is left alone.
 
 ### `src/settings.ts`
 

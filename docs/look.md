@@ -61,6 +61,8 @@ programs on one origin that keep the default share the choice.
 | `--dotab-radius` | `4px` | | every corner |
 | `--dotab-topbar-height` | `48px` | | the top bar |
 | `--dotab-divider-thickness` | `6px` | | the divider, and so the gap, between two windows |
+| `--dotab-list-type` | `13px` | | the type of every list that opens: a menu, the launcher, a dropdown |
+| `--dotab-list-row` | `27px` | | the least height of a row of one, with a mouse; under a finger a row is 40 pixels |
 | `--dotab-window-header-height` | `28px` | | a window's header, its rule counted: the least height it is drawn at; `30px` under a finger (`pointer: coarse`) |
 | `--dotab-tab-name-size` | `13px` | | a tab's name, a little under the page's own text; the floor below, in `em`, goes with it (104 pixels) |
 | `--dotab-tab-name-floor` | `8em` | | what a tab's name keeps in a full strip, in the tab's own type (eight Hangul letters, about twelve Latin ones): a shorter name stays whole, a longer one is cut no shorter; keep it under 28 characters' width, where any name is cut |

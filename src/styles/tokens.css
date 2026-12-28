@@ -66,6 +66,9 @@
   --dotab-font-size: 14px;
   --dotab-line-height: 1.5;
   --dotab-radius: 4px;
+  /* Every list that opens (a menu, the launcher, a dropdown): its type, and a row's least height. */
+  --dotab-list-type: 13px;
+  --dotab-list-row: 27px;
 
   --dotab-shadow-menu: 0 8px 24px rgba(0, 0, 0, 0.4);
   --dotab-shadow-dialog: 0 12px 48px rgba(0, 0, 0, 0.4);

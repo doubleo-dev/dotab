@@ -58,6 +58,7 @@ export { DeskWindow } from './DeskWindow.tsx';
 export type { DeskWindowProps } from './DeskWindow.tsx';
 export { TabStrip, readTabDrag, tabDragPayload } from './TabStrip.tsx';
 export type { TabStripProps } from './TabStrip.tsx';
+export { OwnSelect } from './OwnSelect.tsx';
 export { TabLauncher } from './TabLauncher.tsx';
 export type { TabLauncherProps } from './TabLauncher.tsx';
 export { WindowPlane, planeRectStyle } from './WindowPlane.tsx';
