@@ -1,3 +1,4 @@
+import { touchFromAddress } from './touch.ts';
 // The same desk in a page that is not a React program: the top bar is markup, the tabs' surfaces
 // are drawn with the DOM, and the theme is two plain functions.
 import { STACK_MEDIA_QUERY, applyTheme, floatWindow, mountDesk, type MountDeskOptions, readStoredTheme, toggleTheme, type DotabSettingsFile, type PlainTabType, type SurfaceContext, type TabHandle, type TabRefreshResult } from 'dotab/vanilla';
@@ -9,6 +10,8 @@ import dots from '../settings/dots.json';
 import harbour from '../settings/harbour.json';
 import plum from '../settings/plum.json';
 import './demo.css';
+
+touchFromAddress();
 
 const THEME = { storageKey: 'dotab.demo.theme' };
 applyTheme(readStoredTheme(THEME));

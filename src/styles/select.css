@@ -137,7 +137,7 @@
   color: var(--dotab-text-faint);
 }
 @media (pointer: coarse) {
-  .dotab-select__option {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-select__option {
     min-height: 40px;
   }
 }

@@ -206,7 +206,7 @@
 /* Under a finger the heading is drawn two pixels higher, no more: what stands in it is reached over
    its whole height, and nothing reaches out of it into what a tab shows. */
 @media (pointer: coarse) {
-  :root {
+  :root:not(:where([data-dotab-touch='same'])) {
     --dotab-window-header-height: 30px;
     --dotab-list-row: 31px;
   }

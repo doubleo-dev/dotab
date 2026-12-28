@@ -213,6 +213,22 @@ keep the face's own spacing. Every small target of the chrome (a tab's close mar
 controls, the "+", the bar's selects and buttons) offers the pointer at least 24 by 24 pixels, and
 a window's heading stays within 34 pixels.
 
+
+### Touch as a mouse
+
+Under a finger (`pointer: coarse`) some parts are larger or reached further than with a mouse: a window's heading, the rows of
+the lists, the menus of narrow headings, the dividers, the link control's dot and pen, a floating window's grip, the file viewer's
+bar; and the launcher's keys are not drawn. A program that wants one design for both says so on the document's root:
+
+```html
+<html data-dotab-touch="same">
+```
+
+Nothing of dotab's look or reach hangs on the pointer then. It is said on the root of every document that draws a part of dotab, the
+page in a file viewer's frame too, and in the markup, so that the first paint has it. What a finger does stays: a pinch and a swipe
+over a file, a tap beside a mark that the browser gave to it, and a desk that does not turn while an on-screen keyboard takes its
+height.
+
 ## Print
 
 On paper the desk is the tab in front of the focused window and nothing else: the bar, the tab
