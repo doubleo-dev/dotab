@@ -48,7 +48,7 @@ export interface PlainTabType<S = unknown, G = unknown> extends Omit<TabTypeDefi
  * What `mountDesk` takes: the tab types, where the session is kept, the words of the desk and what
  * its launcher offers.
  */
-export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskProps, 'categories' | 'collapseQuery' | 'stackQuery' | 'narrowHeadings'> {
+export interface MountDeskOptions<S = unknown, G = unknown> extends Pick<DeskProps, 'categories' | 'launcherShortcuts' | 'collapseQuery' | 'stackQuery' | 'narrowHeadings'> {
   readonly types: readonly PlainTabType<S, G>[];
   /** The `localStorage` key the desk is kept under between visits. */
   readonly storageKey?: string;
@@ -199,6 +199,7 @@ export function mountDesk<S = unknown, G = unknown>(container: HTMLElement, opti
         <Bridge<S, G> report={report} />
         <Desk
           categories={options.categories}
+          launcherShortcuts={options.launcherShortcuts}
           collapseQuery={options.collapseQuery}
           stackQuery={options.stackQuery}
           narrowHeadings={options.narrowHeadings}

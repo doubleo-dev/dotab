@@ -347,6 +347,27 @@ costs the choice, never the desk; each is told once on the console. The menu is
 the launcher's own: placed inside the viewport, scrolling when the list is longer than the room,
 and worked from the keyboard the same way. Without `launcher` the "+" lists the types as before.
 
+### The keys of the launcher
+
+Each of the launcher's first nine entries, in the order drawn, shows a key at its end, 1 to 9, which
+chooses it while the list has the keyboard, as a press on it does. A program that wants other keys
+says so, for its own entries and for a launcher of types alike:
+
+```ts
+const entries = () => [{ id: 'new', label: 'New project', shortcut: 'n' }];     // one entry's own; `null` for none
+<Desk launcherShortcuts={(entry, place) => keyFor[entry.id] ?? null} />;         // the rest by a rule
+<Desk launcherShortcuts={false} />;                                              // none but the entries' own
+```
+
+A key is what `KeyboardEvent.key` gives, a letter in either case. A tab type takes a `shortcut` too.
+The entries' own keys are given out before the rule's; of two entries with one key the first in the
+order drawn has it and the other shows none. The keys the launcher uses itself (the arrows, Home, End,
+Enter, Space, Escape, Tab) cannot be given. A key pressed by itself goes before the letters that find an entry by its
+name, and is never taken with Ctrl, Alt or the command key, held down, or while an input method composes.
+Right after typed letters that led to an entry (within 0.7 seconds) a key is one more letter of the name.
+A key is the character the keyboard types at that moment: a Latin letter is not heard while a Korean layout is
+on, and where figures stand behind Shift, as on a French keyboard, 1 to 9 are pressed with Shift or on the number pad.
+
 ### Without React
 
 A page that is not a React program mounts the desk into an element and draws its surfaces with

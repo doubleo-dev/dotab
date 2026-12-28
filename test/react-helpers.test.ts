@@ -12,6 +12,8 @@ import {
   drawableLauncherEntries,
   launcherEntryGroups,
   launcherGroups,
+  launcherShortcuts,
+  shortcutPlace,
   paletteSlot,
   tabElementIds,
   tabGlyph,
@@ -307,6 +309,43 @@ describe('the children of a launcher entry', () => {
     ]);
     assert.deepEqual(entries, [{ id: 'a', label: 'A', children: [child] }, { id: 'b', label: 'B', children: [] }, { id: 'd', label: 'D' }]);
     assert.equal(dropped, 3);
+  });
+});
+
+describe('launcherShortcuts', () => {
+  const list = (...shortcuts: (string | null | undefined)[]) => shortcuts.map((shortcut, at) => ({ id: `e${at}`, label: `E${at}`, shortcut }));
+  const none = (count: number) => list(...Array.from({ length: count }, () => undefined));
+
+  test('the first nine get 1 to 9 where the program says nothing', () => {
+    assert.deepEqual(launcherShortcuts(none(11)), ['1', '2', '3', '4', '5', '6', '7', '8', '9', null, null]);
+    assert.deepEqual(launcherShortcuts([]), []);
+  });
+
+  test('false gives none but the entries\' own, a function the key of each by the entry and its place', () => {
+    assert.deepEqual(launcherShortcuts(list(undefined, 'n', undefined), false), [null, 'n', null]);
+    const asked: [string, number][] = [];
+    const keys = launcherShortcuts(list(undefined, 'x', undefined, null), (entry, place) => {
+      asked.push([entry.id, place]);
+      return place === 0 ? 'F2' : undefined;
+    });
+    assert.deepEqual(keys, ['F2', 'x', null, null]);
+    assert.deepEqual(asked, [['e0', 0], ['e2', 2]]);
+  });
+
+  test("an entry's own key goes before the rule's, and a key given twice is the first one's", () => {
+    assert.deepEqual(launcherShortcuts(list(undefined, undefined, '1')), [null, '2', '1']);
+    assert.deepEqual(launcherShortcuts(list('n', 'N', undefined)), ['n', null, '3']);
+    assert.deepEqual(launcherShortcuts(none(3), () => 'q'), ['q', null, null]);
+  });
+
+  test('null is none, and so is what is no key, or a key of the launcher itself', () => {
+    const bad = 7 as unknown as string;
+    assert.deepEqual(launcherShortcuts(list(null, '', 'Enter', 'ArrowDown', ' ', 'Escape', bad)), [null, null, null, null, null, null, null]);
+  });
+
+  test('a pressed key finds its entry, a letter in either case', () => {
+    const keys = ['1', null, 'n', 'F2'];
+    assert.deepEqual(['1', 'n', 'N', 'F2', 'f2', '2'].map((key) => shortcutPlace(keys, key)), [0, 2, 2, 3, -1, -1]);
   });
 });
 
