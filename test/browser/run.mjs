@@ -170,6 +170,15 @@ const suites = {
     named.push(await typed('p', '2', '6'));
     rec.check('keys.in-a-name', 'a figure right after letters that led to an entry is of its name, and opens no entry', same(named, ['a3', 'plan']) && await figures.evaluate(showing) && same(await chosen(figures), []), { named, chosen: await chosen(figures) });
     await sleep(800);
+    // A figure that matches nothing, pressed again and again, each soon after the one before.
+    await typed('p');
+    for (let press = 0; press < 5 && await figures.evaluate(showing); press += 1) {
+      await sleep(250);
+      await typed('4');
+    }
+    rec.check('keys.wait-ends', 'a figure of no name does not begin the wait anew: pressed on, it opens its entry', same(await chosen(figures), ['twice']) && await figures.settles(`!(${showing})`), await chosen(figures));
+    await figures.evaluate(`demoLog.chosen.length = 0; ${plus}.focus(); ${plus}.click()`);
+    await figures.waitFor('the menu', showing);
     await figures.press('2');
     rec.check('keys.alone', 'the same figure by itself opens its entry', same(await chosen(figures), ['a1']) && await figures.settles(`!(${showing})`), await chosen(figures));
     const spot = await figures.evaluate(`${plus}.getBoundingClientRect().toJSON()`);

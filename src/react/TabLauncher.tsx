@@ -233,7 +233,8 @@ export function TabLauncher(props: TabLauncherProps) {
       const letters = /[\u314f-\u3163]/.test(event.key) ? before : before + event.key;
       const labels = entries.map((entry) => entry.querySelector('.dotab-launcher__label')?.textContent ?? '');
       const place = typedLauncherEntry(labels, at, letters);
-      typed.current = { letters, at: now, found: place >= 0 || typing };
+      // The wait ends so long after the last letter that matched: one that does not begins none anew.
+      typed.current = { letters, at: typing && place < 0 ? typed.current.at : now, found: place >= 0 || typing };
       if (letters !== before && place >= 0) {
         go(place);
         // The letter has done its work: it is no shortcut of the program's page as well.
