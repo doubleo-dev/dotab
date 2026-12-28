@@ -158,7 +158,10 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
   useLayoutEffect(() => {
     const box = panelRef.current?.getBoundingClientRect();
     if (anchor === null || box === undefined) return;
-    setPlacement(placeMenu(anchor, { width: box.width, height: box.height }, { width: window.innerWidth, height: window.innerHeight }));
+    // Above an on-screen keyboard, which some browsers lay over the page; a page zoomed by two fingers is no such case.
+    const seen = window.visualViewport;
+    const height = seen && Math.abs(seen.scale - 1) < 0.01 ? Math.min(window.innerHeight, seen.offsetTop + seen.height) : window.innerHeight;
+    setPlacement(placeMenu(anchor, { width: box.width, height: box.height }, { width: window.innerWidth, height }));
   }, [anchor, name === null, props.linkGroups.map((group) => group.name).join('\n')]);
   useEffect(() => {
     if (placement === null) return;
@@ -183,12 +186,25 @@ export function LinkGroupDot(props: LinkGroupControlProps) {
       const target = event.target as Node;
       if (!panelRef.current?.contains(target) && !buttonRef.current?.contains(target)) close(false);
     };
-    const onResize = () => close(panelRef.current?.contains(document.activeElement) === true);
+    // While a name is typed the menu is placed again instead: the keyboard of a phone, which its field brings
+    // up, makes the page or what is seen of it lower. Without the dot (the program shows the whole control
+    // at this width) there is no place for it.
+    const placeAgain = () => {
+      const box = buttonRef.current?.getBoundingClientRect();
+      if (!panelRef.current?.querySelector('input') || !box || box.width === 0) return false;
+      setAnchor(box);
+      return true;
+    };
+    const onResize = () => {
+      if (!placeAgain()) close(panelRef.current?.contains(document.activeElement) === true);
+    };
     document.addEventListener('pointerdown', onPress, true);
     window.addEventListener('resize', onResize);
+    window.visualViewport?.addEventListener('resize', placeAgain);
     return () => {
       document.removeEventListener('pointerdown', onPress, true);
       window.removeEventListener('resize', onResize);
+      window.visualViewport?.removeEventListener('resize', placeAgain);
     };
   }, [anchor === null]);
 

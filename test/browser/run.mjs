@@ -3851,6 +3851,29 @@ const suites = {
     rec.check('outside.mounted-again', 'the desk taken down leaves the page its elements empty, and mounted again draws each part once', same([gone, again], [[0, 0], [1, 1, 1]]), { gone, again });
     quiet(guard, 'outside.guard');
     await guard.close();
+
+    /* A phone's keyboard makes the page, or what is seen of it, lower while a name is typed. */
+    const phone = await desk({ width: 360, height: 640, touch: true }, '?outside=dot&narrow=divide');
+    await openPanel(phone);
+    await openField(phone);
+    await phone.type('Typed');
+    const lower = {};
+    const stands = () => phone.evaluate(`(() => { const p = ${panelOf}; if (p === null || ${field} === null) return null; const r = p.getBoundingClientRect(); return { value: ${field}.value, focus: document.activeElement === ${field}, bottom: r.bottom, right: r.right }; })()`);
+    await phone.viewport(330, 140);
+    await phone.frames();
+    lower.page = await stands();
+    await phone.viewport(360, 640);
+    await phone.frames();
+    // The browsers that lay the keyboard over the page tell the visual viewport alone.
+    await phone.evaluate(`void (Object.defineProperty(visualViewport, 'height', { configurable: true, value: 120 }), visualViewport.dispatchEvent(new Event('resize')))`);
+    await phone.frames();
+    lower.seen = await stands();
+    await phone.press('Enter');
+    await phone.frames();
+    rec.check('outside.keyboard-of-a-phone', 'the page made lower while a name is typed keeps the menu and its field, inside what is seen, and the name',
+      [[lower.page, 140, 330], [lower.seen, 120, 360]].every(([seen, high, wide]) => seen !== null && seen.value === 'Typed' && seen.focus && seen.bottom <= high && seen.right <= wide) && (await groups(phone))[0][0] === 'Typed', lower);
+    quiet(phone, 'outside.phone');
+    await phone.close();
   },
 
   /* ── The address of a tab ──────────────────────────────────────────────────────────────── */
