@@ -289,6 +289,7 @@ last, the refresh: of the tabs in view (`RefreshTabsButton`), or of everything t
 | `dotab-banner`, `--ok`, `--info`, `--warn`, `--danger` | A message across a surface. |
 | `dotab-notice`, `__title`, `__list`, `__dismiss` | A notice above the desk that a person dismisses. |
 | `dotab-dialog__backdrop`, `dotab-dialog`, `__title`, `__body`, `__actions`, `__hint` | A dialog that asks one thing and waits. |
+| `dotab-float`, `--corner`, `__bar`, `__title`, `__controls`, `__body`, `__edge`, `__edge--n`, `__edge--ne`, `__edge--e`, `__edge--s`, `__edge--sw`, `__edge--w`, `__edge--nw`, `__grip` | A floating window: a `dialog` that `floatWindow` opened, which gives it the first class, the edges and the grip. The bar, or the title of a `dotab-dialog` in it, moves it; the body is what scrolls. |
 | `dotab-pane-resizer`, `--horizontal` | A surface's own drag bar between a side column and its main area, drawn as the desk's divider is. |
 
 ```html

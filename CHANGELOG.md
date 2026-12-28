@@ -5,6 +5,25 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 5.0.0 (unreleased)
+
+A window that floats over the desk.
+
+Added or changed:
+
+- `floatWindow(dialog, options)` (`dotab/vanilla`, `dotab/react`) opens a `<dialog>` as a floating window: moved by its bar,
+  resized from four edges and four corners by a mouse or a finger, and by the arrow keys (with Shift: resized) at
+  the grip in its corner; modal or beside the page; kept inside the page; full width and fixed at 767 pixels or less
+- `FloatingWindow` (`dotab/react`) is the component over it, with a bar, a title and a close mark
+- `moveFloat`, `resizeFloat`, `keepFloatInside`, `isFloatPlace`, `FLOAT_EDGES` and `FLOAT_MIN_SIZE` (`dotab/core`) are its arithmetic
+- the classes `dotab-float…` (`docs/look.md`), and two words in each language: `floatGrip`, `floatGripHint`
+
+For a program built on dotab:
+
+- nothing changes until it calls either. `dotab-dialog` and its backdrop are drawn as before where no `floatWindow` opened them
+- a dialog that scrolled itself needs an element inside that scrolls (`dotab-float__body`): a floating window does not clip
+- a floating window has one more stop of the Tab key, its grip, after everything it holds
+
 ## 4.10.0 (2026-12-28)
 
 Each entry of a launcher may have a key, drawn at its end, that chooses it.

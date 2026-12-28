@@ -338,6 +338,13 @@ Each of these is deliberate.
   is mounted in the frame's content therefore wants no padding of its own; with both, the desk
   stands in twice as far.
 
+### The assistant's window
+
+`FloatingWindow` does what the application's own floating frame does: `start="corner"`, `size={{ width: 420, height: 560 }}`,
+the saved geometry as `place`, `onPlace` to save it, and `label` for its name. The conversation's own header takes the
+class `dotab-float__bar`, which makes it what moves the window; its buttons stay buttons. Docking, minimising and the
+moving of the one conversation between its hosts stay the application's own.
+
 ### What stays the application's own
 
 The registry with its permissions and what each type tells the assistant; the shapes of a tab's

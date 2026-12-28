@@ -65,6 +65,19 @@ The model: plain data and pure functions, with no React and no DOM.
 
 - **`sameValue(a, b)`** (function): Structural equality over plain data: what a tab's state and a link group's shared state are. The session operations use it as their no-op guard, so a surface that writes the value it already holds on every render never churns the session, nor the storage behind it. Plain objects and arrays are compared member by member, whatever the order of an object's keys; everything else (primitives, functions, class instances, dates) by `Object.is`. A key whose value is `undefined` counts as absent, as it is once the session has been through JSON.
 
+### `src/core/floating.ts`
+
+- **`FLOAT_EDGES`** (constant): The four edges and four corners a floating window is resized from, by compass point.
+- **`FLOAT_MIN_SIZE`** (constant): The smallest size a floating window is resized to, unless a program gives another.
+- **`FloatEdge`** (type): One edge or corner of a floating window.
+- **`FloatPlace`** (interface): Where a person left a floating window, for a program to keep: its corner, and its size once it was resized. A width or a height of `null` is as large as what the window holds.
+- **`FloatRect`** (interface): The rectangle a floating window is drawn in: its corner in the viewport, and its size.
+- **`FloatSize`** (interface): A size in CSS pixels.
+- **`isFloatPlace(value)`** (function): Whether a value read from a store is a `FloatPlace`.
+- **`keepFloatInside(rect, viewport)`** (function): The window brought back into the viewport: no larger than it, and moved in from over an edge.
+- **`moveFloat(start, dx, dy, viewport)`** (function): The window moved by (dx, dy) from where the movement began, kept inside the viewport.
+- **`resizeFloat(start, edge, dx, dy, viewport, min)`** (function): The window resized by one of its edges or corners, by (dx, dy) from where that began. The opposite edge stays; the edge that moves stops at the viewport's and at the least size, which for a window that began smaller is the size it began with.
+
 ### `src/core/linkGroups.ts`
 
 - **`canJoinLinkGroup(group, scope)`** (function): Whether a tab over `scope` belongs in `group`: a group scoped to one thing takes tabs over that thing alone, and an unscoped group takes any tab. The membership operations do not ask this; the control that offers groups to a tab does, so a program may still link across scopes when it means to.
@@ -228,6 +241,12 @@ The provider, the desk, the top bar and the hooks.
 
 - **`paletteSlot(paletteIndex, size)`** (function): The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds; as one of the first `size`, for a palette of the settings that has fewer.
 
+### `src/floating.ts`
+
+- **`floatWindow(dialog, options)`** (function): Opens `dialog` as a floating window and answers its handle; a dialog that floats already keeps the one it has. It closes as any dialog does (`dialog.close()`, a form of `method="dialog"`, Escape when modal), and what was added to it goes with it. What it holds scrolls in an element of its own (`dotab-float__body`), never in the dialog itself, whose handles reach over its edge.
+- **`FloatWindowHandle`** (interface): An open floating window.
+- **`FloatWindowOptions`** (interface): How a dialog floats.
+
 ### `src/react/Desk.tsx`
 
 - **`Desk(props)`** (function): The desk: the session's windows drawn on one plane, each with its tab strip and launcher, and every open tab's surface laid over the window that holds it. It is the wiring and nothing more: the session (`useDotab`), its projection (`projectSession`), the flat layout (`layoutWindowTree`) and the two layers drawn from it, the window chrome (`WindowPlane`, `DeskWindow`) and the tab bodies (`TabBodyLayer`). Under the collapse breakpoint the projection gathers every window into one strip: collapse, never feature removal. Every tab stays reachable and nothing here filters one out. A program may have its desk divide on a narrow screen instead (`collapseQuery: null`, with `stackQuery`). With `narrowHeadings` a window's heading goes by its own room, whether the screen is narrow or a division made the window so. The desk fills its parent, which must have a definite height (`AppFrame` gives it one). F6 and Shift+F6, pressed with the keyboard anywhere in the desk, take it to the next window and the one before, in the order the windows are laid out: to the tab in front of that window, or to the launcher of an empty one (the words of an empty list, or, when it offers nothing, the window's first control).
@@ -250,6 +269,11 @@ The provider, the desk, the top bar and the hooks.
 
 - **`DotabProvider(props)`** (function): Mounts the one session of a program and hands it to everything below: the desk, the top bar, and any chrome of the program's own that opens or lists tabs. Mount it once, above the router if there is one, so an open intent can open a tab while the desk itself is not on screen.
 - **`DotabProviderProps`** (interface): What the provider takes: the registry, where the session is kept, and the desk's words.
+
+### `src/react/FloatingWindow.tsx`
+
+- **`FloatingWindow(props)`** (function): A window that floats over the page for as long as it is rendered (`floatWindow`), drawn at the end of the body.
+- **`FloatingWindowProps`** (interface): What a `FloatingWindow` is given.
 
 ### `src/react/LinkGroupControl.tsx`
 
@@ -400,6 +424,12 @@ The desk for a page that is not a React program, and the theme as plain function
 - **`BesideStep`** (interface): One step of the room a list's window has: from `from` pixels on its longer side, an item beside the list takes `share` of it.
 - **`OpenListItemArgs`** (interface): What `openListItem` takes: a press as `pressListItem` takes it, with the desk's size in place of the item's place.
 
+### `src/core/floating.ts`
+
+- **`FloatPlace`** (interface): Where a person left a floating window, for a program to keep: its corner, and its size once it was resized. A width or a height of `null` is as large as what the window holds.
+- **`FloatSize`** (interface): A size in CSS pixels.
+- **`isFloatPlace(value)`** (function): Whether a value read from a store is a `FloatPlace`.
+
 ### `src/core/persistence.ts`
 
 - **`createLocalStorageStore(key, options)`** (function): A store over `localStorage` under one key (or over the `storage` handed in). The storage is looked up at each call, never at creation, so a module that makes its store at import time loads where there is no `localStorage` at all.
@@ -424,6 +454,12 @@ The desk for a page that is not a React program, and the theme as plain function
 
 - **`pageTopics()`** (function): The page's own bus: the one every provider uses unless it is handed another, and everything outside a provider too. Code that is no component announces here (a handler of the server's events, say: `pageTopics().announce('tasks')`), and every tab that reads the topic reads again, in whichever desk of the page it sits.
 - **`TopicBus`** (interface): Counts how often each topic was announced and tells its listeners of every announcement.
+
+### `src/floating.ts`
+
+- **`floatWindow(dialog, options)`** (function): Opens `dialog` as a floating window and answers its handle; a dialog that floats already keeps the one it has. It closes as any dialog does (`dialog.close()`, a form of `method="dialog"`, Escape when modal), and what was added to it goes with it. What it holds scrolls in an element of its own (`dotab-float__body`), never in the dialog itself, whose handles reach over its edge.
+- **`FloatWindowHandle`** (interface): An open floating window.
+- **`FloatWindowOptions`** (interface): How a dialog floats.
 
 ### `src/locales/labels.ts`
 

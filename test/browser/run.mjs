@@ -4777,6 +4777,97 @@ const suites = {
       for (const { id, says, holds, saw } of answer?.found ?? []) rec.check(`viewer.firefox.${id}`, says, holds, saw);
     }
   },
+
+  /* ── A floating window ─────────────────────────────────────────────────────────────────── */
+  async floating() {
+    const show = async (size) => {
+      const page = await open('/', size);
+      const first = (await windows(page))[0].id;
+      await page.evaluate(`dt.openLauncher(${JSON.stringify(first)})`);
+      await page.waitFor('the launcher', '!!dt.menu()');
+      await page.evaluate("dt.choose('controls')");
+      await page.waitFor('the controls', `!!document.querySelector('[data-testid="controls-dialog-open"]')`);
+      return page;
+    };
+    const press = (page, name) => page.evaluate(`(() => { const b = document.querySelector('[data-testid="controls-${name}-open"]'); b.focus(); b.click(); })()`).then(() => page.frames());
+    const rect = (page, name) => page.evaluate(`(() => { const d = document.querySelector('.demo-${name}'); return d && dt.box(d); })()`);
+    const at = (page, name, part) => page.evaluate(`(() => { const r = document.querySelector('.demo-${name} ${part}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    const drag = async (page, [x, y], dx, dy) => {
+      await page.mouse('mousePressed', x, y);
+      await page.mouse('mouseMoved', x + dx / 2, y + dy / 2);
+      await page.mouse('mouseMoved', x + dx, y + dy);
+      await page.mouse('mouseReleased', x + dx, y + dy);
+      await page.frames();
+    };
+
+    const page = await show();
+    await press(page, 'dialog');
+    const opened = await rect(page, 'dialog');
+    rec.check('floating.middle', 'a dialog stands in the middle, as large as what it holds', near(opened.x * 2 + opened.w, 1440, 2) && near(opened.y * 2 + opened.h, 900, 2) && opened.h < 300, opened);
+    rec.check('floating.name', 'it is named by its bar', (await page.accessibleName(`document.querySelector('.demo-dialog')`)) === 'Close the count?');
+    rec.check('floating.modal', 'the page behind it is out of reach, and the keyboard is at the first control of what it holds', await page.evaluate(`document.querySelector('.demo-dialog').matches(':modal') && document.activeElement.textContent === 'Keep counting'`));
+    await page.shot('floating-dialog-dark');
+    await drag(page, await at(page, 'dialog', '.dotab-float__title'), -200, 100);
+    const moved = await rect(page, 'dialog');
+    rec.check('floating.moved', 'its bar moves it, and its size stays', moved.x === opened.x - 200 && moved.y === opened.y + 100 && moved.w === opened.w && moved.h === opened.h, [opened, moved]);
+    await drag(page, await at(page, 'dialog', '.dotab-float__title'), -3000, 3000);
+    const cornered = await rect(page, 'dialog');
+    rec.check('floating.inside', 'it stops at the edges of the page', cornered.x === 0 && cornered.y + cornered.h === 900, cornered);
+    await page.press('Escape');
+    await page.frames();
+    rec.check('floating.escape', 'Escape closes it and the keyboard goes back to the button that opened it', await page.evaluate(`!document.querySelector('.demo-dialog') && document.activeElement.dataset.testid === 'controls-dialog-open'`));
+
+    await press(page, 'beside');
+    const beside = await rect(page, 'beside');
+    rec.check('floating.corner', 'a window beside the page stands in its corner in the size it was given, and takes no focus', same(beside, { x: 1004, y: 524, w: 420, h: 360 }) && await page.evaluate(`document.activeElement.dataset.testid === 'controls-beside-open'`), beside);
+    await page.press('Escape');
+    await page.frames();
+    rec.check('floating.stays', 'Escape does not close it, and the page behind it is in use', await page.evaluate(`!!document.querySelector('.demo-beside') && !document.querySelector('.demo-beside').matches(':modal')`));
+    const sized = [];
+    for (const [edge, dx, dy, want] of [
+      ['.dotab-float__edge--n', 0, -40, { x: 1004, y: 484, w: 420, h: 400 }], ['.dotab-float__edge--w', -30, 0, { x: 974, y: 484, w: 450, h: 400 }],
+      ['.dotab-float__edge--nw', 30, 40, { x: 1004, y: 524, w: 420, h: 360 }], ['.dotab-float__edge--e', -50, 0, { x: 1004, y: 524, w: 370, h: 360 }],
+      ['.dotab-float__edge--s', 0, -50, { x: 1004, y: 524, w: 370, h: 310 }], ['.dotab-float__edge--ne', 20, -20, { x: 1004, y: 504, w: 390, h: 330 }],
+      ['.dotab-float__edge--sw', -20, 20, { x: 984, y: 504, w: 410, h: 350 }], ['.dotab-float__grip', -900, -900, { x: 984, y: 504, w: 320, h: 240 }],
+    ]) {
+      await drag(page, await at(page, 'beside', edge), dx, dy);
+      const now = await rect(page, 'beside');
+      if (!same(now, want)) sized.push([edge, now, want]);
+    }
+    rec.check('floating.edges', 'each edge and corner resizes it, the opposite one staying, down to 320 by 240', sized.length === 0, sized);
+    await page.evaluate(`document.querySelector('.demo-beside .dotab-float__grip').focus()`);
+    await page.press('ArrowLeft');
+    await page.press('ArrowDown', { shift: true });
+    await page.frames();
+    const keyed = await rect(page, 'beside');
+    rec.check('floating.keys', 'at the grip an arrow moves it and Shift with an arrow resizes it', same(keyed, { x: 968, y: 504, w: 320, h: 256 }), keyed);
+    await page.evaluate(`document.querySelector('.demo-beside .dotab-float__controls button').click()`);
+    await page.frames();
+    await press(page, 'beside');
+    rec.check('floating.kept', 'closed and opened again it stands where it was left', same(await rect(page, 'beside'), keyed), await rect(page, 'beside'));
+    await page.viewport(900, 600);
+    const pushed = await rect(page, 'beside');
+    await page.viewport(1440, 900);
+    rec.check('floating.shrunk', 'a smaller page pushes it inside, and it returns with a larger one', pushed.x === 580 && pushed.y === 344 && same(await rect(page, 'beside'), keyed), pushed);
+    await page.viewport(700, 900);
+    const narrow = await rect(page, 'beside');
+    await drag(page, await at(page, 'beside', '.dotab-float__title'), 0, -200);
+    rec.check('floating.narrow', 'on a narrow page it is as wide as the page and stays where it is, without a grip', narrow.x === 0 && narrow.w === 700 && same(await rect(page, 'beside'), narrow) && await page.evaluate(`document.querySelector('.demo-beside .dotab-float__grip').getClientRects().length === 0`), narrow);
+    await page.viewport(1440, 900);
+    await page.evaluate(`document.documentElement.dataset.theme = 'light'`);
+    await page.shot('floating-beside-light');
+    quiet(page, 'floating');
+    await page.close();
+
+    const finger = await show({ width: 1000, height: 800, touch: true });
+    await press(finger, 'beside');
+    const before = await rect(finger, 'beside');
+    const [x, y] = await at(finger, 'beside', '.dotab-float__title');
+    await finger.swipe([x, y], [x - 60, y - 40], [x - 120, y - 80]);
+    const after = await rect(finger, 'beside');
+    rec.check('floating.touch', 'a finger on the bar moves it', after.x === before.x - 120 && after.y === before.y - 80, [before, after]);
+    await finger.close();
+  },
 };
 
 const asked = process.argv.slice(2);

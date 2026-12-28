@@ -1,11 +1,15 @@
 import { useState } from 'react';
 
+import { FloatingWindow, type FloatPlace } from 'dotab';
+
 /**
  * Every control of the house look on one surface: what a program's own pages are built from so
  * that they match the desk around them.
  */
 export default function ControlsTab() {
   const [dialog, setDialog] = useState(false);
+  const [beside, setBeside] = useState(false);
+  const [place, setPlace] = useState<FloatPlace | null>(null);
   return (
     <div className="dotab-page">
       <header>
@@ -85,20 +89,32 @@ export default function ControlsTab() {
         </div>
         <p className="dotab-panel__hint">A dialog asks one thing and waits.</p>
         <button type="button" className="dotab-button" onClick={() => setDialog(true)} data-testid="controls-dialog-open">Open a dialog</button>
+        <p className="dotab-panel__hint">A window beside the page leaves it in use, and opens again where it was left.</p>
+        <button type="button" className="dotab-button" onClick={() => setBeside((open) => !open)} data-testid="controls-beside-open">A window beside the page</button>
       </section>
 
       {dialog && (
-        <div className="dotab-dialog__backdrop" role="presentation">
-          <div className="dotab-dialog" role="dialog" aria-modal="true" aria-labelledby="demo-dialog-title">
-            <h2 id="demo-dialog-title" className="dotab-dialog__title">Close the count?</h2>
+        <FloatingWindow modal title="Close the count?" onClose={() => setDialog(false)} className="demo-dialog">
+          <div className="demo-window">
             <p className="dotab-dialog__body">Aisle 4 has three shelves left uncounted.</p>
             <div className="dotab-dialog__actions">
-              <button type="button" className="dotab-button dotab-button--primary" autoFocus onClick={() => setDialog(false)}>Keep counting</button>
+              <button type="button" className="dotab-button dotab-button--primary" onClick={() => setDialog(false)}>Keep counting</button>
               <button type="button" className="dotab-button" onClick={() => setDialog(false)}>Close it</button>
             </div>
             <p className="dotab-dialog__hint">Nothing is lost either way.</p>
           </div>
-        </div>
+        </FloatingWindow>
+      )}
+      {beside && (
+        <FloatingWindow
+          title="Remarks" start="corner" size={{ width: 420, height: 360 }} place={place} onPlace={setPlace}
+          onClose={() => setBeside(false)} className="demo-beside"
+        >
+          <div className="demo-window">
+            <label className="dotab-field"><span className="dotab-field__label">Remark</span><input /></label>
+            {Array.from({ length: 24 }, (_, index) => <p key={index}>Shelf {index + 1}: counted.</p>)}
+          </div>
+        </FloatingWindow>
       )}
     </div>
   );
