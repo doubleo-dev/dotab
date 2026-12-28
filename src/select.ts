@@ -10,7 +10,7 @@
 import { placeMenu } from './core/placement.ts';
 import { typedLauncherEntry } from './core/typed.ts';
 
-/** A select taken over: `sync` shows what a script set in a way nothing tells of (`option.selected`), `release` gives it back. */
+/** A select taken over: `sync` shows it as it is now, which nothing in a page should need to ask for; `release` gives it back. */
 export interface OwnedSelect {
   sync(): void;
   release(): void;
@@ -82,11 +82,35 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   select.setAttribute('aria-hidden', 'true');
 
   let list: HTMLDivElement | null = null;
+  let watched: IntersectionObserver | null = null;
   let rows: { readonly option: HTMLOptionElement; readonly row: HTMLElement }[] = [];
   let active = -1;
   let typed = { letters: '', at: 0 };
+  // Whether the browser has just refused the choice, and the words that say so under the button.
+  let refused = false;
+  let said: HTMLElement | null = null;
+
+  /** An option set by a script is told by no event: its own setter tells of it. */
+  function watchOptions(): void {
+    const native = Object.getOwnPropertyDescriptor(HTMLOptionElement.prototype, 'selected')!;
+    for (const option of select.options) {
+      if (Object.hasOwn(option, 'selected')) continue;
+      Object.defineProperty(option, 'selected', {
+        configurable: true,
+        enumerable: true,
+        get: () => native.get!.call(option) as unknown,
+        set: (value: unknown) => {
+          native.set!.call(option, value);
+          sync();
+        },
+      });
+    }
+  }
 
   function sync(): void {
+    // Shown where the select is: one hidden, by itself or by a class, has no button in view.
+    const gone = getComputedStyle(select).display === 'none';
+    if (button.hidden !== gone) button.hidden = gone;
     const chosen = select.selectedOptions[0];
     // A space that does not break keeps the line's height where the choice has no words.
     const words = chosen?.label.trim() || '\u00a0';
@@ -95,11 +119,11 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     const labels = [...select.labels];
     labels.forEach((label, index) => { if (label.id === '') label.id = `${id}-label-${index}`; });
     const named = select.getAttribute('aria-labelledby') ?? labels.map((label) => label.id).join(' ');
-    const said = select.getAttribute('aria-label');
+    const called = select.getAttribute('aria-label');
     // The name, then the choice: a label that holds the select would otherwise read every option.
-    if (said !== null) button.setAttribute('aria-label', said);
+    if (called !== null) button.setAttribute('aria-label', called);
     else button.removeAttribute('aria-label');
-    if (said === null && named !== '') button.setAttribute('aria-labelledby', named);
+    if (called === null && named !== '') button.setAttribute('aria-labelledby', named);
     else button.removeAttribute('aria-labelledby');
     for (const name of ['title', 'aria-describedby', 'aria-invalid'] as const) {
       const value = select.getAttribute(name);
@@ -108,7 +132,7 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     }
     if (select.required) button.setAttribute('aria-required', 'true');
     else button.removeAttribute('aria-required');
-    if (button.disabled) close(false);
+    if (button.disabled || gone) close(false);
   }
 
   function mark(place: number, still = false): void {
@@ -124,13 +148,30 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     if (!still) row.scrollIntoView({ block: 'nearest' });
   }
 
-  function step(from: number, by: 1 | -1): void {
+  /** To the first option that may be chosen from `from` on; whether there is one. */
+  function step(from: number, by: 1 | -1): boolean {
     for (let place = from; place >= 0 && place < rows.length; place += by) {
       if (choosable(rows[place]!.option)) {
         mark(place);
-        return;
+        return true;
       }
     }
+    return false;
+  }
+
+  /** What a key of the list does to the option in hand; whether it is one. */
+  function walk(key: string): boolean {
+    const last = rows.length - 1;
+    // As many options as the list shows at once, less one that stays in view.
+    const page = () => Math.max(1, Math.floor((list?.clientHeight ?? 0) / Math.max(1, rows[0]?.row.offsetHeight ?? 1)) - 1);
+    if (key === 'ArrowDown' || key === 'ArrowRight') step(active + 1, 1);
+    else if (key === 'ArrowUp' || key === 'ArrowLeft') step(active - 1, -1);
+    else if (key === 'Home') step(0, 1);
+    else if (key === 'End') step(last, -1);
+    else if (key === 'PageDown') void (step(Math.min(active + page(), last), 1) || step(last, -1));
+    else if (key === 'PageUp') void (step(Math.max(active - page(), 0), -1) || step(0, 1));
+    else return false;
+    return true;
   }
 
   function draw(menu: HTMLDivElement): void {
@@ -177,7 +218,10 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   function open(): void {
     if (list !== null || button.disabled) return;
     closeOpen?.(false);
+    unsay();
     sync();
+    // A press of a finger gives a button the keyboard in no browser of a phone; the list goes with it.
+    if (document.activeElement !== button) button.focus({ preventScroll: true });
     const menu = document.createElement('div');
     menu.className = 'dotab-select__list';
     menu.id = `${id}-list`;
@@ -217,12 +261,18 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     document.addEventListener('scroll', onMoved, true);
     window.addEventListener('resize', onMoved);
     window.addEventListener('blur', onLeft);
+    // The button taken out of sight by what is no scroll: another tab in front, a fold closed.
+    watched = new IntersectionObserver((seen) => {
+      if (seen.at(-1)?.isIntersecting === false) close(false);
+    });
+    watched.observe(button);
   }
 
   function close(refocus: boolean): void {
     if (list === null) return;
     list.remove();
     list = null;
+    watched?.disconnect();
     rows = [];
     active = -1;
     typed = { letters: '', at: 0 };
@@ -241,6 +291,11 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     const option = rows[at]?.option;
     if (option === undefined || !choosable(option)) return;
     close(true);
+    take(option);
+  }
+
+  /** Makes an option the choice, and says so as the browser does. */
+  function take(option: HTMLOptionElement): void {
     if (option.selected) return;
     option.selected = true;
     sync();
@@ -256,6 +311,40 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   }
   function onLeft(): void {
     close(false);
+  }
+  /** The keyboard gone from the button: to another control, another tab, a dialog. */
+  function onBlur(): void {
+    close(false);
+    unsay();
+  }
+
+  /** The browser's refusal in the browser's words, under the button: its own bubble goes with the focus, which the button has. */
+  function say(words: string): void {
+    unsay();
+    if (words === '') return;
+    said = document.createElement('div');
+    said.className = 'dotab-select__said';
+    said.setAttribute('role', 'alert');
+    said.textContent = words;
+    const at = button.getBoundingClientRect();
+    (button.closest('dialog[open]') ?? document.body).append(said);
+    if (typeof said.showPopover === 'function') {
+      said.popover = 'manual';
+      said.showPopover();
+    }
+    const stands = placeMenu(at, { width: said.offsetWidth, height: said.offsetHeight }, { width: document.documentElement.clientWidth, height: window.innerHeight });
+    said.style.left = `${stands.left}px`;
+    said.style.top = `${stands.top}px`;
+    document.addEventListener('scroll', unsay, { capture: true, once: true });
+  }
+  function unsay(): void {
+    said?.remove();
+    said = null;
+  }
+  /** Refused, the select is given the keyboard at once where the browser reports it, and not where a script only asks. */
+  function onInvalid(): void {
+    refused = true;
+    setTimeout(() => { refused = false; });
   }
   /** Whether any of the button is in view: in the window, and in every box around it that cuts what stands out of it. */
   function inView(): boolean {
@@ -278,8 +367,13 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   }
 
   function onKeyDown(event: KeyboardEvent): void {
-    if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey) return;
+    if (event.isComposing || event.keyCode === 229) return;
     const { key } = event;
+    if (event.ctrlKey || event.metaKey) {
+      // Ctrl with an arrow, Home, End or a page scrolls what is behind an open list.
+      if (list !== null && /^(Arrow|Page|Home$|End$)/.test(key)) event.preventDefault();
+      return;
+    }
     const used = () => {
       event.preventDefault();
       event.stopPropagation();
@@ -298,17 +392,26 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
       event.preventDefault();
       return;
     }
+    if (list === null && letter) {
+      // As the browser's own does: the name typed is chosen without the list.
+      used();
+      typed = { letters: (event.timeStamp - typed.at <= TYPED_TOGETHER ? typed.letters : '') + key, at: event.timeStamp };
+      const all = [...select.options].filter((option) => !option.hidden);
+      const found = all[typedLauncherEntry(all.map((option) => (choosable(option) ? option.label : '')), all.findIndex((option) => option.selected), typed.letters)];
+      if (found !== undefined) take(found);
+      return;
+    }
     if (list === null) {
-      if (key !== 'ArrowDown' && key !== 'ArrowUp' && key !== 'Enter' && key !== ' ' && !letter) return;
+      const moves = /^(Arrow(Up|Down)|Page(Up|Down)|Home|End)$/.test(key);
+      if (!moves && key !== 'Enter' && key !== ' ') return;
       used();
       if (event.repeat) return;
       open();
-      if (!letter) return;
+      // Opened by a key that moves, the list has moved: the neighbour is in hand, as the browser's own chose it.
+      if (moves) walk(key);
+      return;
     }
-    if (key === 'ArrowDown') { used(); step(active + 1, 1); }
-    else if (key === 'ArrowUp') { used(); step(active - 1, -1); }
-    else if (key === 'Home') { used(); step(0, 1); }
-    else if (key === 'End') { used(); step(rows.length - 1, -1); }
+    if (walk(key)) used();
     else if (key === 'Escape') { used(); close(true); }
     else if (key === 'Tab') close(false);
     else if (key === 'Enter' || (key === ' ' && !letter)) {
@@ -330,7 +433,9 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     else close(true);
   }
   function onFocus(): void {
+    const words = refused ? select.validationMessage : '';
     button.focus();
+    if (words !== '') say(words);
   }
   function onReset(event: Event): void {
     // The form puts its fields back after its listeners have run.
@@ -340,6 +445,9 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   button.addEventListener('keydown', onKeyDown);
   button.addEventListener('keyup', onKeyUp);
   button.addEventListener('click', onClick);
+  button.addEventListener('blur', onBlur);
+  button.addEventListener('focus', sync);
+  select.addEventListener('invalid', onInvalid);
   select.addEventListener('focus', onFocus);
   select.addEventListener('input', sync);
   select.addEventListener('change', sync);
@@ -360,7 +468,22 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
   }
   Object.defineProperty(select, 'focus', { configurable: true, value: (options?: FocusOptions) => button.focus(options) });
 
+  // Of the list of options too: `select.options.selectedIndex`.
+  const indexed = Object.getOwnPropertyDescriptor(HTMLOptionsCollection.prototype, 'selectedIndex')!;
+  Object.defineProperty(select.options, 'selectedIndex', {
+    configurable: true,
+    get: () => indexed.get!.call(select.options) as unknown,
+    set: (value: unknown) => {
+      indexed.set!.call(select.options, value);
+      sync();
+    },
+  });
+  // Taken out of the page's flow, or put back, by a class or a rule: its size tells.
+  const sized = new ResizeObserver(sync);
+  sized.observe(select);
+
   const observer = new MutationObserver(() => {
+    watchOptions();
     sync();
     if (list === null) return;
     const kept = rows[active]?.option;
@@ -371,7 +494,7 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     else step(0, 1);
     place(list);
   });
-  observer.observe(select, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'required', 'label', 'hidden', 'selected', 'title', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-invalid'] });
+  observer.observe(select, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'required', 'label', 'hidden', 'class', 'style', 'selected', 'title', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-invalid'] });
   // A fieldset may switch its fields off.
   const fieldset = select.closest('fieldset');
   if (fieldset !== null) observer.observe(fieldset, { attributes: true, attributeFilter: ['disabled'] });
@@ -382,11 +505,16 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
       if (!owned.delete(select)) return;
       close(false);
       observer.disconnect();
+      sized.disconnect();
+      unsay();
       document.removeEventListener('reset', onReset);
       select.removeEventListener('focus', onFocus);
+      select.removeEventListener('invalid', onInvalid);
       select.removeEventListener('input', sync);
       select.removeEventListener('change', sync);
       for (const name of ['value', 'selectedIndex', 'focus']) Reflect.deleteProperty(select, name);
+      Reflect.deleteProperty(select.options, 'selectedIndex');
+      for (const option of select.options) Reflect.deleteProperty(option, 'selected');
       select.classList.remove(TAKEN);
       if (tabIndex === null) select.removeAttribute('tabindex');
       else select.setAttribute('tabindex', tabIndex);
@@ -398,6 +526,7 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     },
   };
   owned.set(select, handle);
+  watchOptions();
   sync();
   if (focused) button.focus({ preventScroll: true });
   return handle;

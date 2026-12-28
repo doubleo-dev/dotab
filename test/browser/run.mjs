@@ -149,13 +149,24 @@ const suites = {
     const chosen = await state();
     rec.check('selects.chooses', 'a press on an option chooses it: the select says input, then change', chosen.value === 'c' && chosen.shown === 'Cherry' && !chosen.open && chosen.focus && same(await heard(), ['input c', 'change c']), chosen);
 
-    await press('ArrowDown', 'Home', 'ArrowDown', 'ArrowDown');
+    await press('Enter', 'Home', 'ArrowDown', 'ArrowDown');
     const walked = await state();
     await press('Escape');
     const left = await state();
     rec.check('selects.keys', 'the arrows open and walk the list past a disabled option, and Escape leaves the value', walked.active === 'Cherry' && walked.value === 'c' && !left.open && left.focus && left.value === 'c' && same(await heard(), []), { walked, left });
     await press('Enter', 'End', 'Enter');
     rec.check('selects.enter', 'Enter opens and chooses, and submits nothing', (await state()).value === 'd' && same(await heard(), ['input d', 'change d']), await state());
+    // On the closed control a name is chosen at once, and an arrow opens the list on the neighbour.
+    await page.evaluate("kind.value = 'a'");
+    await press('c');
+    const typedClosed = await state();
+    await press('ArrowDown');
+    const below = await state();
+    await press('Enter', 'ArrowUp');
+    const over = await state();
+    await press('Escape');
+    rec.check('selects.closed-keys', 'closed, a letter chooses by the name without the list, and ArrowDown and ArrowUp open it with the neighbour in hand',
+      typedClosed.value === 'c' && !typedClosed.open && below.open && below.active === 'Damson 26' && over.active === 'Cherry' && over.value === 'd' && same(await heard(), ['input c', 'change c', 'input d', 'change d']), { typedClosed, below, over });
     await press(' ', 'a');
     const found = await state();
     await press('Tab');
@@ -170,6 +181,24 @@ const suites = {
     await page.evaluate("kind.options[1].textContent = 'Apricot'; kind.append(new Option('Elder', 'e'))");
     await page.frames();
     const renamed = await state();
+    const ways = await page.evaluate(`(() => { const out = [];
+      kind.options[3].selected = true; out.push(button().textContent);
+      kind.selectedIndex = 4; out.push(button().textContent);
+      kind.options.selectedIndex = 1; out.push(button().textContent);
+      return out; })()`);
+    await page.evaluate("(() => { const o = new Option('Fig', 'f'); kind.append(o); o.selected = true; })()");
+    await page.frames();
+    ways.push(await page.evaluate('button().textContent'));
+    await page.evaluate("kind.lastChild.remove(); kind.value = 'a'");
+    rec.check('selects.every-way', 'the button follows option.selected, selectedIndex on the select and on its options, and an option added and chosen', same(ways, ['Cherry', 'Damson 26', 'Apricot', 'Fig']), ways);
+    const views = [];
+    for (const [what, undo] of [['kind.hidden = true', 'kind.hidden = false'], ["kind.style.display = 'none'", "kind.style.display = ''"]]) {
+      await page.evaluate(what); await page.frames(); await page.frames();
+      views.push(await page.evaluate('button().checkVisibility()'));
+      await page.evaluate(undo); await page.frames(); await page.frames();
+      views.push(await page.evaluate('button().checkVisibility()'));
+    }
+    rec.check('selects.hidden', 'a select hidden has no button in view, and has it again', same(views, [false, true, false, true]), views);
     await page.evaluate('kind.focus()');
     const focused = await state();
     await page.evaluate('kind.disabled = true');
@@ -181,9 +210,30 @@ const suites = {
       set.shown === 'Apple' && renamed.shown === 'Apricot' && focused.focus && off && (await state()).shown === 'Choose', { set, renamed, focused, off, now: await state() });
     await page.evaluate("document.querySelector('#host [type=submit]').click()");
     await page.frames();
-    const refused = await state();
+    const refused = { ...await state(), said: await page.evaluate("(() => { const s = document.querySelector('.dotab-select__said'); return s && { words: s.textContent === kind.validationMessage && s.textContent !== '', under: Math.abs(dt.box(s).y - dt.box(button()).y - dt.box(button()).h) <= 6 }; })()") };
     await page.evaluate("kind.value = 'c'; document.querySelector('#host [type=submit]').click()");
-    rec.check('selects.form', 'the form is refused while the choice is missing, the keyboard on it, and sent with it', refused.focus && same(await heard(), ['submit c']), refused);
+    rec.check('selects.form', 'the form is refused while the choice is missing, the keyboard on it and the browser\'s words under it, and sent with it', refused.focus && refused.said?.words && refused.said.under && same(await heard(), ['submit c']), refused);
+
+    // A long list: pages, and nothing behind it moves by any key.
+    await page.evaluate("(() => { const long = document.createElement('select'); long.id = 'long'; for (let n = 0; n < 60; n += 1) long.append(new Option('No ' + n, n)); const tall = document.createElement('div'); tall.id = 'tall'; tall.style.cssText = 'height: 120px; overflow: auto'; const room = document.createElement('div'); room.style.height = '900px'; tall.append(long, room); host.append(tall); })()");
+    await page.frames();
+    await page.evaluate("document.querySelector('#long').nextSibling.focus()");
+    await press('Enter', 'PageDown');
+    const rowAt = () => page.evaluate("Number(list().querySelector('[data-active]').dataset.value)");
+    const down = await rowAt();
+    await press('PageDown', 'PageUp');
+    const back = await rowAt();
+    await press('ArrowRight', 'ArrowLeft');
+    await page.evaluate("for (const key of ['PageDown', 'End', 'ArrowDown']) document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true }))");
+    rec.check('selects.pages', 'PageDown and PageUp go by a page of options, and no key moves what is behind the list', down > 3 && back === down && await page.evaluate("document.querySelector('#tall').scrollTop === 0 && !!list()"), { down, back });
+    await page.evaluate("document.querySelector('#tall').style.display = 'none'");
+    await page.frames(); await page.frames();
+    rec.check('selects.out-of-sight', 'a button taken out of sight takes its list along', await page.evaluate('!list()'));
+    await page.evaluate("document.querySelector('#tall').style.display = ''; document.querySelector('#long').nextSibling.focus()");
+    await press('Enter');
+    await page.evaluate("document.querySelector('#host [type=submit]').focus()");
+    rec.check('selects.blur', 'the keyboard gone elsewhere closes the list', await page.evaluate('!list()'));
+    await page.evaluate("document.querySelector('#tall').remove()");
 
     // Near the foot of the page, in a dialog that cuts what stands out of it.
     await page.evaluate(`(() => { const d = document.createElement('dialog'); d.id = 'cut'; d.style.cssText = 'position: fixed; margin: 0; left: 500px; top: auto; bottom: 10px; width: 220px; height: 60px; overflow: hidden'; document.body.append(d); d.append(document.querySelector('#host form')); window.stopDialog = dotabSelect.ownSelects(d); d.showModal(); })()`);

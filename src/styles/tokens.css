@@ -203,5 +203,6 @@
 @media (pointer: coarse) {
   :root {
     --dotab-window-header-height: 30px;
+    --dotab-list-row: 31px;
   }
 }

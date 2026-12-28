@@ -385,7 +385,9 @@ closeSelectList();                           // for a press the page does not he
 
 In React, `<OwnSelect value={…} onChange={…}>` takes what a `<select>` takes. The list opens by a press,
 Enter, Space or an arrow; the arrows, Home, End and a typed name move in it, Enter chooses, Escape, Tab
-and a press elsewhere leave the choice as it was. Only a script that sets `option.selected` itself calls `sync()`.
+and a press elsewhere leave the choice as it was. A script sets
+the select as ever, in whatever way, and the button follows. On the closed control an arrow, Home, End or a page opens the
+list with that neighbour in hand, and a typed name is chosen at once. It prints as its value alone.
 `data-enter="leave"` on a select leaves Enter on the closed control to the program (an editor saved by Enter).
 
 ### Without React

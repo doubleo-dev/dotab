@@ -20,7 +20,9 @@ Added or changed:
 - a sheet of its own, `dotab/styles/select.css`, which `dotab/styles.css` holds
 - dotab's own selects (the file viewer's zoom, the link control, `TopBarSelect`, `LocaleSwitch`) are drawn so
 - `--dotab-list-type` (13px) and `--dotab-list-row` (27px): the type and the least row of every list that opens. The type
-  was 14 pixels, a row 29 in a menu and 31 in the launcher; under a finger a row is as it was
+  was 14 pixels, a row 29 in a menu and 31 in the launcher; under a finger no row is lower than it was: 31
+  pixels at least, 40 where it was 40 (a launcher of two levels, the menus of a desk with narrow headings), and 40 in a dropdown
+- `typedLauncherEntry` is exported from `dotab/core`: where typed letters lead in a list of names
 
 For a program built on dotab:
 
@@ -32,7 +34,7 @@ For a program built on dotab:
 - a sheet that styles its selects styles `.dotab-select__button` with them, and gives `.dotab-select` a width it gave as a share
 - a program that saves by Enter on a select says `data-enter="leave"` on it: Enter then opens nothing and reaches the
   program's listeners, its target the button
-- a script that chooses by `option.selected = true` calls `sync()`; `select.value` and `selectedIndex` need nothing
+- a script sets the select as it always did (`value`, `selectedIndex`, `option.selected`, new options): the button follows
 - a program that wants the lists as they were sets the two tokens to `14px` and `29px`
 
 ## 4.10.0 (2026-12-28)

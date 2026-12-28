@@ -36,6 +36,9 @@
   border-radius: var(--dotab-radius);
   cursor: pointer;
 }
+.dotab-select__button[hidden] {
+  display: none;
+}
 .dotab-select__button::after {
   content: '';
   flex: none;
@@ -83,6 +86,24 @@
   border-radius: var(--dotab-radius);
   box-shadow: var(--dotab-shadow-menu);
 }
+/* The browser's words for a choice that is missing. */
+.dotab-select__said {
+  position: fixed;
+  inset: auto;
+  z-index: 60;
+  box-sizing: border-box;
+  max-width: min(20rem, calc(100vw - 8px));
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  font-family: var(--dotab-font-sans);
+  font-size: var(--dotab-list-type);
+  line-height: 1.35;
+  color: var(--dotab-text);
+  background: var(--dotab-bg-raised);
+  border: 1px solid var(--dotab-danger);
+  border-radius: var(--dotab-radius);
+  box-shadow: var(--dotab-shadow-menu);
+}
 .dotab-select__option {
   display: flex;
   align-items: center;
@@ -125,13 +146,18 @@
   }
 }
 @media print {
+  /* Its value alone, whatever a program's own sheet draws the button with. */
   .dotab-select__list,
-  .dotab-select__button::after {
+  .dotab-select__said,
+  .dotab-select > .dotab-select__button::after {
     display: none;
   }
-  .dotab-select__button {
+  .dotab-select > .dotab-select__button {
     padding: 0;
+    color: inherit;
     background: none;
     border: 0;
+    outline: none;
+    opacity: 1;
   }
 }
