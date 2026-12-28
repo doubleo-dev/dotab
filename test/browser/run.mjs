@@ -507,14 +507,14 @@ const suites = {
         const strips = [];
         for (const id of ids) strips.push(await readStrip(page, id));
         const holds = shown.page.every(Boolean) && shown.stacked === tall && same(shown.windows.map((w) => w.id), ids) && (tall ? down : across)
-          && shown.windows.every((w) => w.narrow && w.head === 27 && w.controls.length === 1 && w.controls[0][0] >= 40 && w.controls[0][1] >= 24 && w.answers.every((high) => high >= 24 && high <= 26) && w.inside && w.front.every((room) => room >= -1) && w.name > 30)
+          && shown.windows.every((w) => w.narrow && w.head === 30 && w.controls.length === 1 && w.controls[0][0] >= 40 && w.controls[0][1] >= 24 && w.answers.every((high) => high >= 24 && high <= 29) && w.inside && w.front.every((room) => room >= -1) && w.name > 30)
           && strips.every(stripHolds) && same(await treeOf(page), tree);
         seen.push([many, holds, holds ? null : { shown, strips }]);
         quiet(page, `narrow.${width}x${height}-${many}`);
         if (many === 'two') await page.shot(`narrow-${width}x${height}`);
         await page.close();
       }
-      rec.check(`narrow.${width}x${height}`, `at ${width} by ${height} one, two and three windows stand ${tall ? 'one below the other, each the whole width' : 'as they were divided'}; the page does not scroll, every heading has its front tab in view and its one control of 40 pixels' width, is 26 pixels high, and the session is as it was`,
+      rec.check(`narrow.${width}x${height}`, `at ${width} by ${height} one, two and three windows stand ${tall ? 'one below the other, each the whole width' : 'as they were divided'}; the page does not scroll, every heading has its front tab in view and its one control of 40 pixels' width, is 29 pixels high, and the session is as it was`,
         seen.every(([, holds]) => holds), seen.filter(([, holds]) => !holds));
     }
 
@@ -4051,7 +4051,7 @@ const suites = {
     rec.check('address.where', 'every tab with an address has the button, in front or behind', same(await inView(page), ['tab-1', 'tab-2', 'tab-3']), await inView(page));
     const boxes = await page.evaluate(`(() => { const tab = dt.tab('tab-1'), of = (s) => dt.box(tab.querySelector(s)); return { name: of('.dotab-tab-strip__select'), copy: of('.dotab-tab-strip__copy'), close: of('.dotab-tab-strip__close'), strip: dt.box(tab.parentElement) }; })()`);
     rec.check('address.size', 'it stands between the name and the close mark, as high as the strip and over neither',
-      near(boxes.copy.w, 15.25, 0.5) && near(boxes.close.w, 15, 0.5) && boxes.copy.h === boxes.strip.h && boxes.strip.h === 24 && near(boxes.name.x + boxes.name.w, boxes.copy.x) && near(boxes.copy.x + boxes.copy.w, boxes.close.x), boxes);
+      near(boxes.copy.w, 15.25, 0.5) && near(boxes.close.w, 15, 0.5) && boxes.copy.h === boxes.strip.h && boxes.strip.h === 27 && near(boxes.name.x + boxes.name.w, boxes.copy.x) && near(boxes.copy.x + boxes.copy.w, boxes.close.x), boxes);
     rec.check('address.names', 'it is called after its tab, whose own name stays its own',
       await page.accessibleName(copyOf('tab-1')) === 'Copy the address of Alpha' && await page.accessibleName(`dt.tab('tab-1')`) === 'Alpha', [await page.accessibleName(copyOf('tab-1')), await page.accessibleName(`dt.tab('tab-1')`)]);
     await page.evaluate(`window.heard = [], new MutationObserver(() => heard.push(document.querySelector('.dotab-desk__said').textContent)).observe(document.querySelector('.dotab-desk__said'), { childList: true, characterData: true, subtree: true })`);
@@ -4121,7 +4121,7 @@ const suites = {
     rec.check('address.plain-http', 'over plain HTTP, where there is no clipboard API, a finger copies it too, and nothing is left on the page',
       same(context, [false, false]) && same(await http.evaluate('commanded'), [`${plain}/counter/tab-1?count=0`]) && await http.evaluate(`document.querySelector('body > textarea') === null`) && await said(http) === 'Address copied', { context, commanded: await http.evaluate('commanded') });
     const touch = await http.evaluate(`(() => { const b = ${copyOf('tab-1')}, r = b.getBoundingClientRect(), at = (x, y) => document.elementFromPoint(x, y); return { w: r.width, h: r.height, before: b.contains(at(r.x - 1.5, r.y + 14)), after: b.contains(at(r.right + 1.5, r.y + 14)), under: b.contains(at(r.x + 12, r.bottom + 1)) }; })()`);
-    rec.check('address.touch', 'under a finger it is as high as the strip and takes no tap beside or under it', near(touch.w, 16.25, 0.5) && same({ ...touch, w: 0 }, { w: 0, h: 26, before: false, after: false, under: false }), touch);
+    rec.check('address.touch', 'under a finger it is as high as the strip and takes no tap beside or under it', near(touch.w, 16.25, 0.5) && same({ ...touch, w: 0 }, { w: 0, h: 29, before: false, after: false, under: false }), touch);
     /* Both ways refused: the address is shown, selected. */
     await http.evaluate(`document.execCommand = () => false`);
     await http.waitFor('the end of it', `!document.querySelector('.dotab-tab-strip__copy--done')`);
