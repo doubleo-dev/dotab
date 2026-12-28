@@ -9,7 +9,9 @@ Opening a program shows one window filling the content area, with a tab strip al
 Every tab strip ends with a **"+" launcher** listing the surfaces on offer, under the program's
 headings; a program that hands the desk a `launcher` of its own lists its own entries there
 instead (its projects, say), under their groups, and opens what is chosen itself, told the window
-whose launcher was used. The same menu is drawn inside a window in exactly two places: the lone
+whose launcher was used. An entry that is a list may bring its items (`children`), which stand under
+it, set in, as a group named by it. In the menu the arrows, Home and End move, and a typed letter goes
+to the next entry that begins with it. The same menu is drawn inside a window in exactly two places: the lone
 window of an empty desk, and a window just split open and not yet given a tab.
 
 Windows split right or down from their own controls, resize by dragging the divider between two

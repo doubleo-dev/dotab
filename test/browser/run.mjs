@@ -1905,6 +1905,94 @@ const suites = {
     await page.close();
   },
 
+  /* ── A launcher of two levels ──────────────────────────────────────────────────────────── */
+  async nested() {
+    const shape = `(m) => { const box = (e) => e.getBoundingClientRect(); const r = box(m); const all = dt.all('.dotab-launcher__entry', m); const group = m.querySelector('.dotab-launcher__children'); return {
+      order: all.map((e) => e.dataset.entryId), role: group?.getAttribute('role') ?? null,
+      named: group ? document.getElementById(group.getAttribute('aria-labelledby'))?.textContent ?? null : null,
+      under: group ? dt.all('.dotab-launcher__entry', group).map((e) => e.dataset.entryId) : [],
+      set: group ? Math.round(box(group.querySelector('.dotab-launcher__entry')).left - box(all[0]).left) : 0,
+      heights: all.map((e) => Math.round(box(e).height)), inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+      wide: all.every((e) => box(e).right <= r.right + 0.5) && m.scrollWidth <= m.clientWidth, line: group ? getComputedStyle(group).borderLeftStyle : null }; }`;
+    const plus = `document.querySelector('.dotab-launcher__toggle')`;
+    const menu = `document.querySelector('body > .dotab-launcher__menu')`;
+    const at = (page) => page.evaluate('document.activeElement?.dataset?.entryId ?? null');
+    const openByKey = async (page) => {
+      await page.evaluate(`${plus}.focus()`);
+      await page.press('Enter');
+      await page.waitFor('the menu', `!!${menu}`);
+      await page.frames();
+    };
+    const order = ['projects', 'alpha', 'chogyeok', 'long', 'calculator', 'archive'];
+    const page = await open('/?launcher=nested');
+    await openByKey(page);
+    const drawn = await page.evaluate(`(${shape})(${menu})`);
+    rec.check('nested.drawn', "an entry's children stand under it, set in, in a group named by it, before the entry that follows it", same(drawn.order, order) && drawn.role === 'group' && drawn.named === 'Projects' && same(drawn.under, ['alpha', 'chogyeok', 'long']) && drawn.set >= 16 && drawn.line === 'solid' && drawn.inside && drawn.wide, drawn);
+    const walked = [await at(page)];
+    for (let step = 0; step < order.length; step += 1) {
+      await page.press('ArrowDown');
+      walked.push(await at(page));
+    }
+    await page.press('End');
+    const end = await at(page);
+    await page.press('ArrowUp');
+    await page.press('ArrowUp');
+    const up = await at(page);
+    await page.press('Home');
+    rec.check('nested.arrows', 'the arrows, Home and End walk both levels in the order seen, round the ends', same(walked, [...order, 'projects']) && end === 'archive' && up === 'long' && await at(page) === 'projects', { walked, end, up });
+    const type = async (key, more = {}) => {
+      await page.evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true, cancelable: true, ...${JSON.stringify(more)} }))`);
+      return at(page);
+    };
+    const pause = () => page.evaluate('new Promise((done) => setTimeout(done, 750))');
+    const letters = [await type('a'), await type('a'), await type('a')];
+    await pause();
+    const hangul = await type('ㅊ');
+    await pause();
+    const word = [await type('a'), await type('s')];
+    await pause();
+    const left = [await type('c', { isComposing: true }), await type('ArrowDown', { isComposing: true }), await type('c', { ctrlKey: true })];
+    rec.check('nested.letters', 'a typed letter goes to the next entry of either level that begins with it, a Hangul consonant to its syllable, letters typed together to the entry they begin; a composition and a command are left alone',
+      same(letters, ['alpha', 'long', 'archive']) && hangul === 'chogyeok' && same(word, ['long', 'long']) && same(left, ['long', 'long', 'long']), { letters, hangul, word, left });
+    await page.press('Escape', { composed: true });
+    const kept = await page.evaluate(`!!${menu}`);
+    await page.press('Escape');
+    rec.check('nested.escape', 'the Escape of a composition leaves the menu open, any other closes it and gives the focus back', kept && await page.settles(`!${menu} && document.activeElement === ${plus}`), kept);
+    await openByKey(page);
+    await page.evaluate(`${menu}.querySelector('[data-entry-id="chogyeok"]').click()`);
+    await page.frames();
+    const [first] = await windows(page);
+    rec.check('nested.choose', 'a child chosen is handed to the program as any entry is', same(await page.evaluate('demoLog.chosen.map((c) => ({ ...c }))'), [{ id: 'chogyeok', windowId: first.id }]));
+    await page.evaluate(`document.querySelector('.dotab-window[data-window-id="${first.id}"] [aria-label="Split right"]').click()`);
+    await page.frames();
+    await page.evaluate(`${plus}.click()`);
+    await page.waitFor('the menu', `!!${menu}`);
+    const inline = await page.evaluate(`(${shape})(document.querySelector('.dotab-window__empty .dotab-launcher__menu'))`);
+    const twice = await page.evaluate(`(() => { const ids = dt.all('.dotab-launcher__menu [id]').map((e) => e.id); return { ids: ids.length, own: new Set(ids).size }; })()`);
+    rec.check('nested.inline', 'an empty window lists the same two levels, and two launchers drawn at once share no id', same(inline.order, order) && inline.named === 'Projects' && inline.role === 'group' && inline.wide && twice.ids === 2 && twice.own === 2, { inline, twice });
+    quiet(page, 'nested');
+    await page.close();
+
+    for (const size of [{ width: 320, height: 640, touch: true }, { width: 320, height: 150, touch: true }, { width: 1000, height: 150 }]) {
+      const small = await open('/?launcher=nested', size);
+      await openByKey(small);
+      const seen = await small.evaluate(`(${shape})(${menu})`);
+      await small.press('End');
+      const last = await small.evaluate(`(() => { const e = document.activeElement.getBoundingClientRect(); const m = ${menu}.getBoundingClientRect(); return e.top >= m.top - 1 && e.bottom <= m.bottom + 1; })()`);
+      rec.check(`nested.small-${size.width}x${size.height}`, 'the menu stays inside a small screen, scrolls to its last entry, cuts a very long name, and under a finger every entry is 40 pixels high', seen.inside && seen.wide && last && seen.heights.every((h) => h >= (size.touch ? 40 : 28)), { seen, last });
+      quiet(small, `nested.small-${size.width}x${size.height}`);
+      await small.close();
+    }
+
+    // A program without children: no class, no element and no id of the second level.
+    const flat = await open('/?launcher=documents', { width: 600, height: 600, touch: true });
+    await openByKey(flat);
+    const plain = await flat.evaluate(`({ nested: ${menu}.className, children: dt.all('.dotab-launcher__children', ${menu}).length, ids: dt.all('.dotab-launcher__label[id]', ${menu}).length, heights: dt.all('.dotab-launcher__entry', ${menu}).map((e) => Math.round(e.getBoundingClientRect().height)) })`);
+    rec.check('nested.none', 'a launcher without children is drawn as before, under a finger too', plain.nested === 'dotab-launcher__menu dotab-launcher__menu--entries' && plain.children === 0 && plain.ids === 0 && plain.heights.every((h) => h < 48), plain);
+    quiet(flat, 'nested.none');
+    await flat.close();
+  },
+
   /* ── A launcher of the program's own entries ───────────────────────────────────────────── */
   async entries() {
     const toggleOf = (windowId) => `document.querySelector('.dotab-window[data-window-id="${windowId}"] .dotab-launcher__toggle')`;

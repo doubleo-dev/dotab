@@ -231,6 +231,7 @@ export default function App() {
  * lists none, `?launcher=many` forty, for the checks of a long list, and `?launcher=counting` one
  * entry that says how many times the entries have been read, for the checks of when they are;
  * `?launcher=throwing` has `entries()` throw and `?launcher=refusing` has `onChoose` throw;
+ * `?launcher=nested` lists a list with its items under it, between other entries;
  * `?launcher=ragged` gives good rows among rows that cannot be drawn.
  */
 const offerNothing = (): boolean => false;
@@ -253,6 +254,18 @@ function demoEntries(kind: string): readonly LauncherEntry[] {
       null,
       { id: 'unlabelled' },
       { id: 'second', label: 'Second good row', group: 'Rows' },
+    ] as unknown as readonly LauncherEntry[];
+  }
+  if (kind === 'nested') {
+    // A list with its items under it, one with a very long name.
+    return [
+      { id: 'projects', label: 'Projects', glyph: 'PR', children: [
+        { id: 'alpha', label: 'Alpha', detail: 'The first project', glyph: 'P' },
+        { id: 'chogyeok', label: '초격차26-1', detail: '2026년 초격차 스타트업 프로젝트', glyph: 'P' },
+        { id: 'long', label: `Assembly ${'of a very long name '.repeat(12)}`, detail: 'A second line '.repeat(20), glyph: 'P' },
+      ] },
+      { id: 'calculator', label: 'Calculator', glyph: 'CA' },
+      { id: 'archive', label: 'Archive', glyph: 'AR' },
     ] as unknown as readonly LauncherEntry[];
   }
   if (kind === 'counting') return [{ id: 'counted', label: 'Counted', detail: `read ${demoLog.reads}` }];

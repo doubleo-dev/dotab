@@ -66,6 +66,12 @@ export interface LauncherEntry {
   readonly glyph?: string;
   /** The heading the entry is listed under; the entries of one group sit together, in the order given. */
   readonly group?: string;
+  /**
+   * The entry's own items, such as the projects of a list of projects: drawn under it, set in, as a
+   * group named by it, and chosen as it is. One level: the `children` and the `group` of a child are
+   * not read.
+   */
+  readonly children?: readonly LauncherEntry[];
 }
 
 /**
@@ -97,13 +103,70 @@ export interface LauncherOptions {
  */
 export function drawableLauncherEntries(listed: unknown): { readonly entries: readonly LauncherEntry[]; readonly dropped: number } {
   if (!Array.isArray(listed)) return { entries: [], dropped: 0 };
-  const text = (value: unknown, optional: boolean) => typeof value === 'string' || (optional && value === undefined);
-  const entries = (listed as unknown[]).filter((row): row is LauncherEntry => {
-    if (typeof row !== 'object' || row === null) return false;
-    const { id, label, detail, glyph, group } = row as Record<string, unknown>;
-    return text(id, false) && text(label, false) && text(detail, true) && text(glyph, true) && text(group, true);
-  });
-  return entries.length === listed.length ? { entries: listed as LauncherEntry[], dropped: 0 } : { entries, dropped: listed.length - entries.length };
+  let dropped = 0;
+  let changed = false;
+  const entries: LauncherEntry[] = [];
+  for (const row of listed as unknown[]) {
+    if (!isLauncherEntry(row)) {
+      dropped += 1;
+      continue;
+    }
+    const given: unknown = row.children;
+    if (given === undefined) {
+      entries.push(row);
+      continue;
+    }
+    // A bad child costs that child; `children` that is no array counts as one, and its entry stands.
+    const children = Array.isArray(given) ? (given as unknown[]).filter(isLauncherEntry) : [];
+    const bad = Array.isArray(given) ? given.length - children.length : 1;
+    if (bad === 0) entries.push(row);
+    else {
+      entries.push({ ...row, children });
+      changed = true;
+      dropped += bad;
+    }
+  }
+  return dropped === 0 && !changed ? { entries: listed as LauncherEntry[], dropped: 0 } : { entries, dropped };
+}
+
+function isLauncherEntry(row: unknown): row is LauncherEntry {
+  if (typeof row !== 'object' || row === null) return false;
+  const { id, label, detail, glyph, group } = row as Record<string, unknown>;
+  const text = (value: unknown) => typeof value === 'string';
+  const optional = (value: unknown) => value === undefined || text(value);
+  return text(id) && text(label) && optional(detail) && optional(glyph) && optional(group);
+}
+
+/** The initial consonants of the Hangul syllables, in their order, as a keyboard types them. */
+const HANGUL_INITIALS = '\u3131\u3132\u3134\u3137\u3138\u3139\u3141\u3142\u3143\u3145\u3146\u3147\u3148\u3149\u314a\u314b\u314c\u314d\u314e';
+
+/** Whether `typed` stands for `letter`: the same letter in any case, or the consonant a Hangul syllable begins with. */
+function standsFor(typed: string, letter: string | undefined): boolean {
+  if (letter === undefined) return false;
+  if (typed.toLocaleLowerCase() === letter.toLocaleLowerCase()) return true;
+  const syllable = letter.charCodeAt(0) - 0xac00;
+  return syllable >= 0 && syllable < 11172 && HANGUL_INITIALS[Math.floor(syllable / 588)] === typed;
+}
+
+/**
+ * Where the letters typed in a launcher lead: the place in `labels` (in the order seen) of the next
+ * one that begins with them after `at`, the place that has the focus (-1 for none), round the end;
+ * -1 for no match. One letter, or the same one again and again, goes on to the next match; more
+ * letters keep the place they already match.
+ */
+export function typedLauncherEntry(labels: readonly string[], at: number, typed: string): number {
+  const letters = [...typed];
+  const [first] = letters;
+  if (first === undefined) return -1;
+  const again = letters.every((letter) => letter === first);
+  const sought = again ? [first] : letters;
+  const from = again ? at + 1 : Math.max(at, 0);
+  for (let step = 0; step < labels.length; step += 1) {
+    const place = (from + step) % labels.length;
+    const label = [...(labels[place] ?? '').trimStart()];
+    if (sought.every((letter, index) => standsFor(letter, label[index]))) return place;
+  }
+  return -1;
 }
 
 /** One heading of a launcher of entries and the entries under it; `null` for those under none. */

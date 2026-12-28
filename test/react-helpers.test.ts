@@ -16,6 +16,7 @@ import {
   tabElementIds,
   tabGlyph,
   tabNameOf,
+  typedLauncherEntry,
   type LauncherGroup,
   type TabTypeDefinition,
 } from '../src/react/types.ts';
@@ -285,5 +286,54 @@ describe('drawableLauncherEntries', () => {
 
   test('an answer that is no array gives no entry', () => {
     for (const answer of [null, undefined, 'entries', { id: 'a', label: 'A' }]) assert.deepEqual(drawableLauncherEntries(answer), { entries: [], dropped: 0 });
+  });
+});
+
+describe('the children of a launcher entry', () => {
+  const child = { id: 'c', label: 'C' };
+
+  test('an entry whose children can all be drawn is handed on as it is', () => {
+    const listed = [{ id: 'a', label: 'A', children: [child] }, { id: 'b', label: 'B', children: [] }];
+    const { entries, dropped } = drawableLauncherEntries(listed);
+    assert.equal(entries, listed);
+    assert.equal(dropped, 0);
+  });
+
+  test('a bad child costs that child, and children that are no list count as one; the entry stands', () => {
+    const { entries, dropped } = drawableLauncherEntries([
+      { id: 'a', label: 'A', children: [null, child, { id: 7, label: 'x' }] },
+      { id: 'b', label: 'B', children: 'none' },
+      { id: 'd', label: 'D' },
+    ]);
+    assert.deepEqual(entries, [{ id: 'a', label: 'A', children: [child] }, { id: 'b', label: 'B', children: [] }, { id: 'd', label: 'D' }]);
+    assert.equal(dropped, 3);
+  });
+});
+
+describe('typedLauncherEntry', () => {
+  const labels = ['사업 목록', '초격차26-1', '수요맞춤형', 'Calculator', 'archive', 'Assembly', ' apple'];
+
+  test('one letter goes to the next entry that begins with it, in any case, round the end', () => {
+    assert.equal(typedLauncherEntry(labels, -1, 'a'), 4);
+    assert.equal(typedLauncherEntry(labels, 4, 'A'), 5);
+    assert.equal(typedLauncherEntry(labels, 6, 'a'), 4);
+    assert.equal(typedLauncherEntry(labels, 0, 'z'), -1);
+    assert.equal(typedLauncherEntry([], -1, 'a'), -1);
+    assert.equal(typedLauncherEntry(labels, 2, ''), -1);
+  });
+
+  test('the same letter again goes on; other letters keep the place they match', () => {
+    assert.equal(typedLauncherEntry(labels, 4, 'aa'), 5);
+    assert.equal(typedLauncherEntry(labels, 4, 'as'), 5);
+    assert.equal(typedLauncherEntry(labels, 5, 'ass'), 5);
+    assert.equal(typedLauncherEntry(labels, 5, 'ax'), -1);
+  });
+
+  test('a Hangul consonant stands for the syllables it begins, a syllable for itself', () => {
+    assert.equal(typedLauncherEntry(labels, -1, 'ㅅ'), 0);
+    assert.equal(typedLauncherEntry(labels, 0, 'ㅅ'), 2);
+    assert.equal(typedLauncherEntry(labels, 0, 'ㅊㄱ'), 1);
+    assert.equal(typedLauncherEntry(labels, 0, '수'), 2);
+    assert.equal(typedLauncherEntry(labels, 0, 'ㅎ'), -1);
   });
 });

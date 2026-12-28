@@ -1,9 +1,15 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 import { placeMenu } from '../core/placement.ts';
 import { DEFAULT_EXTRA_LABELS, DEFAULT_LABELS, type DotabExtraLabels, type DotabLabels } from '../locales/labels.ts';
-import { launcherEntryGroups, launcherGroups, tabGlyph, type LauncherCategory, type LauncherEntry, type TabTypeDefinition } from './types.ts';
+import { launcherEntryGroups, launcherGroups, tabGlyph, typedLauncherEntry, type LauncherCategory, type LauncherEntry, type TabTypeDefinition } from './types.ts';
+
+/** Launchers made in this page: what keeps the ids of each its own, also over two desks (two React roots). */
+let launchersMade = 0;
+
+/** Letters typed no further apart than this (ms) are read together. */
+const TYPED_TOGETHER = 700;
 
 /** What the launcher takes: the types on offer, their headings, and what to do with a choice. */
 export interface TabLauncherProps {
@@ -56,7 +62,13 @@ export interface TabLauncherProps {
  *
  * Handed `entries`, it lists a program's own entries in place of the types, in the same menu and
  * worked the same way: under their group headings, each with its glyph and a muted second line,
- * and the `empty` words (a disabled entry) when there is none to list.
+ * and the `empty` words (a disabled entry) when there is none to list. An entry's `children` stand
+ * under it, set in, as a `group` named by its label; the arrows, Home and End walk both levels in the
+ * order seen.
+ *
+ * A typed letter goes to the next entry that begins with it, in either level, and letters typed
+ * together to the one that begins with them; a Hangul consonant stands for the syllables it begins.
+ * Keys of an input method's composition are left to it.
  */
 export function TabLauncher(props: TabLauncherProps) {
   const labels = { ...DEFAULT_LABELS, ...DEFAULT_EXTRA_LABELS, ...props.labels };
@@ -64,8 +76,13 @@ export function TabLauncher(props: TabLauncherProps) {
   // The program's entries as read when the menu opened, so the list holds still while it is open.
   const [listed, setListed] = useState<readonly LauncherEntry[]>([]);
   // A group of the menu is named by its heading for assistive technology: ids of the launcher's own.
-  const headingIds = useId();
-  const headingId = (index: number) => `${headingIds}-heading-${index}`;
+  const [ownId] = useState(() => {
+    launchersMade += 1;
+    return `dotab-launcher-${launchersMade}`;
+  });
+  // The letters typed last in the menu, and when.
+  const typed = useRef<{ letters: string; at: number }>({ letters: '', at: 0 });
+  const headingId = (index: number) => `${ownId}-heading-${index}`;
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; maxHeight?: number }>({ top: 0, left: 0 });
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -103,7 +120,8 @@ export function TabLauncher(props: TabLauncherProps) {
       setOpen(false);
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
+      // An Escape that ends a composition belongs to the input method.
+      if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
       if (menuRef.current?.contains(document.activeElement)) toggleRef.current?.focus();
       setOpen(false);
     }
@@ -137,6 +155,7 @@ export function TabLauncher(props: TabLauncherProps) {
   }
 
   function onMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     const entries = [...event.currentTarget.querySelectorAll<HTMLElement>('.dotab-launcher__entry')];
     const at = entries.indexOf(document.activeElement as HTMLElement);
     const go = (index: number) => {
@@ -151,14 +170,42 @@ export function TabLauncher(props: TabLauncherProps) {
       // Back to the "+", and Tab goes on from there rather than out of the page.
       toggleRef.current?.focus();
       setOpen(false);
+    } else if ([...event.key].length === 1 && event.key.trim() !== '' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const now = event.timeStamp;
+      const before = now - typed.current.at <= TYPED_TOGETHER ? typed.current.letters : '';
+      // A vowel of a Hangul keyboard only completes the syllable its consonant began.
+      const letters = /[\u314f-\u3163]/.test(event.key) ? before : before + event.key;
+      typed.current = { letters, at: now };
+      const labels = entries.map((entry) => entry.querySelector('.dotab-launcher__label')?.textContent ?? '');
+      const place = typedLauncherEntry(labels, at, letters);
+      if (letters !== before && place >= 0) go(place);
     }
   }
 
+  function entryButton(entry: LauncherEntry, labelId?: string) {
+    return (
+      <button
+        type="button"
+        role="menuitem"
+        className="dotab-launcher__entry"
+        data-entry-id={entry.id}
+        onClick={() => chooseEntry(entry)}
+      >
+        {entry.glyph !== undefined && entry.glyph !== '' && <span className="dotab-launcher__glyph" aria-hidden="true">{entry.glyph}</span>}
+        <span className="dotab-launcher__text">
+          <span id={labelId} className="dotab-launcher__label">{entry.label}</span>
+          {entry.detail !== undefined && entry.detail !== '' && <span className="dotab-launcher__detail">{entry.detail}</span>}
+        </span>
+      </button>
+    );
+  }
+
   const entries = props.entries === undefined ? null : props.inline ? props.entries() : listed;
+  const nested = entries?.some((entry) => (entry.children?.length ?? 0) > 0) ?? false;
   const menu = menuOpen && entries !== null ? (
     <div
       ref={menuRef}
-      className="dotab-launcher__menu dotab-launcher__menu--entries"
+      className={`dotab-launcher__menu dotab-launcher__menu--entries${nested ? ' dotab-launcher__menu--nested' : ''}`}
       role="menu"
       aria-label={labels.newTab}
       style={props.inline ? undefined : menuPosition}
@@ -178,23 +225,22 @@ export function TabLauncher(props: TabLauncherProps) {
           >
             {group.title !== null && <h3 id={headingId(index)} className="dotab-launcher__category-title">{group.title}</h3>}
             <ul className="dotab-launcher__list" role="none">
-              {group.entries.map((entry, at) => (
-                <li key={`${entry.id}\u0000${at}`} role="none">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="dotab-launcher__entry"
-                    data-entry-id={entry.id}
-                    onClick={() => chooseEntry(entry)}
-                  >
-                    {entry.glyph !== undefined && entry.glyph !== '' && <span className="dotab-launcher__glyph" aria-hidden="true">{entry.glyph}</span>}
-                    <span className="dotab-launcher__text">
-                      <span className="dotab-launcher__label">{entry.label}</span>
-                      {entry.detail !== undefined && entry.detail !== '' && <span className="dotab-launcher__detail">{entry.detail}</span>}
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {group.entries.map((entry, at) => {
+                const children = entry.children ?? [];
+                const labelId = children.length > 0 ? `${ownId}-entry-${index}-${at}` : undefined;
+                return (
+                  <li key={`${entry.id}\u0000${at}`} role="none">
+                    {entryButton(entry, labelId)}
+                    {children.length > 0 && (
+                      <ul className="dotab-launcher__children" role="group" aria-labelledby={labelId}>
+                        {children.map((child, place) => (
+                          <li key={`${child.id}\u0000${place}`} role="none">{entryButton(child)}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))
