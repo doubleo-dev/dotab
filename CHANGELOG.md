@@ -5,6 +5,23 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.9.0 (unreleased)
+
+A window's heading is three pixels higher.
+
+Added or changed:
+
+- a window's heading is 27 pixels high above its rule, 29 under a finger (4.5.0 to 4.8.0: 24 and 26):
+  `--dotab-window-header-height` is `28px`, `30px` under a finger, the rule counted. A tab, its two marks and
+  a narrow heading's one control are as high as the heading; a tab's name stays 13 pixels and stands in the middle
+  under the line along the tab's top; the controls of a wide heading stay 24 pixels high
+
+For a program built on dotab:
+
+- what it measured against a heading of 24 or 26 pixels it measures again: a tab's body begins 3 pixels lower and is
+  as much less high, in every window of a desk divided downwards
+- a program that sets `--dotab-window-header-height` itself keeps its own height
+
 ## 4.8.0 (2026-12-28)
 
 A program's own launcher may list the items of a list under it, and a typed letter finds an entry.
