@@ -10,9 +10,10 @@ and no patch was tagged. Each version is an annotated tag `v<version>` on `main`
 to 2.13.0 were given on 2026-12-25 to the history that stood; the package's own version field read
 0.1.0 until 2.16.0.
 
-## 5.0.1 (unreleased)
+## 5.0.1 (2026-12-29)
 
-A page with many dropdowns no longer stands still as they are drawn.
+A page with many dropdowns no longer stands still as they are drawn. A patch by the rule above: a program
+built on 5.0.0 takes it without a change of its own.
 
 Mended:
 
