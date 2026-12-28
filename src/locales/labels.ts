@@ -114,6 +114,9 @@ export interface DotabExtraLabels {
   readonly tabsHeld: string;
   readonly tabsFailed: string;
   readonly noTabsToRefresh: string;
+  /** The grip at a floating window's corner, which moves and resizes it by the keyboard too, and how. */
+  readonly floatGrip: string;
+  readonly floatGripHint: string;
   /**
    * The names a new link group is given, one for each of the eight tints in order (Amber, Cyan,
    * Violet, Lime, Rose, Slate, Teal, Coral in English). A group keeps the name it was given when
@@ -204,5 +207,7 @@ export const DEFAULT_EXTRA_LABELS: DotabExtraLabels = {
   tabsHeld: 'Left as they are, being edited: {count}.',
   tabsFailed: 'Could not be refreshed: {count}.',
   noTabsToRefresh: 'No tab to refresh.',
+  floatGrip: 'Place and size of the window',
+  floatGripHint: 'Drag to resize. Arrow keys move, Shift and an arrow key resizes',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

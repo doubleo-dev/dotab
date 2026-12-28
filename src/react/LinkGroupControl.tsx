@@ -5,6 +5,7 @@ import { canJoinLinkGroup } from '../core/linkGroups.ts';
 import { placeMenu, type MenuPlacement } from '../core/placement.ts';
 import type { LinkGroup } from '../core/session.ts';
 import { formatLabel } from '../locales/labels.ts';
+import { OwnSelect } from './OwnSelect.tsx';
 import { useDotabLabels, useDotabSettings } from './context.tsx';
 import { DeskMenu, type DeskMenuItem } from './DeskMenu.tsx';
 import { useTab } from './tab.tsx';
@@ -90,7 +91,7 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
           <span className="dotab-field__label">{labels.linkGroup}</span>
           {/* A group's option carries its id behind a prefix, so no id a stored session holds can
               be taken for "none" or for "new". */}
-          <select
+          <OwnSelect
             value={current ? `g:${current.id}` : ''}
             disabled={props.disabled}
             onChange={(event) => {
@@ -105,7 +106,7 @@ export function LinkGroupControl(props: LinkGroupControlProps) {
               <option key={group.id} value={`g:${group.id}`}>{group.name}</option>
             ))}
             <option value="+new">{labels.newLinkGroup}</option>
-          </select>
+          </OwnSelect>
         </label>
       )}
       {current && !renaming && (

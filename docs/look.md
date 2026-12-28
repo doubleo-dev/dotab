@@ -1,12 +1,13 @@
 # The look
 
-dotab's look is three stylesheets over one set of tokens. A program takes the whole look by
+dotab's look is four stylesheets over one set of tokens. A program takes the whole look by
 loading them and using their classes, and changes it in one place by setting tokens again.
 
 | Sheet | Import | What it styles |
 |---|---|---|
 | `tokens.css` | in `dotab/styles.css` | Nothing by itself: the custom properties everything else is drawn with. |
 | `shell.css` | in `dotab/styles.css` | The frame, the top bar, the desk, windows, tab strips, the launcher, link badges. |
+| `select.css` | in `dotab/styles.css` | The dropdown over a native select; a page of the file viewer alone loads it beside `viewer.css`. |
 | `controls.css` | in `dotab/styles.css` | What a surface is built from: pages, panels, forms, buttons, tables, badges, banners, a dialog. |
 | `base.css` | `dotab/styles/base.css` | The page itself: `body`, headings, tables, links, native controls. |
 
@@ -53,6 +54,7 @@ programs on one origin that keep the default share the choice.
 | `--dotab-accent-wash` | 8 % of the accent | 7 % | the focused window's heading |
 | `--dotab-on-accent` | `#011412` | the same | text set on the accent; a program that sets it sets it in both themes |
 | `--dotab-overlay` | 55 % black | 35 % ink | behind a dialog |
+| `--dotab-float-overlay` | 15 % black | 15 % ink | behind a modal floating window, whose page stays readable; `transparent` leaves it undimmed |
 | `--dotab-ok`, `--dotab-warn`, `--dotab-danger`, `--dotab-info` | `#3ecf8e`, `#e8b93f`, `#e85f5f`, `#5b9cf6` | `#137a39`, `#a84d08`, `#b91c1c`, `#2563c9` | states, and the ink of their badges and banners |
 | `--dotab-on-danger` | `#0a0d11` | `#ffffff` | text set on the danger colour: a destructive button |
 | `--dotab-ok-soft`, `--dotab-warn-soft`, `--dotab-danger-soft`, `--dotab-info-soft` | 10 % of each dark state colour | the same | a banner's ground |
@@ -61,6 +63,8 @@ programs on one origin that keep the default share the choice.
 | `--dotab-radius` | `4px` | | every corner |
 | `--dotab-topbar-height` | `48px` | | the top bar |
 | `--dotab-divider-thickness` | `6px` | | the divider, and so the gap, between two windows |
+| `--dotab-list-type` | `13px` | | the type of every list that opens: a menu, the launcher, a dropdown |
+| `--dotab-list-row` | `27px` | | the least height of a row of one; `31px` under a finger (`pointer: coarse`), where a dropdown's list, a launcher of two levels and the menus of a desk with narrow headings have 40 |
 | `--dotab-window-header-height` | `28px` | | a window's header, its rule counted: the least height it is drawn at; `30px` under a finger (`pointer: coarse`) |
 | `--dotab-tab-name-size` | `13px` | | a tab's name, a little under the page's own text; the floor below, in `em`, goes with it (104 pixels) |
 | `--dotab-tab-name-floor` | `8em` | | what a tab's name keeps in a full strip, in the tab's own type (eight Hangul letters, about twelve Latin ones): a shorter name stays whole, a longer one is cut no shorter; keep it under 28 characters' width, where any name is cut |
@@ -209,6 +213,23 @@ keep the face's own spacing. Every small target of the chrome (a tab's close mar
 controls, the "+", the bar's selects and buttons) offers the pointer at least 24 by 24 pixels, and
 a window's heading stays within 34 pixels.
 
+
+### Touch as a mouse
+
+Under a finger (`pointer: coarse`) some parts are larger or reached further than with a mouse: a window's heading, the rows of
+the lists, the menus of narrow headings, the dividers, the link control's dot and pen, a floating window's grip, the file viewer's
+bar; and the launcher's keys are not drawn. A program that wants one design for both says so on the document's root:
+
+```html
+<html data-dotab-touch="same">
+```
+
+Nothing of dotab's look or reach hangs on the pointer then. It is said on the root of every document that draws a part of dotab, the
+page in a file viewer's frame too, also where the frame stands in a floating window. It belongs in the markup: it is read as a
+page is drawn, and a list that is open while a script sets it stands a few pixels off until it is opened again. What a finger does stays: a pinch and a swipe
+over a file, a tap beside a mark that the browser gave to it, and a desk that does not turn while an on-screen keyboard takes its
+height.
+
 ## Print
 
 On paper the desk is the tab in front of the focused window and nothing else: the bar, the tab
@@ -289,6 +310,7 @@ last, the refresh: of the tabs in view (`RefreshTabsButton`), or of everything t
 | `dotab-banner`, `--ok`, `--info`, `--warn`, `--danger` | A message across a surface. |
 | `dotab-notice`, `__title`, `__list`, `__dismiss` | A notice above the desk that a person dismisses. |
 | `dotab-dialog__backdrop`, `dotab-dialog`, `__title`, `__body`, `__actions`, `__hint` | A dialog that asks one thing and waits. |
+| `dotab-float`, `--corner`, `__bar`, `__title`, `__controls`, `__body`, `__edge`, `__edge--n`, `__edge--ne`, `__edge--e`, `__edge--s`, `__edge--sw`, `__edge--w`, `__edge--nw`, `__grip` | A floating window: a `dialog` that `floatWindow` opened, which gives it the first class, the edges and the grip. The bar, the title of a `dotab-dialog` in it, or any element marked `data-float-bar`, moves it; the body is what scrolls, a column. It is not printed. `--dotab-float-width`, set by a program on the dialog, is the widest it is by its content. |
 | `dotab-pane-resizer`, `--horizontal` | A surface's own drag bar between a side column and its main area, drawn as the desk's divider is. |
 
 ```html
@@ -327,6 +349,7 @@ A program rarely writes these, but its own styles and its tests may name them.
 | `dotab-launcher`, `--inline`, `__toggle`, `__menu`, `__menu--entries`, `__menu--nested`, `__category`, `__category-title`, `__list`, `__children`, `__entry`, `__glyph`, `__label`, `__text`, `__detail`, `__key`, `__empty` | The "+" and its menu, which opens inside the viewport, towards the side that has room, and scrolls when it is taller than the room. Each heading's entries are a `group` named by the heading, and the lists between the menu and its entries carry `role="none"`. An entry carries `data-tab-type`, and at its end the key that chooses it (`__key`, a `kbd`, and `aria-keyshortcuts`), not drawn under a finger. A launcher of a program's own entries (`launcher` of the desk) is `__menu--entries`: each entry carries `data-entry-id`, its label and its muted second line (`__detail`) in `__text`, cut with an ellipsis, and an empty list shows `__empty`, a disabled entry. |
 | `dotab-note`, `__address` | The note beside a control that copied a tab's address, where no button in view says so; and the one that shows the address, selected, where it could not be copied. |
 | `dotab-menu`, `--roomy`, `__item`, `__item--separated`, `__glyph`, `__label` | A menu of the desk (the list of a window's tabs, a tab's, a window's): drawn over the page inside the viewport, its element carrying `data-menu` (`tabs`, `tab`, `window`, `link`) and each entry `data-menu-item`. On a desk with narrow headings it is `--roomy`: under a finger its entries are 40 pixels high. In a menu of choices the one in force is ticked and set at the house weight. |
+| `dotab-select`, `__native`, `__button`, `__shown`, `__said`, `__list`, `__group`, `__option` | A dropdown of dotab's own over a native select (`ownSelect`, `ownSelects`, `OwnSelect`). `dotab-select` holds the two in one cell: the select (`__native`), unseen, which gives the place and the size, and the button (`__button`) over it, which shows the choice (`__shown`). The open list (`__list`) stands in the page's top layer: each `__option` carries `data-value`, `aria-selected`, and `data-active` where the keyboard or the pointer is; a `__group` is an `optgroup`'s label. `__said` holds the browser's words for a choice that is missing. A sheet that gives a select a share of its room as width gives `dotab-select` that width too. |
 | `dotab-link-badge`, `--0`, `--1`, `--2`, `--3`, `--4`, `--5`, `--6`, `--7`, `--none` | A link group's colour as a round mark, by its palette entry: beside the group's name in the link control and its menu, where `--none`, an empty ring, is no group. Forced colours leave it its colour, inside a ring. A tab holds none, since it wears the colour itself (`dotab-tab-strip__tab--linked`), unless the settings ask for the dot. |
 | `dotab-link-control`, `--heading`, `--compact`, `--dot`, `__current`, `__dot`, `__pen`, `__rename`, `__button`, `__mark` | The control a surface joins, leaves, makes and renames groups with; `--heading`, compact, its label for a screen reader alone, when the window's heading draws it. In a narrow heading it is `--compact`: one button, 32 pixels wide whether the tab is linked or not, that shows the group's mark, or a link (`__mark`) where there is none, is named by the group ("Link group: Amber") and opens a menu of the same choices. There is no field for the group's name there: a group is renamed where the control is whole, by its pen (`__pen`), which puts the field (`__rename`) in the select's place until Enter or a press elsewhere, which keep the name, or Escape, which does not. `--dot`: one dot in the group's colour, a ring for none, that opens the groups and the pen as a menu. Under a finger it is reached 4 pixels above and below what is drawn, and `--dotab-link-dot-reach` to each side: 3 pixels, half the gap of a heading, unless a program with more room around it says how far (8 makes 40 pixels). |
 | `dotab-outside` | Around a part of dotab in an element of the program's own (`outside`), without a box of its own. |

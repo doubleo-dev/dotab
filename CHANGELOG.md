@@ -5,6 +5,83 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 5.0.0 (unreleased)
+
+A dropdown of dotab's own in place of the browser's, every list that opens a little denser, and a window that floats over
+the desk.
+
+### Touch as a mouse, for a program that asks
+
+Added:
+
+- `data-dotab-touch="same"` on the document's root (`<html>`): everything of dotab's is drawn and reached under a finger exactly
+  as with a mouse. No size, gap, reach or look hangs on the pointer then: a window's heading, the rows of every list, the menus of
+  narrow headings, the dividers, the link control's dot and pen, the marks of a tab, a floating window's grip, the file viewer's bar,
+  and the keys of the launcher, which are drawn there too
+
+For a program built on dotab:
+
+- one that sets nothing sees no difference: touch keeps its sizes
+- the attribute stands in the page before dotab is drawn (in the markup, say), and on the root of every document that holds a part of
+  dotab: the page in a file viewer's frame has a root of its own
+- what a finger does is as it was: a pinch and a swipe over a file, a tap the browser gave to the mark beside it, and the desk that
+  stands still while an on-screen keyboard takes its height
+- a rule of a program's own for touch is the program's to put under the switch
+
+### The dropdown and the lists
+
+Added or changed:
+
+- `ownSelect(select)` takes over a native `<select>` and answers `{ sync, release }`; `ownSelects(root)` every one under
+  `root`, those that come later included, and answers the way to stop; `closeSelectList()` closes the open list, for a
+  press the page does not hear (inside a frame). All three from `dotab/vanilla`. `OwnSelect` of `dotab/react` is a
+  `<select>` drawn so
+- the select stays in the document as the one truth: its value, form, validation, label, options, `input` and `change`.
+  It keeps its place and size, unseen and out of the tab order, with a button over it that opens a listbox in the top layer
+- a choice the form refuses is said in the browser's own words under the control, in the page's flow, until it is made
+- a sheet of its own, `dotab/styles/select.css`, which `dotab/styles.css` holds
+- dotab's own selects (the file viewer's zoom, the link control, `TopBarSelect`, `LocaleSwitch`) are drawn so
+- `--dotab-list-type` (13px) and `--dotab-list-row` (27px): the type and the least row of every list that opens. The type
+  was 14 pixels, a row 29 in a menu and 31 in the launcher; under a finger no row is lower than it was: 31
+  pixels at least, 40 where it was 40 (a launcher of two levels, the menus of a desk with narrow headings), and 40 in a dropdown
+- `typedLauncherEntry` is exported from `dotab/core`: where typed letters lead in a list of names
+
+For a program built on dotab:
+
+- its bar's `TopBarSelect` and `LocaleSwitch` and the link control are a `button.dotab-select__button` over the select: a
+  test that presses or focuses the select presses the button; one that sets its value goes on working
+- a page that loads the file viewer without `dotab/styles.css` loads `select.css` beside `viewer.css`
+- a select of the program's own stays the browser's until the program takes it over. A `multiple` one, and one inside
+  `[data-native-select]`, is left alone
+- a sheet that styles its selects styles `.dotab-select__button` with them, and gives `.dotab-select` a width it gave as a share
+- a program that saves by Enter on a select says `data-enter="leave"` on it: Enter then opens nothing and reaches the
+  program's listeners, its target the button
+- a script sets the select as it always did (`value`, `selectedIndex`, `option.selected`, new options): the button follows
+- a program that wants the lists as they were sets the two tokens to `14px` and `29px`
+
+### The floating window
+
+Added or changed:
+
+- `floatWindow(dialog, options)` (`dotab/vanilla`, `dotab/react`) opens a `<dialog>` as a floating window: moved by its bar,
+  resized from four edges and four corners by a mouse or a finger, and by the arrow keys (with Shift: resized) at
+  the grip in its corner; modal or beside the page; kept inside the page; full width and fixed at 767 pixels or less
+- `FloatingWindow` (`dotab/react`) is the component over it, with a bar, a title and a close mark
+- `moveFloat`, `resizeFloat`, `keepFloatInside`, `isFloatPlace`, `FLOAT_EDGES` and `FLOAT_MIN_SIZE` (`dotab/core`) are its arithmetic
+- the token `--dotab-float-overlay`, the dimming behind a modal one, the classes `dotab-float…` (`docs/look.md`), and two words in each language: `floatGrip`, `floatGripHint`
+
+For a program built on dotab:
+
+- nothing changes until it calls either. `dotab-dialog` and its backdrop are drawn as before where no `floatWindow` opened them
+- a dialog that scrolled itself needs an element inside that scrolls (`dotab-float__body`): a floating window does not clip
+- a `dotab-dialog` that is floated has no padding of its own (1.75rem and 2rem otherwise): its title lies along the edge as a bar,
+  and the room round the rest belongs to the element that scrolls
+- a floating window is not printed: what floats over a page is no part of it. A program that prints one says so
+  (`.dotab-float[open] { display: flex; }` in its own print sheet)
+- an element in the bar that only listens for clicks (a `span`, an element of the program's own) moves the window until it has
+  a control's role or `tabindex="0"`
+- a floating window has one more stop of the Tab key, its grip, after everything it holds
+
 ## 4.10.0 (2026-12-28)
 
 Each entry of a launcher may have a key, drawn at its end, that chooses it.

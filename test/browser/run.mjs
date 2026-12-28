@@ -108,6 +108,334 @@ const suites = {
     await page.close();
   },
 
+  /* ── A dropdown of dotab's own ─────────────────────────────────────────────────────────── */
+  async selects() {
+    const page = await open();
+    await page.evaluate(`(() => {
+      const host = document.createElement('div');
+      host.id = 'host';
+      host.style.cssText = 'position: fixed; left: 300px; top: 300px; z-index: 30; background: var(--dotab-bg)';
+      host.innerHTML = '<form><label>Kind <select name="kind" required><option value="">Choose</option><option value="a">Apple</option><option value="b" disabled>Banana</option><optgroup label="Others"><option value="c">Cherry</option><option value="d">Damson 26</option></optgroup></select></label><button type="submit">Save</button><button type="reset">Reset</button></form>';
+      document.body.append(host);
+      window.heard = [];
+      host.addEventListener('change', (e) => heard.push('change ' + e.target.value));
+      host.addEventListener('input', (e) => heard.push('input ' + e.target.value));
+      host.firstChild.addEventListener('submit', (e) => { e.preventDefault(); heard.push('submit ' + new FormData(e.target).get('kind')); });
+      window.stop = dotabSelect.ownSelects(host);
+      window.kind = host.querySelector('select');
+      window.button = () => host.querySelector('.dotab-select__button');
+      window.list = () => document.querySelector('.dotab-select__list');
+      window.state = () => ({ value: kind.value, shown: button().textContent, open: !!list(), active: list()?.querySelector('[data-active]')?.textContent ?? null, focus: document.activeElement === button() });
+    })()`);
+    const state = () => page.evaluate('state()');
+    const heard = () => page.evaluate('heard.splice(0)');
+    const press = async (...keys) => { for (const key of keys) await page.press(key); };
+    const middle = async (what) => { const at = await page.evaluate(`${what}.getBoundingClientRect().toJSON()`); return [at.x + at.width / 2, at.y + at.height / 2]; };
+    const click = async (what) => { const [x, y] = await middle(what); await page.mouse('mousePressed', x, y); await page.mouse('mouseReleased', x, y); };
+
+    const boxes = await page.evaluate('({ a: dt.box(kind), b: dt.box(button()), name: button().getAttribute("aria-labelledby") !== null })');
+    rec.check('selects.place', 'the button stands where the select was, with its size', same(boxes.a, boxes.b) && boxes.a.w > 40, boxes);
+    const narrow = await page.evaluate(`(() => { const row = document.createElement('div'); row.style.cssText = 'display: flex; width: 20px'; row.innerHTML = '<select><option>Apple pie</option></select>'; host.append(row); const alone = row.firstChild.getBoundingClientRect().width; const taken = dotabSelect.ownSelect(row.firstChild); const now = row.querySelector('button').getBoundingClientRect().width; taken.release(); row.remove(); return [alone, now]; })()`);
+    rec.check('selects.narrow', 'in a row with no room it is no narrower than the select was', near(narrow[0], narrow[1], 0.1) && narrow[0] > 40, narrow);
+    const named = await page.accessibleName('button()');
+    const names = [];
+    for (const change of ["window.words = kind.closest('label').firstChild; words.data = '\uc885\ub958 '", "words.after(Object.assign(document.createElement('span'), { id: 'mark', textContent: '*' }))", "document.querySelector('#mark').setAttribute('aria-hidden', 'true')",
+      "document.querySelector('#mark').removeAttribute('aria-hidden'); document.querySelector('#mark').hidden = true", "document.querySelector('#mark').hidden = false; document.querySelector('#mark').style.visibility = 'hidden'",
+      "document.querySelector('#mark').remove(); words.data = 'Kind '"]) {
+      await page.evaluate(`void (() => { ${change}; })()`);
+      await page.frames();
+      names.push(await page.accessibleName('button()'));
+    }
+    rec.check('selects.name-follows', "the name follows its label's words as they change, without what is hidden from a person", same(names, ['\uc885\ub958', '\uc885\ub958 *', '\uc885\ub958', '\uc885\ub958', '\uc885\ub958', 'Kind']), names);
+    const both = [];
+    for (const change of ["kind.id = 'kind'; document.querySelector('#host').append(Object.assign(document.createElement('label'), { id: 'far', htmlFor: 'kind', textContent: 'far' })); button().blur(); button().focus()", "document.querySelector('#far').firstChild.data = 'away'",
+      "kind.setAttribute('aria-label', 'Called')", "kind.setAttribute('aria-labelledby', 'far')", "kind.removeAttribute('aria-labelledby'); kind.removeAttribute('aria-label'); document.querySelector('#far').remove(); button().blur(); button().focus(); button().blur()"]) {
+      await page.evaluate(`void (() => { ${change}; })()`);
+      await page.frames();
+      both.push(await page.accessibleName('button()'));
+    }
+    rec.check('selects.name-of-two', 'a second label elsewhere is followed too, and aria-labelledby goes before aria-label', same(both, ['Kind far', 'Kind away', 'Called', 'away', 'Kind']), both);
+    rec.check('selects.name', "it is named by the select's label, and by nothing of its choice", named === 'Kind', named);
+    await click('button()');
+    const opened = await page.evaluate('({ ...state(), rows: dt.all("[role=option]", list()).map((o) => [o.textContent, o.getAttribute("aria-selected"), o.getAttribute("aria-disabled")]), under: dt.box(list()).y >= dt.box(button()).y + dt.box(button()).h - 1, expanded: button().getAttribute("aria-expanded") })');
+    rec.check('selects.opens', 'a press opens the list under it, with every option', opened.open && opened.under && opened.expanded === 'true' && opened.rows.length === 5 && same(opened.rows[2], ['Banana', 'false', 'true']), opened);
+    await page.shot('select-open');
+    await click('list().querySelector("[data-value=b]")');
+    rec.check('selects.disabled', 'a disabled option is not chosen', (await state()).open && (await state()).value === '', await state());
+    await click('list().querySelector("[data-value=c]")');
+    const chosen = await state();
+    rec.check('selects.chooses', 'a press on an option chooses it: the select says input, then change', chosen.value === 'c' && chosen.shown === 'Cherry' && !chosen.open && chosen.focus && same(await heard(), ['input c', 'change c']), chosen);
+
+    await press('Enter', 'Home', 'ArrowDown', 'ArrowDown');
+    const walked = await state();
+    await press('Escape');
+    const left = await state();
+    rec.check('selects.keys', 'the arrows open and walk the list past a disabled option, and Escape leaves the value', walked.active === 'Cherry' && walked.value === 'c' && !left.open && left.focus && left.value === 'c' && same(await heard(), []), { walked, left });
+    await press('Enter', 'End', 'Enter');
+    rec.check('selects.enter', 'Enter opens and chooses, and submits nothing', (await state()).value === 'd' && same(await heard(), ['input d', 'change d']), await state());
+    // On the closed control a name is chosen at once, and an arrow opens the list on the neighbour.
+    await page.evaluate("kind.value = 'a'");
+    await press('c');
+    const typedClosed = await state();
+    await press('ArrowDown');
+    const below = await state();
+    await press('Enter', 'ArrowUp');
+    const over = await state();
+    await press('Escape');
+    rec.check('selects.closed-keys', 'closed, a letter chooses by the name without the list, and ArrowDown and ArrowUp open it with the neighbour in hand',
+      typedClosed.value === 'c' && !typedClosed.open && below.open && below.active === 'Damson 26' && over.active === 'Cherry' && over.value === 'd' && same(await heard(), ['input c', 'change c', 'input d', 'change d']), { typedClosed, below, over });
+    await press(' ', 'a');
+    const found = await state();
+    await press('Tab');
+    const gone = await state();
+    rec.check('selects.typing', 'a letter finds an option by its name; Tab closes, chooses nothing and goes on', found.active === 'Apple' && !gone.open && !gone.focus && gone.value === 'd', { found, gone });
+    await click('button()');
+    await click('document.querySelector(".dotab-topbar")');
+    rec.check('selects.outside', 'a press outside closes it', !(await state()).open);
+
+    await page.evaluate("kind.value = 'a'");
+    const set = await state();
+    await page.evaluate("kind.options[1].textContent = 'Apricot'; kind.append(new Option('Elder', 'e'))");
+    await page.frames();
+    const renamed = await state();
+    const ways = await page.evaluate(`(() => { const out = [];
+      kind.options[3].selected = true; out.push(button().textContent);
+      kind.selectedIndex = 4; out.push(button().textContent);
+      kind.options.selectedIndex = 1; out.push(button().textContent);
+      return out; })()`);
+    await page.evaluate("(() => { const o = new Option('Fig', 'f'); kind.append(o); o.selected = true; })()");
+    await page.frames();
+    ways.push(await page.evaluate('button().textContent'));
+    await page.evaluate("kind.lastChild.remove(); kind.value = 'a'");
+    rec.check('selects.every-way', 'the button follows option.selected, selectedIndex on the select and on its options, and an option added and chosen', same(ways, ['Cherry', 'Damson 26', 'Apricot', 'Fig']), ways);
+    const views = [];
+    for (const [what, undo] of [['kind.hidden = true', 'kind.hidden = false'], ["kind.style.display = 'none'", "kind.style.display = ''"]]) {
+      await page.evaluate(what); await page.frames(); await page.frames();
+      views.push(await page.evaluate('button().checkVisibility()'));
+      await page.evaluate(undo); await page.frames(); await page.frames();
+      views.push(await page.evaluate('button().checkVisibility()'));
+    }
+    rec.check('selects.hidden', 'a select hidden has no button in view, and has it again', same(views, [false, true, false, true]), views);
+    await page.evaluate('kind.focus()');
+    const focused = await state();
+    await page.evaluate('kind.disabled = true');
+    await page.frames();
+    const off = await page.evaluate("(() => { const label = kind.closest('label'); label.classList.add('dotab-field'); const unseen = getComputedStyle(kind).opacity === '0'; label.classList.remove('dotab-field'); return button().disabled && unseen; })()");
+    await page.evaluate('kind.disabled = false; kind.form.reset()');
+    await sleep(50);
+    rec.check('selects.truth', 'what a script does to the select shows: its value, its options, its focus, its state, its form put back',
+      set.shown === 'Apple' && renamed.shown === 'Apricot' && focused.focus && off && (await state()).shown === 'Choose', { set, renamed, focused, off, now: await state() });
+    await page.evaluate("document.querySelector('#host [type=submit]').click()");
+    await page.frames();
+    const refused = { ...await state(), said: await page.evaluate("(() => { const s = document.querySelector('.dotab-select__said'); return s && { words: s.textContent === kind.validationMessage && s.textContent !== '', under: Math.abs(dt.box(s).y - dt.box(button()).y - dt.box(button()).h) <= 6 }; })()") };
+    const told = await page.evaluate("(() => { const s = document.querySelector('.dotab-select__said'), b = button(); return [b.getAttribute('aria-invalid'), (b.getAttribute('aria-describedby') ?? '').split(' ').includes(s.id), document.elementFromPoint(dt.box(s).x + 3, dt.box(s).y + 8)?.closest('button') === null]; })()");
+    const name = await page.accessibleName('button()');
+    const order = await page.evaluate(`(async () => {
+      const form = kind.form, words = () => document.querySelector('.dotab-select__said')?.textContent ?? null, out = [];
+      const prevented = []; form.addEventListener('invalid', (e) => setTimeout(() => prevented.push([e.target === kind ? 'kind' : e.target.id, e.defaultPrevented])), true);
+      const ask = async (what) => { prevented.length = 0; document.activeElement.blur(); what(); await new Promise((done) => setTimeout(done, 50)); out.push([JSON.stringify(prevented), document.activeElement === button() ? 'kind' : document.activeElement.id]); };
+      form.reset(); await new Promise((done) => setTimeout(done, 20));
+      await ask(() => form.checkValidity()); out.push(words());
+      const input = (id) => Object.assign(document.createElement('input'), { id, required: true });
+      form.append(input('after')); await ask(() => form.requestSubmit()); out.push(words() !== null);
+      form.reset(); await new Promise((done) => setTimeout(done, 20));
+      form.prepend(input('before')); await ask(() => form.requestSubmit()); out.push(words());
+      form.querySelectorAll('input').forEach((one) => one.remove()); form.requestSubmit();
+      return out; })()`);
+    rec.check('selects.refusal-order', "the browser's bubble is kept from the select: the first control refused has the keyboard, a field of the page before it is the browser's, and a mere question says nothing",
+      name === 'Kind' && !name.includes(await page.evaluate("(() => { const was = kind.value; kind.value = ''; const words = kind.validationMessage; kind.value = was; return words; })()")) && same(order, [['[["kind",true]]', ''], null, ['[["kind",true],["after",true]]', 'kind'], true, ['[["before",false],["kind",true],["after",false]]', 'before'], null]), { name, order });
+    await page.evaluate('button().focus()');
+    await press('c');
+    rec.check('selects.refusal', "a refused control is told as invalid and described by the words, which stand over nothing; a letter that chooses takes them away",
+      same(told, ['true', true, true]) && await page.evaluate("kind.value !== '' ? !document.querySelector('.dotab-select__said') && !button().hasAttribute('aria-invalid') && !button().hasAttribute('aria-describedby') : 'the letter chose nothing'") === true, told);
+    await page.evaluate("heard.length = 0; kind.value = 'c'; document.querySelector('#host [type=submit]').click()");
+    rec.check('selects.form', 'the form is refused while the choice is missing, the keyboard on it and the browser\'s words under it, and sent with it', refused.focus && refused.said?.words && refused.said.under && same(await heard(), ['submit c']), refused);
+
+    // A long list: pages, and nothing behind it moves by any key.
+    await page.evaluate("(() => { const long = document.createElement('select'); long.id = 'long'; for (let n = 0; n < 60; n += 1) long.append(new Option('No ' + n, n)); const tall = document.createElement('div'); tall.id = 'tall'; tall.style.cssText = 'height: 120px; overflow: auto'; const room = document.createElement('div'); room.style.height = '900px'; tall.append(long, room); host.append(tall); })()");
+    await page.frames();
+    await page.evaluate("document.querySelector('#long').nextSibling.focus()");
+    await press('Enter', 'PageDown');
+    const rowAt = () => page.evaluate("Number(list().querySelector('[data-active]').dataset.value)");
+    const down = await rowAt();
+    await press('PageDown', 'PageUp');
+    const back = await rowAt();
+    await press('ArrowRight', 'ArrowLeft');
+    await page.evaluate("for (const key of ['PageDown', 'End', 'ArrowDown']) document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true }))");
+    rec.check('selects.pages', 'PageDown and PageUp go by a page of options, and no key moves what is behind the list', down > 3 && back === down && await page.evaluate("document.querySelector('#tall').scrollTop === 0 && !!list()"), { down, back });
+    await press('Escape');
+    await page.evaluate("document.querySelector('#tall').scrollTop = 600");
+    await page.frames();
+    await press('ArrowDown');
+    await page.frames(); await page.frames();
+    rec.check('selects.back-in-view', 'scrolled away with the keyboard on it, a control comes into view as a key opens it', await page.evaluate("!!list() && document.querySelector('#tall').scrollTop < 60"));
+    await page.evaluate("document.querySelector('#tall').style.display = 'none'");
+    await page.frames(); await page.frames();
+    rec.check('selects.out-of-sight', 'a button taken out of sight takes its list along', await page.evaluate('!list()'));
+    await page.evaluate("document.querySelector('#tall').style.display = ''; document.querySelector('#long').nextSibling.focus()");
+    await press('Enter');
+    await page.evaluate("document.querySelector('#host [type=submit]').focus()");
+    rec.check('selects.blur', 'the keyboard gone elsewhere closes the list', await page.evaluate('!list()'));
+    await page.evaluate("document.querySelector('#tall').remove()");
+
+    // Near the foot of the page, in a dialog that cuts what stands out of it.
+    await page.evaluate(`(() => { const d = document.createElement('dialog'); d.id = 'cut'; d.style.cssText = 'position: fixed; margin: 0; left: 500px; top: auto; bottom: 10px; width: 220px; height: 60px; overflow: hidden'; document.body.append(d); d.append(document.querySelector('#host form')); window.stopDialog = dotabSelect.ownSelects(d); d.showModal(); })()`);
+    await page.frames();
+    await page.evaluate("window.button = () => document.querySelector('#cut .dotab-select__button')");
+    await click('button()');
+    const above = await page.evaluate('({ list: dt.box(list()), button: dt.box(button()), top: document.elementFromPoint(dt.box(list()).x + 20, dt.box(list()).y + 15)?.className })');
+    rec.check('selects.dialog', 'in a dialog the list is drawn over its edge, above the button where there is no room below', above.list.y + above.list.h <= above.button.y + 1 && above.top === 'dotab-select__option', above);
+    await press('Escape');
+    rec.check('selects.dialog-stays', 'Escape closes the list and not the dialog', await page.evaluate("!list() && document.querySelector('#cut').open"));
+    // A dialog whose content scrolls in a box of its own.
+    await page.evaluate("(() => { const d = document.querySelector('#cut'), box = document.createElement('div'), after = document.createElement('div'); d.style.height = '160px'; box.id = 'inner'; box.style.cssText = 'height: 100px; overflow: auto'; after.style.height = '600px'; box.append(d.querySelector('form'), after); d.append(box); })()");
+    await click('button()');
+    await page.evaluate("document.querySelector('#inner').scrollTop = 6");
+    await page.frames();
+    const followed = await page.evaluate("({ open: !!list(), gap: list() ? Math.min(Math.abs(list().getBoundingClientRect().top - button().getBoundingClientRect().bottom), Math.abs(list().getBoundingClientRect().bottom - button().getBoundingClientRect().top)) : null })");
+    await page.evaluate("document.querySelector('#inner').scrollTop = 400");
+    await page.frames();
+    rec.check('selects.inner-scroll', "in a box that scrolls the list goes with its button, and closes once the button is out of the box", followed.open && followed.gap <= 1 && await page.evaluate("!list() && document.querySelector('#cut').open"), followed);
+
+    // The box itself grown smaller, as with its window: no scroll says so.
+    await page.evaluate("document.querySelector('#inner').scrollTop = 0; heard.length = 0; window.was = kind.value");
+    await click('button()');
+    const reopened = await page.evaluate('!!list()');
+    await page.evaluate("document.querySelector('#inner').style.cssText = 'height: 0; overflow: hidden'; window.dispatchEvent(new Event('resize'))");
+    rec.check('selects.inner-size', 'a box that no longer shows the button closes the list too, and nothing was chosen', reopened && await page.evaluate("!list() && kind.value === was && heard.length === 0 && document.querySelector('#cut').matches(':modal')"));
+    await page.evaluate("document.querySelector('#inner').style.cssText = 'height: 100px; overflow: auto'");
+    await page.evaluate("document.querySelector('#inner').scrollTop = 0; kind.dataset.enter = 'leave'; window.enters = []; document.querySelector('#cut').addEventListener('keydown', (e) => { if (e.key === 'Enter') enters.push(e.target === button()); }); button().focus(); heard.length = 0; kind.value = 'a'");
+    await press('Enter');
+    const leftAlone = await page.evaluate("({ open: !!list(), enters })");
+    await press('ArrowDown', 'End', 'Enter');
+    rec.check('selects.enter-left', "with data-enter=\"leave\" Enter on the closed control opens nothing and reaches the program; on an option it chooses, and goes no further",
+      !leftAlone.open && same(leftAlone.enters, [true]) && await page.evaluate("!list() && kind.value === 'e' && enters.length === 1"), leftAlone);
+
+    // A part of the page drawn anew, again and again, its list open: nothing of it stays.
+    const left50 = await page.evaluate(`(async () => {
+      const counts = new Map(), undo = [];
+      for (const on of [document, window]) for (const [name, by] of [['addEventListener', 1], ['removeEventListener', -1]]) {
+        const native = on[name];
+        on[name] = function (type, ...rest) { counts.set(type, (counts.get(type) ?? 0) + by); return native.call(on, type, ...rest); };
+        undo.push(() => { on[name] = native; });
+      }
+      const region = document.createElement('div'); document.querySelector('#cut').append(region);
+      for (let turn = 0; turn < 50; turn += 1) {
+        region.innerHTML = '<select><option>1</option><option>2</option></select>';
+        await new Promise((done) => setTimeout(done));
+        region.querySelector('.dotab-select__button').click();
+        if (!list()) throw new Error('no list at ' + turn);
+      }
+      region.remove();
+      await new Promise((done) => setTimeout(done));
+      undo.forEach((one) => one());
+      return { lists: dt.all('.dotab-select__list').length, listeners: [...counts].filter(([, count]) => count !== 0) };
+    })()`);
+    rec.check('selects.redrawn', 'fifty redraws with the list open leave no list and no listener', left50.lists === 0 && same(left50.listeners, []), left50);
+
+    await page.evaluate('stop(); stopDialog()');
+    rec.check('selects.release', 'given back, the select is as it was', await page.evaluate("kind.parentElement.tagName === 'LABEL' && !kind.hasAttribute('tabindex') && !kind.hasAttribute('aria-hidden') && kind.className === '' && !document.querySelector('#cut .dotab-select')"));
+    const native = await page.evaluate("dt.all('select').filter((s) => !s.classList.contains('dotab-select__native') && s !== kind).length");
+    rec.check('selects.own', 'dotab draws no select of the browser itself', native === 0, native);
+    quiet(page, 'selects');
+    await page.close();
+  },
+
+  /* ── The rows of the lists under a finger ───────────────────────────────────────────────── */
+  async rows() {
+    const page = await chrome.newPage({ width: 1200, height: 900, touch: true });
+    await page.navigate(demo.base + '/');
+    const heights = (selector) => page.evaluate(`[...new Set(dt.all(${JSON.stringify(selector)}).map((row) => Math.round(row.getBoundingClientRect().height)))]`);
+    const [left] = await windows(page);
+    await page.evaluate(`dt.openLauncher(${JSON.stringify(left.id)})`);
+    await page.waitFor('the menu', 'dt.menu() !== null');
+    const launcher = await heights('.dotab-launcher__entry');
+    await page.press('Escape');
+    await page.evaluate(`document.querySelector('.dotab-window[data-window-id="${left.id}"] .dotab-window__drag-handle').click()`);
+    await page.waitFor("the window's menu", "!!document.querySelector('.dotab-menu')");
+    const menu = await heights('.dotab-menu__item');
+    await page.press('Escape');
+    await page.evaluate("document.querySelector('.dotab-topbar .dotab-select__button').click()");
+    const dropdown = await heights('.dotab-select__option');
+    rec.check('rows.touch', 'under a finger no row of a list is lower than it was: 31 in the launcher, 29 in a menu; 40 in a dropdown', Math.min(...launcher) >= 31 && Math.min(...menu) >= 29 && Math.min(...dropdown) >= 40, { launcher, menu, dropdown });
+    await page.close();
+  },
+
+  /* ── Touch as a mouse: data-dotab-touch="same" ─────────────────────────────────────────── */
+  async touch() {
+    // Every part of dotab's in view: its box, its type, what is drawn before and after it, and how far what can be pressed answers.
+    const READ = `(() => {
+      const two = (value) => Math.round(value * 100) / 100, out = [];
+      for (const e of document.querySelectorAll('[class*="dotab-"]')) {
+        if (!e.checkVisibility()) continue;
+        const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+        const line = [e.getAttribute('class'), two(r.x), two(r.y), two(r.width), two(r.height), s.fontSize, s.padding, s.gap, s.zIndex];
+        for (const part of ['::before', '::after']) {
+          const p = getComputedStyle(e, part);
+          if (p.content !== 'none') line.push(part, p.content, p.inset, p.width, p.height);
+        }
+        if (r.width > 0 && r.height > 0 && e.matches('button, select, input, [role="option"], [role="separator"], .dotab-divider, .dotab-tab-strip__tab, [class*="dotab-float__"]')) {
+          const x = r.x + r.width / 2, y = r.y + r.height / 2;
+          const walk = (dx, dy) => { let n = 0; while (n < 80 && e.contains(document.elementFromPoint(x + dx * n, y + dy * n))) n += 1; return n; };
+          line.push('reach', walk(-1, 0), walk(1, 0), walk(0, -1), walk(0, 1));
+        }
+        out.push(line.join(' '));
+      }
+      return out;
+    })()`;
+    const press = (selector) => async (page) => {
+      await page.waitFor(selector, `!!document.querySelector(${JSON.stringify(selector)})`);
+      await page.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+      await page.frames();
+    };
+    const plus = press('.dotab-launcher__toggle');
+    const inTwo = async (page) => { await act(page, (await windows(page))[0].id, 'Split right'); };
+    const floats = (name) => async (page) => {
+      await plus(page);
+      await page.evaluate("dt.choose('controls')");
+      await press(`[data-testid="controls-${name}-open"]`)(page);
+    };
+    // [the state, the page, its size, how it is reached, what of it touch draws otherwise without the switch]
+    const states = [
+      ['the desk', '/', { width: 1440, height: 900 }, async () => {}, 'dotab-window__header'],
+      ['the launcher', '/', { width: 1440, height: 900 }, plus, 'dotab-launcher__entry'],
+      ['a launcher of two levels', '/?launcher=nested', { width: 1440, height: 900 }, plus, 'dotab-launcher__entry'],
+      ['a dropdown', '/', { width: 1440, height: 900 }, press('.dotab-topbar .dotab-select__button'), 'dotab-select__option'],
+      ['narrow headings and dividers', '/?narrow=divide', { width: 1000, height: 800 }, inTwo, 'dotab-divider'],
+      ["a narrow heading's menu", '/?narrow=divide', { width: 500, height: 800 }, press('.dotab-window__drag-handle'), 'dotab-menu__item'],
+      ['the link control as a dot', '/vanilla.html?outside=dot', { width: 700, height: 640 }, async (page) => {
+        await plus(page);
+        await page.evaluate("dt.choose('counter')");
+        // Into a group of its own first, for the pen beside it.
+        await press('#link-place .dotab-link-control__dot')(page);
+        await page.evaluate("dt.all('.dotab-menu__item').at(-1).click()");
+        await page.frames();
+        await press('#link-place .dotab-link-control__dot')(page);
+      }, 'dotab-link-control__pen'],
+      ['a floating dialog', '/', { width: 1440, height: 900 }, floats('dialog'), 'dotab-float__grip'],
+      ['the file viewer', '/viewer.html', { width: 1000, height: 800 }, async (page) => { await page.waitFor('a page', "!!document.querySelector('.dotab-viewer__page canvas')"); }, 'dotab-viewer__button'],
+    ];
+    for (const [name, path, size, reach, part] of states) {
+      const seen = async (touch, same) => {
+        const page = await chrome.newPage({ ...size, touch });
+        await page.navigate(demo.base + path + (same ? `${path.includes('?') ? '&' : '?'}touch=same` : ''), path.startsWith('/viewer') ? '.dotab-viewer__bar' : undefined);
+        await page.waitFor('the page drawn', "!!document.querySelector('[class*=\"dotab-\"]')");
+        await reach(page);
+        await page.frames(); await page.frames();
+        const coarse = await page.evaluate("matchMedia('(pointer: coarse)').matches");
+        if (coarse !== touch) throw new Error(`the pointer is not what ${name} asked for`);
+        const read = await page.evaluate(READ);
+        await page.close();
+        return read;
+      };
+      const mouse = await seen(false, false), same = await seen(true, true), finger = await seen(true, false);
+      const other = (a, b) => a.map((line, at) => [line, b[at]]).filter(([one, two]) => one !== two);
+      rec.check(`touch.${name.replace(/[^a-z]+/g, '-')}`, `${name}: under a finger with the switch every part is drawn and reached as with a mouse; without it touch has its own (${part})`,
+        mouse.length > 0 && mouse.some((line) => line.includes(part)) && same.length === mouse.length && other(mouse, same).length === 0 && other(mouse, finger).length > 0,
+        { parts: mouse.length, off: other(mouse, same).slice(0, 4), lengths: [mouse.length, same.length, finger.length], finger: other(mouse, finger).length });
+    }
+  },
+
   /* ── The launcher's keys ───────────────────────────────────────────────────────────────── */
   async keys() {
     const read = (page, root = 'document') => page.evaluate(`dt.all('.dotab-launcher__entry', ${root}).map((e) => [e.dataset.entryId ?? e.dataset.tabType, e.querySelector('.dotab-launcher__key')?.textContent ?? null, e.getAttribute('aria-keyshortcuts')])`);
@@ -895,8 +1223,8 @@ const suites = {
       await page.waitFor('the menu', `!!document.querySelector('.dotab-menu[data-menu="window"]')`);
       const plainMenu = await menuItems(page);
       const divider = await page.evaluate(`getComputedStyle(document.querySelector('.dotab-divider'), '::before').content`);
-      rec.check(`narrow.off-${width}${touch ? '-touch' : ''}`, `a desk without the option has four controls in a window of ${width === 600 ? 'some 230' : 'some 380'} pixels${touch ? ', under a finger too' : ''}, its glyphs, menu entries of 28 pixels and a divider that is its bar`,
-        plainLook.windows.every((w) => !w.narrow && w.controls.length === 4 && w.head < 40) && (await readStrip(page, 'win-1')).glyphs === 3 && plainMenu.every((item) => item.h === 28) && plainMenu[0].id === 'swap:win-2' && divider === 'none', { plainLook, plainMenu, divider });
+      rec.check(`narrow.off-${width}${touch ? '-touch' : ''}`, `a desk without the option has four controls in a window of ${width === 600 ? 'some 230' : 'some 380'} pixels${touch ? ', under a finger too' : ''}, its glyphs, menu entries of ${touch ? 31 : 27} pixels and a divider that is its bar`,
+        plainLook.windows.every((w) => !w.narrow && w.controls.length === 4 && w.head < 40) && (await readStrip(page, 'win-1')).glyphs === 3 && plainMenu.every((item) => item.h === (touch ? 31 : 27)) && plainMenu[0].id === 'swap:win-2' && divider === 'none', { plainLook, plainMenu, divider });
       await page.close();
     }
 
@@ -942,13 +1270,13 @@ const suites = {
     await keys.viewport(600, 800);
     const smallButton = await keys.evaluate('document.activeElement.className');
     await keys.viewport(1100, 800);
-    const whole = await keys.evaluate(`document.activeElement.nodeName`);
-    rec.check('narrow.focus-link', 'and from the link control to its small button and back', smallButton === 'dotab-link-control__button' && whole === 'SELECT', { smallButton, whole });
+    const whole = await keys.evaluate(`document.activeElement.matches('.dotab-window__link .dotab-select__button')`);
+    rec.check('narrow.focus-link', 'and from the link control to its small button and back', smallButton === 'dotab-link-control__button' && whole, { smallButton, whole });
     // A menu open while the screen widens closes, and gives the keyboard back to what stands for its opener.
     const reopened = [];
     for (const [open_, menu, expected] of [
       [handleOf('win-1'), 'window', `document.activeElement === ${handleOf('win-1')}`],
-      [`document.querySelector('.dotab-link-control__button')`, 'link', `document.activeElement.nodeName === 'SELECT'`],
+      [`document.querySelector('.dotab-link-control__button')`, 'link', `document.activeElement.matches('.dotab-window__link .dotab-select__button')`],
       [`document.querySelector('.dotab-tab-bar__list')`, 'tabs', `document.activeElement.matches('[role="tab"], .dotab-tab-bar__list')`],
     ]) {
       await keys.viewport(600, 800);
@@ -2102,7 +2430,7 @@ const suites = {
       const seen = await small.evaluate(`(${shape})(${menu})`);
       await small.press('End');
       const last = await small.evaluate(`(() => { const e = document.activeElement.getBoundingClientRect(); const m = ${menu}.getBoundingClientRect(); return e.top >= m.top - 1 && e.bottom <= m.bottom + 1; })()`);
-      rec.check(`nested.small-${size.width}x${size.height}`, 'the menu stays inside a small screen, scrolls to its last entry, cuts a very long name, and under a finger every entry is 40 pixels high', seen.inside && seen.wide && last && seen.heights.every((h) => h >= (size.touch ? 40 : 28)), { seen, last });
+      rec.check(`nested.small-${size.width}x${size.height}`, 'the menu stays inside a small screen, scrolls to its last entry, cuts a very long name, and under a finger every entry is 40 pixels high', seen.inside && seen.wide && last && seen.heights.every((h) => h >= (size.touch ? 40 : 27)), { seen, last });
       quiet(small, `nested.small-${size.width}x${size.height}`);
       await small.close();
     }
@@ -3201,7 +3529,7 @@ const suites = {
     const roleSelect = `document.querySelector('.dotab-topbar__item select')`;
     const languageSelect = `document.querySelector('.dotab-locale-switch select')`;
     await page.viewport(1440, 900);
-    const wideNames = { role: await page.accessibleName(roleSelect), language: await page.accessibleName(languageSelect) };
+    const wideNames = { role: await page.accessibleName(`${roleSelect}.parentElement.querySelector('.dotab-select__button')`), language: await page.accessibleName(`${languageSelect}.parentElement.querySelector('.dotab-select__button')`) };
     await page.viewport(480, 900);
     const bar = await page.evaluate(`(() => {
       const bar = document.querySelector('.dotab-topbar');
@@ -3214,7 +3542,7 @@ const suites = {
       bar.items.some((item) => item.y >= brand.y + brand.h) && bar.items.every(inside) && bar.bar.x + bar.bar.w <= bar.inner[0]
         && bar.content.y === bar.bar.y + bar.bar.h && bar.content.y + bar.content.h === bar.inner[1] && bar.scroll[0] <= bar.inner[0] && bar.scroll[1] <= bar.inner[1], bar);
     const label = await page.evaluate(`(() => { const label = document.querySelector('.dotab-topbar__item .dotab-topbar__label'); return { ...dt.box(label), display: getComputedStyle(label).display }; })()`);
-    const narrowNames = { role: await page.accessibleName(roleSelect), language: await page.accessibleName(languageSelect) };
+    const narrowNames = { role: await page.accessibleName(`${roleSelect}.parentElement.querySelector('.dotab-select__button')`), language: await page.accessibleName(`${languageSelect}.parentElement.querySelector('.dotab-select__button')`) };
     rec.check('collapse.labels-named', "where the bar is narrow a picker's label goes from sight but not from a screen reader: its select keeps the name it has where the bar is wide, and the language select is named Language at both widths",
       label.display !== 'none' && label.w <= 1 && label.h <= 1 && wideNames.role?.toLowerCase() === 'role' && narrowNames.role === wideNames.role
         && wideNames.language === 'Language' && narrowNames.language === 'Language', { label, wideNames, narrowNames });
@@ -4776,6 +5104,333 @@ const suites = {
       rec.check('viewer.firefox.ran', 'the checks ran in Firefox', /Firefox/.test(answer?.browser ?? ''), answer?.browser);
       for (const { id, says, holds, saw } of answer?.found ?? []) rec.check(`viewer.firefox.${id}`, says, holds, saw);
     }
+  },
+
+  /* ── A floating window ─────────────────────────────────────────────────────────────────── */
+  async floating() {
+    const show = async (size, path = '/') => {
+      const page = await open(path, size);
+      const first = (await windows(page))[0].id;
+      await page.evaluate(`dt.openLauncher(${JSON.stringify(first)})`);
+      await page.waitFor('the launcher', '!!dt.menu()');
+      await page.evaluate("dt.choose('controls')");
+      await page.waitFor('the controls', `!!document.querySelector('[data-testid="controls-dialog-open"]')`);
+      return page;
+    };
+    const press = (page, name) => page.evaluate(`(() => { const b = document.querySelector('[data-testid="controls-${name}-open"]'); b.focus(); b.click(); })()`).then(() => page.frames());
+    const rect = (page, name) => page.evaluate(`(() => { const d = document.querySelector('.demo-${name}'); return d && dt.box(d); })()`);
+    // A corner is pressed in the outer 8 pixels of its box, which is an L.
+    const at = (page, name, part) => page.evaluate(`(() => { const r = document.querySelector('.demo-${name} ${part}').getBoundingClientRect(), corner = /--(ne|nw|sw)$/.exec('${part}')?.[1] ?? ''; return [corner.includes('w') ? r.x + 4 : corner.includes('e') ? r.right - 4 : r.x + r.width / 2, corner.startsWith('n') ? r.y + 4 : corner.startsWith('s') ? r.bottom - 4 : r.y + r.height / 2]; })()`);
+    const drag = async (page, [x, y], dx, dy) => {
+      await page.mouse('mousePressed', x, y);
+      await page.mouse('mouseMoved', x + dx / 2, y + dy / 2);
+      await page.mouse('mouseMoved', x + dx, y + dy);
+      await page.mouse('mouseReleased', x + dx, y + dy);
+      await page.frames();
+    };
+
+    const page = await show();
+    await press(page, 'dialog');
+    const opened = await rect(page, 'dialog');
+    rec.check('floating.middle', 'a dialog stands in the middle, as large as what it holds', near(opened.x * 2 + opened.w, 1440, 2) && near(opened.y * 2 + opened.h, 900, 2) && opened.h < 300, opened);
+    rec.check('floating.name', 'it is named by its bar', (await page.accessibleName(`document.querySelector('.demo-dialog')`)) === 'Close the count?');
+    rec.check('floating.modal', 'the page behind it is out of reach, and the keyboard is at the first control of what it holds', await page.evaluate(`document.querySelector('.demo-dialog').matches(':modal') && document.activeElement.textContent === 'Keep counting'`));
+    await page.shot('floating-dialog-dark');
+    await drag(page, await at(page, 'dialog', '.dotab-float__title'), -200, 100);
+    const moved = await rect(page, 'dialog');
+    rec.check('floating.moved', 'its bar moves it, and its size stays', moved.x === opened.x - 200 && moved.y === opened.y + 100 && moved.w === opened.w && moved.h === opened.h, [opened, moved]);
+    await drag(page, await at(page, 'dialog', '.dotab-float__title'), -3000, 3000);
+    const cornered = await rect(page, 'dialog');
+    rec.check('floating.inside', 'it stops at the edges of the page', cornered.x === 0 && cornered.y + cornered.h === 900, cornered);
+    await page.press('Escape');
+    await page.frames();
+    rec.check('floating.escape', 'Escape closes it and the keyboard goes back to the button that opened it', await page.evaluate(`!document.querySelector('.demo-dialog') && document.activeElement.dataset.testid === 'controls-dialog-open'`));
+
+    await press(page, 'beside');
+    const beside = await rect(page, 'beside');
+    rec.check('floating.corner', 'a window beside the page stands in its corner in the size it was given, and takes no focus', same(beside, { x: 1004, y: 524, w: 420, h: 360 }) && await page.evaluate(`document.activeElement.dataset.testid === 'controls-beside-open'`), beside);
+    await page.press('Escape');
+    await page.frames();
+    rec.check('floating.stays', 'Escape does not close it, and the page behind it is in use', await page.evaluate(`!!document.querySelector('.demo-beside') && !document.querySelector('.demo-beside').matches(':modal')`));
+    const sized = [];
+    for (const [edge, dx, dy, want] of [
+      ['.dotab-float__edge--n', 0, -40, { x: 1004, y: 484, w: 420, h: 400 }], ['.dotab-float__edge--w', -30, 0, { x: 974, y: 484, w: 450, h: 400 }],
+      ['.dotab-float__edge--nw', 30, 40, { x: 1004, y: 524, w: 420, h: 360 }], ['.dotab-float__edge--e', -50, 0, { x: 1004, y: 524, w: 370, h: 360 }],
+      ['.dotab-float__edge--s', 0, -50, { x: 1004, y: 524, w: 370, h: 310 }], ['.dotab-float__edge--ne', 20, -20, { x: 1004, y: 504, w: 390, h: 330 }],
+      ['.dotab-float__edge--sw', -20, 20, { x: 984, y: 504, w: 410, h: 350 }], ['.dotab-float__grip', -900, -900, { x: 984, y: 504, w: 320, h: 240 }],
+    ]) {
+      await drag(page, await at(page, 'beside', edge), dx, dy);
+      const now = await rect(page, 'beside');
+      if (!same(now, want)) sized.push([edge, now, want]);
+    }
+    rec.check('floating.edges', 'each edge and corner resizes it, the opposite one staying, down to 320 by 240', sized.length === 0, sized);
+    await page.evaluate(`document.querySelector('.demo-beside .dotab-float__grip').focus()`);
+    await page.press('ArrowLeft');
+    await page.press('ArrowDown', { shift: true });
+    await page.frames();
+    const keyed = await rect(page, 'beside');
+    rec.check('floating.keys', 'at the grip an arrow moves it and Shift with an arrow resizes it', same(keyed, { x: 968, y: 504, w: 320, h: 256 }), keyed);
+    await page.evaluate(`document.querySelector('.demo-beside .dotab-float__controls button').click()`);
+    await page.frames();
+    await press(page, 'beside');
+    rec.check('floating.kept', 'closed and opened again it stands where it was left', same(await rect(page, 'beside'), keyed), await rect(page, 'beside'));
+    // Another language: the same window, its grip in the new words.
+    await page.evaluate(`(() => { const typed = document.querySelector('.demo-beside input'); typed.focus(); window.same = document.querySelector('.demo-beside'); })()`);
+    const speak = (code) => page.evaluate(`(() => { const s = [...document.querySelectorAll('.dotab-topbar select')].find((one) => [...one.options].some((o) => o.value === 'ko')); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '${code}'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await speak('ko');
+    await page.frames();
+    rec.check('floating.language', 'another language leaves the window where it is, the keyboard in it, and gives its grip the new words', same(await rect(page, 'beside'), keyed) && await page.evaluate(`document.activeElement.matches('.demo-beside input') && document.querySelector('.demo-beside .dotab-float__grip').getAttribute('aria-label') === '창 위치와 크기'`));
+    await speak('en');
+    await page.frames();
+    await page.viewport(900, 600);
+    const pushed = await rect(page, 'beside');
+    await page.viewport(1440, 900);
+    rec.check('floating.shrunk', 'a smaller page pushes it inside, and it returns with a larger one', pushed.x === 580 && pushed.y === 344 && same(await rect(page, 'beside'), keyed), pushed);
+    await page.viewport(700, 900);
+    const narrow = await rect(page, 'beside');
+    await drag(page, await at(page, 'beside', '.dotab-float__title'), 0, -200);
+    rec.check('floating.narrow', 'on a narrow page it is as wide as the page and stays where it is, without a grip', narrow.x === 0 && narrow.w === 700 && same(await rect(page, 'beside'), narrow) && await page.evaluate(`document.querySelector('.demo-beside .dotab-float__grip').getClientRects().length === 0`), narrow);
+    await page.viewport(1440, 900);
+    await page.evaluate(`document.documentElement.dataset.theme = 'light'`);
+    await page.shot('floating-beside-light');
+    await page.evaluate(`document.querySelector('[data-testid="controls-beside-back"]').click()`);
+    await page.frames();
+    rec.check('floating.unplaced', 'its place given up, it stands in its corner in its own size again', same(await rect(page, 'beside'), beside), await rect(page, 'beside'));
+    await page.media('print');
+    rec.check('floating.print', 'on paper there is no floating window', await page.evaluate(`document.querySelector('.demo-beside').getClientRects().length === 0`));
+    await page.media('');
+    await page.evaluate(`document.querySelector('.demo-beside .dotab-window__control').focus()`);
+    await page.press('Enter');
+    await page.frames();
+    rec.check('floating.given-back', 'closed by its mark, a window beside the page gives the keyboard back to what opened it', await page.evaluate(`!document.querySelector('.demo-beside') && document.activeElement.dataset.testid === 'controls-beside-open'`), await page.evaluate('document.activeElement.outerHTML.slice(0, 120)'));
+    quiet(page, 'floating');
+    const asked = await show(undefined, '/?autofocus');
+    await press(asked, 'dialog');
+    const first = await asked.evaluate('document.activeElement.textContent');
+    await asked.press('Escape');
+    await asked.frames();
+    rec.check('floating.autofocus', 'a later field that asks for the focus has it, and the keyboard goes back all the same', first === 'Close it' && await asked.evaluate(`document.activeElement.dataset.testid === 'controls-dialog-open'`), first);
+    await asked.close();
+    await page.close();
+
+    const finger = await show({ width: 1000, height: 800, touch: true });
+    await press(finger, 'beside');
+    const before = await rect(finger, 'beside');
+    const [x, y] = await at(finger, 'beside', '.dotab-float__title');
+    await finger.swipe([x, y], [x - 60, y - 40], [x - 120, y - 80]);
+    const after = await rect(finger, 'beside');
+    rec.check('floating.touch', 'a finger on the bar moves it', after.x === before.x - 120 && after.y === before.y - 80, [before, after]);
+    // The phone turned round, both ways: the bar stays on the page, whatever the window's place was.
+    const turned = [];
+    for (const [w, h] of [[390, 800], [800, 390], [390, 800], [1000, 800]]) {
+      await finger.viewport(w, h);
+      turned.push([w, h, await finger.evaluate(`dt.box(document.querySelector('.demo-beside .dotab-float__bar'))`)]);
+    }
+    rec.check('floating.turned', 'on a phone turned round the bar is on the page, and the place comes back', turned.every(([w, h, bar]) => bar.x >= 0 && bar.y >= 0 && bar.x + bar.w <= w && bar.y + bar.h <= h) && same(await rect(finger, 'beside'), after), turned);
+    await finger.close();
+
+    // A page without React: two windows beside it, and a frame under and in them.
+    const plain = await open('/vanilla.html');
+    await plain.evaluate(`(() => {
+      window.told = [];
+      for (const name of ['one', 'two']) {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'dotab-dialog';
+        dialog.id = name;
+        dialog.setAttribute('aria-labelledby', name + '-title');
+        dialog.innerHTML = '<h2 class="dotab-dialog__title" id="' + name + '-title">Window ' + name + '</h2><iframe srcdoc="<p>A frame</p>"></iframe>';
+        dialog.lastChild.style.cssText = 'display:block;width:100%;height:120px;border:0';
+        document.body.append(dialog);
+      }
+      const under = Object.assign(document.createElement('iframe'), { srcdoc: '<p>Under</p>' });
+      under.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20;background:white';
+      document.body.append(under);
+      window.floats = {
+        one: plainDemo.floatWindow(document.getElementById('one'), { size: { width: 400, height: 300 }, place: { x: 100, y: 100, width: null, height: null }, onPlace: (place) => told.push(place) }),
+        two: plainDemo.floatWindow(document.getElementById('two'), { size: { width: 400, height: 300 }, place: { x: 300, y: 200, width: null, height: null } }),
+      };
+    })()`);
+    await sleep(200);
+    const box = (id) => plain.evaluate(`dt.box(document.getElementById('${id}'))`);
+    const front = () => plain.evaluate(`document.elementFromPoint(420, 280).closest('dialog')?.id ?? document.elementFromPoint(420, 280).nodeName`);
+    const byDefault = await front();
+    await plain.mouse('mousePressed', 130, 112);
+    await plain.mouse('mouseReleased', 130, 112);
+    await plain.frames();
+    rec.check('floating.order', 'of two windows the one opened last is in front, then the one pressed last, below the menus of the desk', byDefault === 'two' && (await front()) === 'one' && await plain.evaluate(`[...document.querySelectorAll('dialog')].every((d) => Number(getComputedStyle(d).zIndex) >= 30 && Number(getComputedStyle(d).zIndex) < 40)`), [byDefault, await front()]);
+    rec.check('floating.pressed', 'a press that moves nothing is no new place', (await plain.evaluate('told.length')) === 0);
+    const start = await box('one');
+    await plain.mouse('mousePressed', 130, 112);
+    for (const [px, py] of [[400, 300], [700, 600], [260, 190]]) await plain.mouse('mouseMoved', px, py);
+    const across = await box('one');
+    await plain.mouse('mouseMoved', -60, 950);
+    const past = await box('one');
+    await plain.mouse('mouseReleased', -60, 950);
+    await plain.mouse('mouseMoved', 600, 400, 0);
+    await plain.frames();
+    rec.check('floating.frames', 'a drag goes on over the frames under it and in it', across.x === start.x + 130 && across.y === start.y + 78, [start, across]);
+    rec.check('floating.let-go', 'let go outside the page it ends: the window follows nothing any more and its place is told once', past.x === 0 && past.y === 600 && same(await box('one'), past) && (await plain.evaluate('told.length')) === 1, [past, await box('one')]);
+    const lost = [];
+    const barOf = async (what) => {
+      const bar = await plain.evaluate(`({ ...dt.box(document.querySelector('#one .dotab-dialog__title')), wide: innerWidth, high: innerHeight })`);
+      if (bar.x < 0 || bar.y < 0 || bar.x + bar.w > bar.wide || bar.y + bar.h > bar.high) lost.push([what, bar]);
+    };
+    for (const place of ['null', '{ x: 5000, y: 5000, width: null, height: null }', '{ x: -900, y: -900, width: 3000, height: 3000 }', '{ x: 900, y: 700, width: 420, height: 560 }']) {
+      await plain.evaluate(`floats.one.setPlace(${place})`);
+      // A smaller page is what a larger zoom is to it.
+      for (const [w, h] of [[1440, 900], [960, 600], [720, 450], [480, 300], [1440, 900]]) {
+        await plain.viewport(w, h);
+        await barOf([place, w, h]);
+      }
+    }
+    await plain.evaluate(`floats.one.stop(); document.getElementById('one').close(); window.floats.one = plainDemo.floatWindow(document.getElementById('one'), { start: 'corner', size: { width: 420, height: 560 } })`);
+    for (const [w, h] of [[1440, 900], [800, 560], [800, 400]]) {
+      await plain.viewport(w, h);
+      await barOf(['corner', w, h]);
+    }
+    rec.check('floating.bar', 'whatever the place, and however small the page becomes, the title bar is on the page', lost.length === 0, lost);
+    await plain.evaluate(`document.getElementById('one').close()`);
+    await plain.frames();
+    rec.check('floating.closed', 'a dialog that closes keeps nothing of what was added to it', await plain.evaluate(`document.querySelectorAll('#one > *').length === 2 && document.getElementById('one').className === 'dotab-dialog' && document.getElementById('one').style.length === 0`));
+    // One whose program opens it again from its own close event, as for a question that must be answered.
+    const again = await plain.evaluate(`(async () => {
+      const dialog = document.createElement('dialog');
+      dialog.innerHTML = '<div class="dotab-float__bar">Answer</div>';
+      document.body.append(dialog);
+      let left = 1;
+      dialog.addEventListener('close', () => { if (left-- > 0) plainDemo.floatWindow(dialog, { modal: true }); });
+      plainDemo.floatWindow(dialog, { modal: true });
+      dialog.close();
+      await new Promise((done) => setTimeout(done, 100));
+      const seen = [dialog.open, dialog.querySelectorAll('.dotab-float__grip').length];
+      dialog.close();
+      dialog.remove();
+      return seen;
+    })()`);
+    rec.check('floating.again', 'opened again as it closes it floats again, with one grip', same(again, [true, 1]), again);
+    // Closed and opened, or taken out and put back, in one task: its close is not told yet.
+    const reopened = await plain.evaluate(`(async () => {
+      const make = () => { const d = document.createElement('dialog'); d.innerHTML = '<div class="dotab-float__bar">Again</div><button>One</button>'; document.body.append(d); return d; };
+      const later = () => new Promise((done) => setTimeout(done, 80));
+      const seen = [], look = (d, modal) => seen.push([d.open, d.matches(':modal') === modal, d.querySelectorAll('.dotab-float__grip').length].join());
+      for (const shut of [(d) => d.close(), (d) => d.removeAttribute('open'), (d) => { d.remove(); document.body.append(d); }]) {
+        const d = make();
+        plainDemo.floatWindow(d, { modal: true });
+        shut(d);
+        plainDemo.floatWindow(d, { modal: true });
+        await later();
+        look(d, true);
+        plainDemo.floatWindow(d, { modal: false });
+        await later();
+        look(d, false);
+        d.close();
+        await later();
+        d.remove();
+      }
+      return seen;
+    })()`);
+    rec.check('floating.reopened', 'closed or taken out and opened again at once it is open, modal or not as asked, with one grip', reopened.length === 6 && reopened.every((one) => one === 'true,true,1'), reopened);
+    // The bar's own controls, a place that is none, the first focus, two fingers, a close in mid-drag.
+    await plain.evaluate(`(() => {
+      const d = document.createElement('dialog');
+      d.id = 'three';
+      d.innerHTML = '<div class="dotab-float__bar"><label id="tick"><input type="checkbox" tabindex="-1"> Keep</label><span role="button" id="role">Act</span><h2 tabindex="-1">Name</h2></div><div class="dotab-float__body"><p>One</p><div id="fill">Two</div></div>';
+      d.querySelector('#role').addEventListener('click', () => { window.acted = true; });
+      d.querySelector('#fill').style.cssText = 'flex: 1';
+      document.body.append(d);
+      window.places = [];
+      window.three = plainDemo.floatWindow(d, { place: { x: 'a', y: NaN }, size: { width: 400, height: 300 }, onPlace: (place) => places.push(place) });
+    })()`);
+    await plain.frames();
+    const unasked = await box('three');
+    const spot = (selector) => plain.evaluate(`(() => { const r = document.querySelector('#three ${selector}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    rec.check('floating.no-place', 'what is no place leaves it where it opens', near(unasked.x * 2 + unasked.w, 800, 2) && unasked.w === 400 && unasked.h === 300, unasked);
+    await plain.evaluate(`three.setPlace({ x: 10, y: 10, width: 30, height: 20 })`);
+    const least = await box('three');
+    rec.check('floating.least', 'a place smaller than the least size is drawn no smaller than what it holds needs', least.w >= 100 && least.h >= 60 && least.x === 10, least);
+    await plain.evaluate('three.setPlace({ x: 40, y: 40, width: 400, height: 300 })');
+    rec.check('floating.column', 'a part of the body with flex: 1 fills the window', await plain.evaluate(`(() => { const f = document.getElementById('fill').getBoundingClientRect(), d = document.getElementById('three').getBoundingClientRect(); return Math.abs(f.bottom - d.bottom) <= 1.5 && f.height > 180; })()`));
+    for (const one of ['#tick', '#role']) {
+      const [cx, cy] = await spot(one);
+      await plain.mouse('mousePressed', cx, cy);
+      await plain.mouse('mouseMoved', cx + 1, cy);
+      await plain.mouse('mouseReleased', cx + 1, cy);
+    }
+    rec.check('floating.controls', 'a label and a role="button" in the bar take their presses, and move nothing', await plain.evaluate(`document.querySelector('#tick input').checked && window.acted === true && places.length === 0`));
+    const [hx, hy] = await spot('h2');
+    await plain.mouse('mousePressed', hx, hy);
+    await plain.mouse('mouseMoved', hx + 30, hy + 20);
+    // A second pointer on the grip meanwhile.
+    await plain.evaluate(`document.querySelector('#three .dotab-float__grip').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 77, button: 0, bubbles: true, cancelable: true, clientX: 400, clientY: 300 }))`);
+    await plain.mouse('mouseMoved', hx + 60, hy + 40);
+    const alone = await box('three');
+    await plain.evaluate(`document.getElementById('three').close()`);
+    await sleep(80);
+    await plain.mouse('mouseReleased', hx + 60, hy + 40);
+    rec.check('floating.two-fingers', 'a second finger moves nothing while the first does', same(alone, { x: 100, y: 80, w: 400, h: 300 }), alone);
+    rec.check('floating.closed-in-hand', 'closed in the middle of a drag it still tells its place, once', same(await plain.evaluate('places'), [{ x: 100, y: 80, width: 400, height: 300 }]), await plain.evaluate('places'));
+    const bare = await plain.evaluate(`(async () => {
+      const d = document.createElement('dialog');
+      d.innerHTML = '<div class="dotab-float__bar">Wait</div>';
+      document.body.append(d);
+      plainDemo.floatWindow(d, { modal: true });
+      const on = document.activeElement === d;
+      d.remove();
+      await new Promise((done) => setTimeout(done, 200));
+      return [on, d.classList.contains('dotab-float')];
+    })()`);
+    rec.check('floating.first-focus', 'a modal window without a control takes the keyboard itself, not its grip', bare[0] === true, bare);
+    rec.check('floating.removed', 'one taken out of the page while open is let go at once', bare[1] === false, bare);
+    // Modal, its dimming is the program's to set.
+    const dim = await plain.evaluate(`(() => {
+      const dialog = document.getElementById('one'), ground = () => getComputedStyle(dialog, '::backdrop').backgroundColor;
+      plainDemo.floatWindow(dialog, { modal: true });
+      const own = ground();
+      document.documentElement.style.setProperty('--dotab-float-overlay', 'transparent');
+      return [own, ground()];
+    })()`);
+    rec.check('floating.dim', 'how far a modal one dims the page is a token', dim[0] === 'rgba(0, 0, 0, 0.15)' && dim[1] === 'rgba(0, 0, 0, 0)', dim);
+    rec.check('floating.grip', 'the grip has a name for a screen reader', (await plain.accessibleName(`document.querySelector('#one .dotab-float__grip')`)) === 'Place and size of the window');
+    quiet(plain, 'floating.plain');
+    await plain.close();
+
+    const barred = await startChrome({ scrollbars: true });
+    const wide = await barred.newPage();
+    await wide.navigate(`${demo.base}/vanilla.html`);
+    // A window that scrolls: moved it keeps its scroll, and its handles leave its bar and what it holds alone.
+    await wide.evaluate(`(() => {
+      const d = document.createElement('dialog');
+      d.id = 'long';
+      d.innerHTML = '<div class="dotab-float__bar"><h2>Long</h2><button id="mark">x</button></div><div class="dotab-float__body"><p>' + 'A line of words. '.repeat(24) + '</p></div>';
+      d.querySelector('#mark').style.cssText = 'margin: 0 -4px 0 auto; align-self: stretch; width: 24px';
+      document.body.append(d);
+      plainDemo.floatWindow(d, { min: { width: 200, height: 240 }, place: { x: 60, y: 60, width: 600, height: null } });
+    })()`);
+    await wide.frames();
+    const pull = async (from, dx, dy) => {
+      const [px, py] = await wide.evaluate(`(() => { const r = document.querySelector('#long ${from}').getBoundingClientRect(); return [r.x + 6, r.y + 6]; })()`);
+      await wide.mouse('mousePressed', px, py);
+      for (const part of [0.3, 0.6, 1]) await wide.mouse('mouseMoved', px + dx * part, py + dy * part);
+      await wide.mouse('mouseReleased', px + dx, py + dy);
+      await wide.frames();
+    };
+    await pull('.dotab-float__grip', -350, 0);
+    await wide.evaluate(`document.querySelector('#long .dotab-float__body').scrollTop = 30`);
+    const kept = () => wide.evaluate(`[document.querySelector('#long .dotab-float__body').scrollTop, ...Object.values(dt.box(document.getElementById('long')))]`);
+    const held = await kept();
+    await pull('h2', 20, 20);
+    const carried = await kept();
+    rec.check('floating.scroll', 'a low window that is moved keeps its scroll', held[4] < 240 && held[0] === 30 && carried[0] === 30 && carried[1] === held[1] + 20, [held, carried]);
+    const over = await wide.evaluate(`(() => {
+      const d = document.getElementById('long'), b = d.querySelector('.dotab-float__body'), r = b.getBoundingClientRect(), m = document.getElementById('mark').getBoundingClientRect(), bar = b.offsetWidth - b.clientWidth, wrong = [];
+      const ours = (x, y, inside) => { const hit = document.elementFromPoint(x, y); if (hit !== inside) wrong.push([Math.round(x), Math.round(y), hit?.className]); };
+      for (let y = r.top + 1; y < r.bottom; y += 2) for (const x of [r.right - 1, r.right - bar / 2, r.right - bar + 1]) ours(x, y, b);
+      for (let y = m.top + 0.5; y < m.bottom; y += 2) for (const x of [m.left + 1, m.right - 1]) ours(x, y, document.getElementById('mark'));
+      return { bar, wrong };
+    })()`);
+    rec.check('floating.clear', 'neither an edge nor the grip lies over the scrollbar or a control at the window\'s edge', over.bar >= 10 && over.wrong.length === 0, over);
+    quiet(wide, 'floating.scrollbars');
+    await barred.stop();
   },
 };
 

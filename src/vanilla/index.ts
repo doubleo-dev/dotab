@@ -9,6 +9,10 @@ export type { MountDeskOptions, MountedDesk, PlainTabType, Surface, SurfaceConte
 export { THEME_STORAGE_KEY, applyTheme, currentTheme, readStoredTheme, storeTheme, toggleTheme } from '../theme.ts';
 export type { Theme, ThemeOptions } from '../theme.ts';
 export { applySettings } from '../settings.ts';
+export { floatWindow } from '../floating.ts';
+export type { FloatWindowHandle, FloatWindowOptions } from '../floating.ts';
+export { isFloatPlace } from '../core/floating.ts';
+export type { FloatPlace, FloatSize } from '../core/floating.ts';
 export { linkGroupNamesFor, readSettings } from '../core/settings.ts';
 export type { DotabSettings, DotabSettingsFile, MovedColour, SettingsProblem } from '../core/settings.ts';
 export { BESIDE_STEPS, besidePlace, besidePlaceIn } from '../core/beside.ts';
@@ -24,3 +28,5 @@ export type { DotabActions } from '../react/useDotabSession.ts';
 export type { LauncherCategory, LauncherEntry, LauncherOptions, LauncherShortcuts } from '../react/types.ts';
 export type { HeadingLinkControl } from '../react/Desk.tsx';
 export { COLLAPSE_MEDIA_QUERY, STACK_MEDIA_QUERY } from '../react/useViewportCollapsed.ts';
+export { closeSelectList, ownSelect, ownSelects } from '../select.ts';
+export type { OwnedSelect } from '../select.ts';

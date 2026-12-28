@@ -1,9 +1,13 @@
+import { touchFromAddress } from './touch.ts';
 /** The file viewer by itself, over a document drawn here: what a program hands the shell. */
 import 'dotab/styles/tokens.css';
 import 'dotab/styles/viewer.css';
+import 'dotab/styles/select.css';
 import './viewer.css';
 
 import { mountViewer, readViewerLook, viewerLabelsFor, type ViewerDocument, type ViewerLook } from 'dotab/viewer';
+
+touchFromAddress();
 
 const asked = new URLSearchParams(location.search);
 const count = Number(asked.get('pages') ?? 12);

@@ -16,8 +16,8 @@ other programs can share it. It is a library with no run-time dependency but Rea
   controls, resizes by dragging the divider, trades places with another by its drag handle, and
   closes into its neighbour. Pressed rather than dragged, the handle opens the window's menu,
   which does the same without a drag: trade places with another window, make the two sides of its
-  split equal, widen, narrow, make taller or shorter by a step. It is a tiling, not a
-  floating-window manager.
+  split equal, widen, narrow, make taller or shorter by a step. It is a tiling: what
+  floats over it is a window of the program's own (below).
 - **Tabs.** Each window has a tab strip ending in a "+" launcher that lists the surfaces on offer.
   Tabs reorder within a strip, move between windows, and split a window when dropped on one of its
   edges. In a full strip a tab keeps enough of its name to be read (`--dotab-tab-name-floor`), and
@@ -57,6 +57,10 @@ other programs can share it. It is a library with no run-time dependency but Rea
   window below the other on a phone held upright (`collapseQuery: null` with `stackQuery`), and
   have a window's heading keep its tabs readable and its actions in reach at any width
   (`narrowHeadings`).
+- **Floating windows.** A `<dialog>` of the program's stands over the desk, moved by its bar and
+  resized from any edge or corner, or by the arrow keys at its grip: modal, for what asks and waits,
+  or beside the page, which stays in use. It never leaves the page, and on a narrow screen it takes
+  the whole width.
 - **One look.** Dark and light themes from one set of tokens, the desk's chrome, and the controls
   a surface is built from (panels, forms, buttons, tables, badges, banners, a dialog), held to
   their contrast and to a least size, and a print sheet that puts the tab in front on paper.
@@ -197,7 +201,7 @@ page, `/vanilla.html`, is the same desk in a page with no React of its own, and 
 | `dotab/viewer` | The file viewer's bar, keys, wheel and fingers over what a program draws, without React ([A file viewer](docs/adopting.md#a-file-viewer)). |
 | `dotab/styles.css` | The tokens, the desk's chrome and the controls, as one file. |
 | `dotab/styles/base.css` | The page rules (body, headings, links): for a page that is wholly the program's own. |
-| `dotab/styles/tokens.css`, `shell.css`, `controls.css` | The parts of `styles.css`, one by one. |
+| `dotab/styles/tokens.css`, `shell.css`, `controls.css`, `select.css` | The parts of `styles.css`, one by one. |
 | `dotab/styles/viewer.css` | The file viewer's sheet, no part of `styles.css`. |
 
 **The model is pure and the renderer is thin.** Everything the desk *is* lives in one immutable
@@ -372,6 +376,48 @@ Right after typed letters that led to an entry (within 0.7 seconds) a key is one
 A key is the character the keyboard types at that moment: a Latin letter is not heard while a Korean layout is
 on, and where figures stand behind Shift, as on a French keyboard, 1 to 9 are pressed with Shift or on the number pad.
 
+### Dropdowns
+
+dotab's own dropdown takes the place of the browser's over a native `<select>`, which stays in the
+document as the one truth: its value, its form, its label, its events, its options that come and go.
+
+```ts
+const stop = ownSelects(document.body);      // every select of the page, those that come later included
+const { sync, release } = ownSelect(select); // or one
+closeSelectList();                           // for a press the page does not hear, inside a frame
+```
+
+In React, `<OwnSelect value={…} onChange={…}>` takes what a `<select>` takes. The list opens by a press,
+Enter, Space or an arrow; the arrows, Home, End and a typed name move in it, Enter chooses, Escape, Tab
+and a press elsewhere leave the choice as it was. A script sets
+the select as ever, in whatever way, and the button follows. On the closed control an arrow, Home, End or a page opens the
+list with that neighbour in hand, and a typed name is chosen at once. It prints as its value alone.
+`data-enter="leave"` on a select leaves Enter on the closed control to the program (an editor saved by Enter).
+
+### A window over the desk
+
+`FloatingWindow` stands over the page for as long as it is rendered:
+
+```tsx
+<FloatingWindow title="Remarks" start="corner" size={{ width: 420, height: 560 }}
+  place={place} onPlace={setPlace} onClose={() => setOpen(false)}>
+  …
+</FloatingWindow>
+```
+
+With `modal` the page behind it is out of reach and Escape asks to close it; without, both are in
+use, Escape does nothing, and of several windows the one pressed last is in front. Without `size` it
+is as large as what it holds, until a person resizes it. `place` and `onPlace` are for a program that
+keeps where it was left (`isFloatPlace` checks what a store gives back). Without `title` it draws no
+bar: what it holds has one of its own, any element marked `data-float-bar`,
+which moves the window and keeps its own look, and `label` names it.
+How far the page behind a modal one is dimmed is the token `--dotab-float-overlay` (`transparent`: not at all).
+
+A page without React calls `floatWindow(dialog, { modal: true })` in place of `dialog.showModal()`:
+the title of a `dotab-dialog` is then what moves it. What the dialog holds must scroll in an element of its own
+(`dotab-float__body`, a column that a part with `flex: 1` fills), since the dialog itself does not clip; the padding of a
+`dotab-dialog` is that element's to have. It closes as any dialog does.
+
 ### Without React
 
 A page that is not a React program mounts the desk into an element and draws its surfaces with
@@ -458,6 +504,9 @@ window, whole and in the light theme, and nothing of the chrome.
 | Dark | Light | At 767 pixels and narrower |
 |---|---|---|
 | ![dark](docs/images/desk-dark.png) | ![light](docs/images/desk-light.png) | ![narrow](docs/images/desk-narrow.png) |
+
+Under a finger some parts are larger, or reached further, than with a mouse. `<html data-dotab-touch="same">` has everything drawn
+and reached as with a mouse ([Touch as a mouse](docs/look.md#touch-as-a-mouse)).
 
 ## Developing dotab
 

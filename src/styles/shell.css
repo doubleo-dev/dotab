@@ -132,7 +132,8 @@
 .dotab-topbar__item--none {
   color: var(--dotab-text-faint);
 }
-.dotab-topbar__item select {
+.dotab-topbar__item select,
+.dotab-topbar__item .dotab-select__button {
   min-height: 24px;
   background: var(--dotab-bg-panel);
   border: 1px solid var(--dotab-border-field);
@@ -250,7 +251,8 @@ a.dotab-topbar__identity {
   letter-spacing: 0.06em;
   color: var(--dotab-text-faint);
 }
-.dotab-locale-switch select {
+.dotab-locale-switch select,
+.dotab-locale-switch .dotab-select__button {
   min-height: 24px;
   background: var(--dotab-bg-panel);
   border: 1px solid var(--dotab-border-field);
@@ -357,15 +359,15 @@ a.dotab-topbar__identity {
    heading: from the body above one that lies across, and from the right of an upright one, below the
    headings. No more, or it takes the taps of what stands there. */
 @media (pointer: coarse) {
-  .dotab-desk--narrow-headings .dotab-divider {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-desk--narrow-headings .dotab-divider {
     z-index: 1;
   }
-  .dotab-desk--narrow-headings .dotab-divider::before {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-desk--narrow-headings .dotab-divider::before {
     content: '';
     position: absolute;
     inset: var(--dotab-window-header-height) -8px 0 0;
   }
-  .dotab-desk--narrow-headings .dotab-divider--column::before {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-desk--narrow-headings .dotab-divider--column::before {
     inset: -8px 0 0;
   }
 }
@@ -445,18 +447,18 @@ a.dotab-topbar__identity {
 }
 /* Under a finger its control is 40 pixels wide and answers over the whole height of the heading. */
 @media (pointer: coarse) {
-  .dotab-window--narrow .dotab-window__controls {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-window--narrow .dotab-window__controls {
     align-items: stretch;
     padding: 0;
   }
-  .dotab-window--narrow .dotab-window__control {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-window--narrow .dotab-window__control {
     min-width: 40px;
   }
-  .dotab-window--narrow .dotab-launcher,
-  .dotab-window--narrow .dotab-launcher__toggle {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-window--narrow .dotab-launcher,
+  :where(:root:not([data-dotab-touch='same'])) .dotab-window--narrow .dotab-launcher__toggle {
     align-self: stretch;
   }
-  .dotab-window--narrow .dotab-launcher {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-window--narrow .dotab-launcher {
     align-items: stretch;
   }
 }
@@ -889,10 +891,10 @@ a.dotab-topbar__identity {
 /* Under a finger the drawing is the same, and the border between the two stands close to the close mark: a
    tab closed by mistake is the costly slip. */
 @media (pointer: coarse) {
-  .dotab-tab-strip__copy {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-tab-strip__copy {
     width: 16.25px;
   }
-  .dotab-tab-strip:not(.dotab-tab-strip--no-copy) .dotab-tab-strip__copy + .dotab-tab-strip__close {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-tab-strip:not(.dotab-tab-strip--no-copy) .dotab-tab-strip__copy + .dotab-tab-strip__close {
     width: 14px;
     padding-left: 2px;
   }
@@ -1057,7 +1059,8 @@ a.dotab-topbar__identity {
   stroke-linecap: round;
 }
 /* Named with the field, so that it outweighs the field's own padding in the controls' sheet. */
-.dotab-link-control--heading .dotab-field select {
+.dotab-link-control--heading .dotab-field select,
+.dotab-link-control--heading .dotab-field .dotab-select__button {
   max-width: 9rem;
   /* Its height is given, not its text's: the heading is no higher with it than without. */
   height: 24px;
@@ -1123,7 +1126,7 @@ a.dotab-topbar__identity {
 }
 /* Drawn as with a mouse, and reached at a finger's size. */
 @media (pointer: coarse) {
-  .dotab-link-control__dot::before {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-link-control__dot::before {
     content: '';
     position: absolute;
     /* No further to the sides than half the gap of the headings, so that it takes nothing from a neighbour; a
@@ -1156,7 +1159,7 @@ a.dotab-topbar__identity {
   flex: none;
 }
 @media (pointer: coarse) {
-  .dotab-link-panel__current > .dotab-link-control__pen {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-link-panel__current > .dotab-link-control__pen {
     width: 40px;
     height: 40px;
   }
@@ -1241,10 +1244,12 @@ a.dotab-topbar__identity {
 .dotab-menu__item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   width: 100%;
-  min-height: 28px;
-  padding: 4px 8px;
+  min-height: var(--dotab-list-row);
+  padding: 3px 8px;
+  font-size: var(--dotab-list-type);
+  line-height: 1.35;
   background: none;
   border: none;
   border-radius: var(--dotab-radius);
@@ -1254,7 +1259,7 @@ a.dotab-topbar__identity {
 }
 /* On a desk with narrow headings, an entry a finger can take. */
 @media (pointer: coarse) {
-  .dotab-menu--roomy .dotab-menu__item {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-menu--roomy .dotab-menu__item {
     min-height: 40px;
   }
 }
@@ -1388,7 +1393,10 @@ a.dotab-topbar__identity {
   border: none;
   color: var(--dotab-text);
   cursor: pointer;
-  padding: 5px 6px;
+  min-height: var(--dotab-list-row);
+  padding: 3px 6px;
+  font-size: var(--dotab-list-type);
+  line-height: 1.35;
   border-radius: var(--dotab-radius);
   text-align: left;
 }
@@ -1420,18 +1428,14 @@ a.dotab-topbar__identity {
   border-radius: var(--dotab-radius);
 }
 @media (hover: none) and (pointer: coarse) {
-  .dotab-launcher__key {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-launcher__key {
     display: none;
   }
 }
-/* A launcher of a program's own entries (`LauncherOptions`): no wider than the viewport allows, each
-   entry a target of at least 24 pixels, its label and its muted second line cut with an ellipsis,
+/* A launcher of a program's own entries (`LauncherOptions`): no wider than the viewport allows, its label and its muted second line cut with an ellipsis,
    and the words of an empty list in the muted ink. A launcher of types is drawn as before. */
 .dotab-launcher__menu--entries {
   max-width: min(28rem, calc(100vw - 8px));
-}
-.dotab-launcher__menu--entries .dotab-launcher__entry {
-  min-height: 28px;
 }
 .dotab-launcher__menu--entries .dotab-launcher__glyph {
   flex: none;
@@ -1446,7 +1450,7 @@ a.dotab-topbar__identity {
 }
 /* A launcher of two levels under a finger: every entry of either is one it can take. */
 @media (pointer: coarse) {
-  .dotab-launcher__menu--nested .dotab-launcher__entry {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-launcher__menu--nested .dotab-launcher__entry {
     min-height: 40px;
   }
 }

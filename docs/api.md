@@ -6,6 +6,13 @@ Every export of every entry of the package, grouped by the module that declares 
 its comment says it is for. The declarations shipped with the build (`dist/**/*.d.ts`) carry the
 full types; `docs/concepts.md` explains how the parts fit together.
 
+One thing is said in the markup and by no export: `data-dotab-touch="same"` on `<html>` has touch drawn and reached as a
+mouse is (`docs/look.md`, "Touch as a mouse"). Every document that draws a part of dotab needs it on its own root, a frame inside
+a floating window too.
+
+An `aria-labelledby` on a select that dotab draws (`ownSelect`, `OwnSelect`) points at the words alone, not at a label that holds
+the select: such a label is read with the choice in it.
+
 The entry `dotab` itself exports everything of `dotab/core` and `dotab/react`, and the English
 label set.
 
@@ -64,6 +71,19 @@ The model: plain data and pure functions, with no React and no DOM.
 ### `src/core/equality.ts`
 
 - **`sameValue(a, b)`** (function): Structural equality over plain data: what a tab's state and a link group's shared state are. The session operations use it as their no-op guard, so a surface that writes the value it already holds on every render never churns the session, nor the storage behind it. Plain objects and arrays are compared member by member, whatever the order of an object's keys; everything else (primitives, functions, class instances, dates) by `Object.is`. A key whose value is `undefined` counts as absent, as it is once the session has been through JSON.
+
+### `src/core/floating.ts`
+
+- **`FLOAT_EDGES`** (constant): The four edges and four corners a floating window is resized from, by compass point.
+- **`FLOAT_MIN_SIZE`** (constant): The smallest size a floating window is resized to, unless a program gives another.
+- **`FloatEdge`** (type): One edge or corner of a floating window.
+- **`FloatPlace`** (interface): Where a person left a floating window, for a program to keep: its corner, and its size once it was resized. A width or a height of `null` is as large as what the window holds.
+- **`FloatRect`** (interface): The rectangle a floating window is drawn in: its corner in the viewport, and its size.
+- **`FloatSize`** (interface): A size in CSS pixels.
+- **`isFloatPlace(value)`** (function): Whether a value read from a store is a `FloatPlace`.
+- **`keepFloatInside(rect, viewport)`** (function): The window brought back into the viewport: no larger than it, and moved in from over an edge.
+- **`moveFloat(start, dx, dy, viewport)`** (function): The window moved by (dx, dy) from where the movement began, kept inside the viewport.
+- **`resizeFloat(start, edge, dx, dy, viewport, min)`** (function): The window resized by one of its edges or corners, by (dx, dy) from where that began. The opposite edge stays; the edge that moves stops at the viewport's and at the least size, which for a window that began smaller is the size it began with.
 
 ### `src/core/linkGroups.ts`
 
@@ -182,6 +202,10 @@ The model: plain data and pure functions, with no React and no DOM.
 - **`pageTopics()`** (function): The page's own bus: the one every provider uses unless it is handed another, and everything outside a provider too. Code that is no component announces here (a handler of the server's events, say: `pageTopics().announce('tasks')`), and every tab that reads the topic reads again, in whichever desk of the page it sits.
 - **`TopicBus`** (interface): Counts how often each topic was announced and tells its listeners of every announcement.
 
+### `src/core/typed.ts`
+
+- **`typedLauncherEntry(labels, at, typed)`** (function): Where the letters typed in a list (the launcher's, a dropdown's) lead: the place in `labels` (in the order seen) of the next one that begins with them after `at`, the place that has the focus (-1 for none), round the end; -1 for no match. One letter, or the same one again and again, goes on to the next match; more letters keep the place they already match.
+
 ### `src/core/windowTree.ts`
 
 - **`addTabToWindow(root, windowId, tabId, index)`** (function): Adds `tabId` to window `windowId` at `index` (the strip's end by default) and makes it the window's active tab. A no-op (same reference) if the window is missing or already holds the tab.
@@ -228,6 +252,12 @@ The provider, the desk, the top bar and the hooks.
 
 - **`paletteSlot(paletteIndex, size)`** (function): The palette entry of a link group as one of the stylesheet's eight tints, whatever integer it holds; as one of the first `size`, for a palette of the settings that has fewer.
 
+### `src/floating.ts`
+
+- **`floatWindow(dialog, options)`** (function): Opens `dialog` as a floating window and answers its handle; a dialog that floats already keeps the one it has. It closes as any dialog does (`dialog.close()`, a form of `method="dialog"`, Escape when modal), and what was added to it goes with it. What it holds scrolls in an element of its own (`dotab-float__body`), never in the dialog itself, whose handles reach over its edge. In its bar the controls keep their presses: a button, a field, a label, whatever has a control's role or `tabindex="0"`. Anything else there that only listens for clicks is taken for the bar until it has one of the two.
+- **`FloatWindowHandle`** (interface): An open floating window.
+- **`FloatWindowOptions`** (interface): How a dialog floats.
+
 ### `src/react/Desk.tsx`
 
 - **`Desk(props)`** (function): The desk: the session's windows drawn on one plane, each with its tab strip and launcher, and every open tab's surface laid over the window that holds it. It is the wiring and nothing more: the session (`useDotab`), its projection (`projectSession`), the flat layout (`layoutWindowTree`) and the two layers drawn from it, the window chrome (`WindowPlane`, `DeskWindow`) and the tab bodies (`TabBodyLayer`). Under the collapse breakpoint the projection gathers every window into one strip: collapse, never feature removal. Every tab stays reachable and nothing here filters one out. A program may have its desk divide on a narrow screen instead (`collapseQuery: null`, with `stackQuery`). With `narrowHeadings` a window's heading goes by its own room, whether the screen is narrow or a division made the window so. The desk fills its parent, which must have a definite height (`AppFrame` gives it one). F6 and Shift+F6, pressed with the keyboard anywhere in the desk, take it to the next window and the one before, in the order the windows are laid out: to the tab in front of that window, or to the launcher of an empty one (the words of an empty list, or, when it offers nothing, the window's first control).
@@ -251,12 +281,21 @@ The provider, the desk, the top bar and the hooks.
 - **`DotabProvider(props)`** (function): Mounts the one session of a program and hands it to everything below: the desk, the top bar, and any chrome of the program's own that opens or lists tabs. Mount it once, above the router if there is one, so an open intent can open a tab while the desk itself is not on screen.
 - **`DotabProviderProps`** (interface): What the provider takes: the registry, where the session is kept, and the desk's words.
 
+### `src/react/FloatingWindow.tsx`
+
+- **`FloatingWindow(props)`** (function): A window that floats over the page for as long as it is rendered (`floatWindow`), drawn at the end of the body.
+- **`FloatingWindowProps`** (interface): What a `FloatingWindow` is given.
+
 ### `src/react/LinkGroupControl.tsx`
 
 - **`LinkGroupControl(props)`** (function): The link-group control a linkable surface carries: join a group, leave it, start a new group, and rename the current one, each a dispatch handed down as a prop. The strip badge shows the same group by tint and name; this is where it is driven from. The only local state is the rename draft, which is presentation until committed.
 - **`LinkGroupControlProps`** (interface): What the link-group control takes: the groups on offer, the current one, and a callback for each thing it does.
 - **`TabLinkGroupControl(props)`** (function): The link-group control of the tab it is rendered in: `LinkGroupControl` wired to `useTab`. A surface that can be linked puts this in its toolbar and reads `useTab().linkGroup` for what the group shares.
 - **`TabLinkGroupControlProps`** (interface): What a tab's own link-group control takes: what the tab is over, and the shared state a new group starts from.
+
+### `src/react/OwnSelect.tsx`
+
+- **`OwnSelect(props)`** (function): A `<select>` drawn and opened by dotab's own dropdown (`ownSelect`): given what a select is given, its options as its children. Rendered on a server it is the native select until the page runs.
 
 ### `src/react/TabBodyLayer.tsx`
 
@@ -400,6 +439,12 @@ The desk for a page that is not a React program, and the theme as plain function
 - **`BesideStep`** (interface): One step of the room a list's window has: from `from` pixels on its longer side, an item beside the list takes `share` of it.
 - **`OpenListItemArgs`** (interface): What `openListItem` takes: a press as `pressListItem` takes it, with the desk's size in place of the item's place.
 
+### `src/core/floating.ts`
+
+- **`FloatPlace`** (interface): Where a person left a floating window, for a program to keep: its corner, and its size once it was resized. A width or a height of `null` is as large as what the window holds.
+- **`FloatSize`** (interface): A size in CSS pixels.
+- **`isFloatPlace(value)`** (function): Whether a value read from a store is a `FloatPlace`.
+
 ### `src/core/persistence.ts`
 
 - **`createLocalStorageStore(key, options)`** (function): A store over `localStorage` under one key (or over the `storage` handed in). The storage is looked up at each call, never at creation, so a module that makes its store at import time loads where there is no `localStorage` at all.
@@ -424,6 +469,12 @@ The desk for a page that is not a React program, and the theme as plain function
 
 - **`pageTopics()`** (function): The page's own bus: the one every provider uses unless it is handed another, and everything outside a provider too. Code that is no component announces here (a handler of the server's events, say: `pageTopics().announce('tasks')`), and every tab that reads the topic reads again, in whichever desk of the page it sits.
 - **`TopicBus`** (interface): Counts how often each topic was announced and tells its listeners of every announcement.
+
+### `src/floating.ts`
+
+- **`floatWindow(dialog, options)`** (function): Opens `dialog` as a floating window and answers its handle; a dialog that floats already keeps the one it has. It closes as any dialog does (`dialog.close()`, a form of `method="dialog"`, Escape when modal), and what was added to it goes with it. What it holds scrolls in an element of its own (`dotab-float__body`), never in the dialog itself, whose handles reach over its edge. In its bar the controls keep their presses: a button, a field, a label, whatever has a control's role or `tabindex="0"`. Anything else there that only listens for clicks is taken for the bar until it has one of the two.
+- **`FloatWindowHandle`** (interface): An open floating window.
+- **`FloatWindowOptions`** (interface): How a dialog floats.
 
 ### `src/locales/labels.ts`
 
@@ -457,6 +508,13 @@ The desk for a page that is not a React program, and the theme as plain function
 
 - **`COLLAPSE_MEDIA_QUERY`** (constant): The desk's collapse breakpoint: the SAME 767px threshold as the `@media (max-width: 767px)` block of the stylesheet, restated here as a `matchMedia` query so the desk's collapse and the top bar's own narrow layout cannot drift apart.
 - **`STACK_MEDIA_QUERY`** (constant): A screen no wider than the collapse breakpoint and taller than wide (or square), or one under 600 pixels wide whatever its height: the query a program hands `Desk` as `stackQuery` to have its windows one below the other there. The second part is for a phone whose browser shrinks the page for its on-screen keyboard: wider than tall for as long as somebody types, it stays as it was.
+
+### `src/select.ts`
+
+- **`closeSelectList()`** (function): Closes the list that is open, as a press outside it does: for a press the page does not hear, inside a frame.
+- **`OwnedSelect`** (interface): A select taken over: `sync` shows it as it is now, which nothing in a page should need to ask for; `release` gives it back.
+- **`ownSelect(select)`** (function): Takes over a native select, once: asked again it answers what it answered before. A select of several choices, or one shown as a list (`multiple`, `size`), is left as it is. `data-enter="leave"` on the select leaves Enter to the program while the list is closed (an editor saved by Enter, say): it opens nothing, and goes on to the program's own listeners.
+- **`ownSelects(root)`** (function): Takes over every select under `root`, now and as they come (a fragment swapped in, a dialog, an editor made by a script), and lets go of each that leaves the page. Answers the way to stop, which gives them all back. A select inside an element marked `data-native-select` is left alone.
 
 ### `src/settings.ts`
 

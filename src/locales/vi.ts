@@ -64,5 +64,7 @@ export const vi: DotabAllLabels = {
   tabsHeld: 'Số thẻ giữ nguyên vì đang nhập: {count}.',
   tabsFailed: 'Số thẻ không làm mới được: {count}.',
   noTabsToRefresh: 'Không có thẻ nào để làm mới.',
+  floatGrip: 'Vị trí và kích thước cửa sổ',
+  floatGripHint: 'Kéo để đổi kích thước. Phím mũi tên để di chuyển, Shift và phím mũi tên để đổi kích thước',
   linkGroupNames: ['Hổ phách', 'Lục lam', 'Tím', 'Xanh chanh', 'Hồng', 'Xám', 'Xanh mòng két', 'San hô'],
 };

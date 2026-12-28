@@ -183,11 +183,14 @@ operation.
 
 `dotab/viewer` is the bar, the keys, the wheel and the fingers over a file; the program reads the file and
 draws it. It needs no React and nothing of the desk but the tokens, so a page that holds a viewer alone, in a
-sandboxed frame say, loads its script and two sheets.
+sandboxed frame say, loads its script and three sheets. A program that has touch drawn as
+a mouse is (`data-dotab-touch="same"`) says so on that page's `<html>` as well: every document that draws a part of dotab needs the
+attribute on its own root, a frame inside a floating window too.
 
 ```ts
 import 'dotab/styles/tokens.css';
 import 'dotab/styles/viewer.css';
+import 'dotab/styles/select.css'; // the zoom's dropdown; `dotab/styles.css` holds it
 import { mountViewer, readViewerLook, viewerLabelsFor } from 'dotab/viewer';
 
 const viewer = mountViewer(element, {
@@ -337,6 +340,15 @@ Each of these is deliberate.
   `.shell__content` bare and padded the page that held the desk (`.shell__content > .page`). What
   is mounted in the frame's content therefore wants no padding of its own; with both, the desk
   stands in twice as far.
+
+### The assistant's window
+
+`FloatingWindow` does what the application's own floating frame does: `start="corner"`, `size={{ width: 420, height: 560 }}`,
+the saved geometry as `place`, `onPlace` to save it, and `label` for its name. The conversation's own header is
+marked `data-float-bar`, which makes it what moves the window and leaves its look alone, docked and floating; its buttons
+stay buttons. The host of the conversation's container is an element inside the window that fills it:
+`display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden`, as `assistant-float__host` is today. Docking, minimising and the
+moving of the one conversation between its hosts stay the application's own.
 
 ### What stays the application's own
 

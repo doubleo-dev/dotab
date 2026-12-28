@@ -455,6 +455,221 @@
   color: var(--dotab-text-muted);
 }
 
+/* ── A floating window ────────────────────────────────────────────────────────────────────── */
+
+/* A `dialog` that `floatWindow` has opened: over the desk and below its menus, or above everything when
+   modal. As wide as what it holds, to `--dotab-float-width` where a program sets it. It does not clip, so that its handles reach past its border; what it holds scrolls in the body. */
+.dotab-float {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  margin: auto;
+  padding: 0;
+  width: fit-content;
+  height: fit-content;
+  max-width: min(var(--dotab-float-width, 100vw), 100vw - 32px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: visible;
+  color: var(--dotab-text);
+  background: var(--dotab-bg-panel);
+  border: 1px solid var(--dotab-border-strong);
+  border-radius: var(--dotab-radius);
+  box-shadow: var(--dotab-shadow-menu);
+}
+.dotab-float[open] {
+  display: flex;
+  flex-direction: column;
+}
+.dotab-float--corner {
+  inset: auto 16px 16px auto;
+  margin: 0;
+}
+.dotab-float[data-float-placed] {
+  inset: 0 auto auto 0;
+  margin: 0;
+}
+/* The page behind a modal one is out of reach; how far it is dimmed is a token of its own. */
+.dotab-float::backdrop {
+  background: var(--dotab-float-overlay);
+}
+.dotab-float__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--dotab-window-header-height);
+  padding: 0 4px 0 10px;
+  background: var(--dotab-bg-raised);
+  border-bottom: 1px solid var(--dotab-border);
+  border-radius: var(--dotab-radius) var(--dotab-radius) 0 0;
+}
+.dotab-float :is(.dotab-float__bar, .dotab-dialog__title, [data-float-bar]) {
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+.dotab-float__title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+.dotab-float__controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+.dotab-float__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border-radius: inherit;
+  /* A column, so that a part of it with `flex: 1` fills the window; the others keep their height. */
+  display: flex;
+  flex-direction: column;
+}
+:where(.dotab-float__body) > * {
+  flex-shrink: 0;
+}
+/* The edges and corners it is resized from: its border and 7 pixels outside it, over nothing it holds, a
+   close mark or a scrollbar say. A corner is 22 pixels along both of its edges, and no more inside. */
+.dotab-float__edge {
+  position: absolute;
+  z-index: 4;
+  touch-action: none;
+}
+.dotab-float__edge--n,
+.dotab-float__edge--s {
+  left: 14px;
+  right: 14px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.dotab-float__edge--e,
+.dotab-float__edge--w {
+  top: 14px;
+  bottom: 14px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.dotab-float__edge--n { top: -8px; }
+.dotab-float__edge--s { bottom: -8px; }
+.dotab-float__edge--e { right: -8px; }
+.dotab-float__edge--w { left: -8px; }
+.dotab-float__edge--ne,
+.dotab-float__edge--sw,
+.dotab-float__edge--nw {
+  width: 22px;
+  height: 22px;
+}
+.dotab-float__edge--ne {
+  top: -8px;
+  right: -8px;
+  cursor: nesw-resize;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 14px 100%, 14px 8px, 0 8px);
+}
+.dotab-float__edge--sw {
+  bottom: -8px;
+  left: -8px;
+  cursor: nesw-resize;
+  clip-path: polygon(0 0, 8px 0, 8px 14px, 100% 14px, 100% 100%, 0 100%);
+}
+.dotab-float__edge--nw {
+  top: -8px;
+  left: -8px;
+  cursor: nwse-resize;
+  clip-path: polygon(0 0, 100% 0, 100% 8px, 8px 8px, 8px 100%, 0 100%);
+}
+/* The bottom-right corner is drawn, and takes the keyboard: 24 pixels to press, of which 14 inside. */
+.dotab-float__grip {
+  position: absolute;
+  z-index: 4;
+  right: -11px;
+  bottom: -11px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.dotab-float__grip::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  border-bottom-right-radius: var(--dotab-radius);
+  background: linear-gradient(135deg, transparent 50%, var(--dotab-border-field) 50%);
+  forced-color-adjust: none;
+}
+/* Beside a scrollbar that ends in the corner, and above one along the foot: never over either. */
+.dotab-float__grip[data-beside] {
+  right: var(--float-beside);
+}
+.dotab-float__grip[data-beside]::before {
+  left: auto;
+  right: 0;
+}
+.dotab-float__grip[data-above] {
+  bottom: var(--float-above);
+}
+.dotab-float__grip[data-above]::before {
+  top: auto;
+  bottom: 0;
+}
+.dotab-float__grip:focus-visible {
+  outline: none;
+}
+.dotab-float__grip:focus-visible::before {
+  outline: 2px solid var(--dotab-accent);
+}
+@media (pointer: coarse) {
+  :where(:root:not([data-dotab-touch='same'])) .dotab-float__grip {
+    width: 40px;
+    height: 40px;
+  }
+  :where(:root:not([data-dotab-touch='same'])) .dotab-float__grip:not([data-beside]) {
+    right: -27px;
+  }
+  :where(:root:not([data-dotab-touch='same'])) .dotab-float__grip:not([data-above]) {
+    bottom: -27px;
+  }
+}
+/* On a narrow screen it is as wide as the screen, and neither moves nor resizes. */
+@media (max-width: 767px) {
+  .dotab-float {
+    width: 100%;
+    max-width: none;
+  }
+  .dotab-float--corner {
+    right: 0;
+  }
+  .dotab-float :is(.dotab-float__bar, .dotab-dialog__title, [data-float-bar]) {
+    cursor: auto;
+    touch-action: auto;
+  }
+  .dotab-float__edge,
+  .dotab-float__grip {
+    display: none;
+  }
+}
+
+/* On paper: what floats over a page is no part of it. */
+@media print {
+  .dotab-float[open] {
+    display: none;
+  }
+}
+
 /* ── A surface's own drag bar ─────────────────────────────────────────────────────────────── */
 
 /* The bar between a surface's side column and its main area: a 6px grid column of its own, drawn
