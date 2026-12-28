@@ -1417,6 +1417,20 @@ a.dotab-topbar__identity {
 .dotab-launcher__menu--entries .dotab-launcher__glyph {
   flex: none;
 }
+/* An entry's own items, set in under it: their glyphs stand where its label begins or further, and
+   the line at their left, a border, which forced colours keep, ties them to it. */
+.dotab-launcher__children {
+  list-style: none;
+  margin: 0 0 4px 16px;
+  padding: 0 0 0 8px;
+  border-left: 1px solid var(--dotab-border);
+}
+/* A launcher of two levels under a finger: every entry of either is one it can take. */
+@media (pointer: coarse) {
+  .dotab-launcher__menu--nested .dotab-launcher__entry {
+    min-height: 40px;
+  }
+}
 .dotab-launcher__text {
   display: flex;
   flex-direction: column;

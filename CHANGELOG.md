@@ -5,6 +5,33 @@ a feature a minor one, a fix released on its own a patch. Each version is an ann
 `v<version>` on `main`. The versions up to 2.13.0 were given on 2026-12-25 to the history that
 stood; the package's own version field read 0.1.0 until 2.16.0.
 
+## 4.8.0 (unreleased)
+
+A program's own launcher may list the items of a list under it, and a typed letter finds an entry.
+
+Added or changed:
+
+- `children` of `LauncherEntry`, one level: an entry's own items, drawn under it, set in, in a `role="group"`
+  named by the entry's label, on the "+" and in an empty window alike. The arrows, Home and End walk both levels
+  in the order seen; a child is chosen as any entry is (`onChoose` is handed the child). A child that cannot be
+  drawn costs that child, not its entry (`drawableLauncherEntries` counts it)
+- under a finger every entry of a launcher of two levels is 40 pixels high
+- a typed letter in either launcher, of types or of entries, goes to the next entry that begins with it, round the
+  end; the same letter again goes on to the next, and letters typed within 0.7 seconds of one another to the
+  entry that begins with them. A Hangul consonant stands for the syllables it begins. A letter that finds an entry
+  goes no further than the menu, so a program's own one-letter shortcut does not act on it
+- the keys of an input method's composition are left to it: its Escape no longer closes the launcher
+- the ids of a launcher's headings are its own also where a page holds two desks
+
+For a program built on dotab:
+
+- a program without `children` sees its launcher drawn as before. Two things of the keyboard differ for it too: the
+  typed letters, and an Escape that ends a composition, which leaves the menu open
+- an entry of an empty window's list keeps its element, and the keyboard its place, while the program's list changes
+  around it
+- the ids of the headings read `dotab-launcher-<n>-heading-<n>` (they were React's); nothing should name them
+- no word was added in any language
+
 ## 4.7.0 (2026-12-28)
 
 Two parts of a program's own bar: the link control, once in place of one in every heading, and a button that
