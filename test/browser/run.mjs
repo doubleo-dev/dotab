@@ -1954,6 +1954,15 @@ const suites = {
     const left = [await type('c', { isComposing: true }), await type('ArrowDown', { isComposing: true }), await type('c', { ctrlKey: true })];
     rec.check('nested.letters', 'a typed letter goes to the next entry of either level that begins with it, a Hangul consonant to its syllable, letters typed together to the entry they begin; a composition and a command are left alone',
       same(letters, ['alpha', 'long', 'archive']) && hangul === 'chogyeok' && same(word, ['long', 'long']) && same(left, ['long', 'long', 'long']), { letters, hangul, word, left });
+    // As some browsers send a composition's keys: the code 229 and no word of a composition.
+    await page.press('ArrowDown', { composed: true });
+    const unmoved = await at(page);
+    await page.evaluate(`window.reached = []; document.addEventListener('keydown', (event) => window.reached.push(event.key))`);
+    await type('a');
+    await type('z');
+    await page.press('Home');
+    const reached = await page.evaluate('window.reached');
+    rec.check('nested.keys-kept', 'the code of a composition alone moves nothing; a letter that finds an entry does not reach the page, one that finds none does', unmoved === 'long' && !reached.includes('a') && reached.includes('z'), { unmoved, reached });
     await page.press('Escape', { composed: true });
     const kept = await page.evaluate(`!!${menu}`);
     await page.press('Escape');
@@ -1970,6 +1979,18 @@ const suites = {
     const inline = await page.evaluate(`(${shape})(document.querySelector('.dotab-window__empty .dotab-launcher__menu'))`);
     const twice = await page.evaluate(`(() => { const ids = dt.all('.dotab-launcher__menu [id]').map((e) => e.id); return { ids: ids.length, own: new Set(ids).size }; })()`);
     rec.check('nested.inline', 'an empty window lists the same two levels, and two launchers drawn at once share no id', same(inline.order, order) && inline.named === 'Projects' && inline.role === 'group' && inline.wide && twice.ids === 2 && twice.own === 2, { inline, twice });
+    // The program's list changes above the entry with the keyboard: it keeps its element and the focus.
+    const empty = `document.querySelector('.dotab-window__empty .dotab-launcher__menu')`;
+    await page.press('Escape');
+    const heldIn = async (id, gone) => {
+      await page.evaluate(`(() => { demoLog.without = []; const e = ${empty}.querySelector('[data-entry-id="${id}"]'); e.focus(); window.held = e; demoLog.without = ['${gone}']; })()`);
+      await page.evaluate(`document.querySelector('.dotab-window[data-window-id="${first.id}"] [aria-label="Split down"]').click()`);
+      await page.frames();
+      return page.evaluate(`({ gone: !${empty}.querySelector('[data-entry-id="${gone}"]'), same: window.held.isConnected, focused: document.activeElement === window.held })`);
+    };
+    const childHeld = await heldIn('long', 'alpha');
+    const entryHeld = await heldIn('archive', 'calculator');
+    rec.check('nested.focus-kept', 'an entry or a child keeps its element, and the keyboard its place, when one above it leaves the list', [childHeld, entryHeld].every((held) => held.gone && held.same && held.focused), { childHeld, entryHeld });
     quiet(page, 'nested');
     await page.close();
 

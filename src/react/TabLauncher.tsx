@@ -11,6 +11,19 @@ let launchersMade = 0;
 /** Letters typed no further apart than this (ms) are read together. */
 const TYPED_TOGETHER = 700;
 
+/**
+ * The React keys of a list of entries: each its id, so that an entry keeps its element, and the
+ * keyboard its place on it, when one above it goes or comes; a count is added to a repeated id alone.
+ */
+function entryKeys(entries: readonly LauncherEntry[]): readonly string[] {
+  const seen = new Map<string, number>();
+  return entries.map(({ id }) => {
+    const before = seen.get(id) ?? 0;
+    seen.set(id, before + 1);
+    return before === 0 ? `i:${id}` : `r${before}:${id}`;
+  });
+}
+
 /** What the launcher takes: the types on offer, their headings, and what to do with a choice. */
 export interface TabLauncherProps {
   /** The types on offer, in the registry's order; the desk has already left out what it does not offer. */
@@ -178,7 +191,11 @@ export function TabLauncher(props: TabLauncherProps) {
       typed.current = { letters, at: now };
       const labels = entries.map((entry) => entry.querySelector('.dotab-launcher__label')?.textContent ?? '');
       const place = typedLauncherEntry(labels, at, letters);
-      if (letters !== before && place >= 0) go(place);
+      if (letters !== before && place >= 0) {
+        go(place);
+        // The letter has done its work: it is no shortcut of the program's page as well.
+        event.stopPropagation();
+      }
     }
   }
 
@@ -225,16 +242,16 @@ export function TabLauncher(props: TabLauncherProps) {
           >
             {group.title !== null && <h3 id={headingId(index)} className="dotab-launcher__category-title">{group.title}</h3>}
             <ul className="dotab-launcher__list" role="none">
-              {group.entries.map((entry, at) => {
+              {group.entries.map((entry, at, siblings) => {
                 const children = entry.children ?? [];
                 const labelId = children.length > 0 ? `${ownId}-entry-${index}-${at}` : undefined;
                 return (
-                  <li key={`${entry.id}\u0000${at}`} role="none">
+                  <li key={entryKeys(siblings)[at]} role="none">
                     {entryButton(entry, labelId)}
                     {children.length > 0 && (
                       <ul className="dotab-launcher__children" role="group" aria-labelledby={labelId}>
-                        {children.map((child, place) => (
-                          <li key={`${child.id}\u0000${place}`} role="none">{entryButton(child)}</li>
+                        {children.map((child, place, siblings) => (
+                          <li key={entryKeys(siblings)[place]} role="none">{entryButton(child)}</li>
                         ))}
                       </ul>
                     )}

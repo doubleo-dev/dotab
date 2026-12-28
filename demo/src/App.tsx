@@ -67,7 +67,7 @@ function followAbout(session: Session<DemoState, DemoShared>): Session<DemoState
 const REFRESHES_IN_VIEW = new URLSearchParams(window.location.search).get('refresh') === 'view';
 
 /** What the demo's checks read: the failures the desk told the program of, and the refreshes. */
-const demoLog: { errors: { tab: string; message: string }[]; refreshes: number; chosen: { id: string; windowId: string }[]; reads: number } = { errors: [], refreshes: 0, chosen: [], reads: 0 };
+const demoLog: { errors: { tab: string; message: string }[]; refreshes: number; chosen: { id: string; windowId: string }[]; reads: number; without: string[] } = { errors: [], refreshes: 0, chosen: [], reads: 0, without: [] };
 Object.assign(window, { demoLog });
 
 /** How often the type that fails its first load has been asked for. */
@@ -257,16 +257,18 @@ function demoEntries(kind: string): readonly LauncherEntry[] {
     ] as unknown as readonly LauncherEntry[];
   }
   if (kind === 'nested') {
-    // A list with its items under it, one with a very long name.
+    // A list with its items under it, one with a very long name;
+    // `demoLog.without` takes entries away, as a program's list changes.
+    const there = (entry: LauncherEntry) => !demoLog.without.includes(entry.id);
     return [
       { id: 'projects', label: 'Projects', glyph: 'PR', children: [
         { id: 'alpha', label: 'Alpha', detail: 'The first project', glyph: 'P' },
         { id: 'chogyeok', label: '초격차26-1', detail: '2026년 초격차 스타트업 프로젝트', glyph: 'P' },
         { id: 'long', label: `Assembly ${'of a very long name '.repeat(12)}`, detail: 'A second line '.repeat(20), glyph: 'P' },
-      ] },
+      ].filter(there) },
       { id: 'calculator', label: 'Calculator', glyph: 'CA' },
       { id: 'archive', label: 'Archive', glyph: 'AR' },
-    ] as unknown as readonly LauncherEntry[];
+    ].filter(there);
   }
   if (kind === 'counting') return [{ id: 'counted', label: 'Counted', detail: `read ${demoLog.reads}` }];
   if (kind === 'many') {

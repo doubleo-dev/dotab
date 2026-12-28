@@ -18,13 +18,17 @@ Added or changed:
 - under a finger every entry of a launcher of two levels is 40 pixels high
 - a typed letter in either launcher, of types or of entries, goes to the next entry that begins with it, round the
   end; the same letter again goes on to the next, and letters typed within 0.7 seconds of one another to the
-  entry that begins with them. A Hangul consonant stands for the syllables it begins
+  entry that begins with them. A Hangul consonant stands for the syllables it begins. A letter that finds an entry
+  goes no further than the menu, so a program's own one-letter shortcut does not act on it
 - the keys of an input method's composition are left to it: its Escape no longer closes the launcher
 - the ids of a launcher's headings are its own also where a page holds two desks
 
 For a program built on dotab:
 
-- a program without `children` sees its launcher drawn as before; the typed letters are the one difference
+- a program without `children` sees its launcher drawn as before. Two things of the keyboard differ for it too: the
+  typed letters, and an Escape that ends a composition, which leaves the menu open
+- an entry of an empty window's list keeps its element, and the keyboard its place, while the program's list changes
+  around it
 - the ids of the headings read `dotab-launcher-<n>-heading-<n>` (they were React's); nothing should name them
 - no word was added in any language
 
