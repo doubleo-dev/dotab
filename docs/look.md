@@ -225,7 +225,8 @@ bar; and the launcher's keys are not drawn. A program that wants one design for 
 ```
 
 Nothing of dotab's look or reach hangs on the pointer then. It is said on the root of every document that draws a part of dotab, the
-page in a file viewer's frame too, and in the markup, so that the first paint has it. What a finger does stays: a pinch and a swipe
+page in a file viewer's frame too, also where the frame stands in a floating window. It belongs in the markup: it is read as a
+page is drawn, and a list that is open while a script sets it stands a few pixels off until it is opened again. What a finger does stays: a pinch and a swipe
 over a file, a tap beside a mark that the browser gave to it, and a desk that does not turn while an on-screen keyboard takes its
 height.
 

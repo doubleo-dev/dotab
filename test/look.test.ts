@@ -5,7 +5,7 @@
  * pixels, and paper takes the light theme.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -207,24 +207,53 @@ describe('targets', () => {
     assert.deepEqual(finger?.slice(1).map(Number), [16.25, 14], 'under a finger the same room, the border nearer the close mark');
   });
 
-  test('no rule that hangs on the pointer stands outside the switch that makes touch as a mouse', () => {
-    let seen = 0;
-    for (const name of ['base.css', 'shell.css', 'controls.css', 'select.css', 'tokens.css', 'viewer.css']) {
-      const sheet = read(name).replace(/\/\*[\s\S]*?\*\//g, '');
-      for (const query of sheet.matchAll(/@media[^{]*\b(?:any-)?(?:pointer|hover)\s*:[^{]*\{/g)) {
-        let depth = 1;
-        let at = query.index + query[0].length;
-        const from = at;
-        while (depth > 0) depth += { '{': 1, '}': -1 }[sheet[at++]!] ?? 0;
-        for (const [, list] of sheet.slice(from, at - 1).matchAll(/([^{}]+)\{[^{}]*\}/g)) {
-          for (const selector of selectorsOf(list!)) {
-            assert.match(selector, /^(?::where\(:root:not\(\[data-dotab-touch='same'\]\)\) |:root:not\(:where\(\[data-dotab-touch='same'\]\)\)$)/, `${name}: ${selector}`);
-            seen += 1;
-          }
+  /** What a sheet lets hang on the pointer outside the switch that makes touch as a mouse: the prelude of each such block. */
+  function unswitched(text: string): { readonly outside: string[]; readonly under: number } {
+    const outside: string[] = [];
+    let under = 0;
+    const switched = (selector: string) => /^(?::where\(:root:not\(\[data-dotab-touch='same'\]\)\) |:root:not\(:where\(\[data-dotab-touch='same'\]\)\)$)/.test(selector);
+    const asks = (prelude: string) => /^@(?:media|import|container|custom-media)\b/i.test(prelude) && /\b(?:any-)?(?:pointer|hover)\b/i.test(prelude);
+    const walk = (body: string, prelude: string, pointer: boolean, held: boolean): void => {
+      let own = '';
+      for (let at = 0; at < body.length;) {
+        const open = body.indexOf('{', at);
+        if (open < 0) {
+          own += body.slice(at);
+          break;
         }
+        // What stands before the block, past the last declaration or statement, is its prelude.
+        const ahead = body.slice(at, open);
+        const cut = ahead.lastIndexOf(';') + 1;
+        own += ahead.slice(0, cut);
+        const name = ahead.slice(cut).trim();
+        let depth = 1;
+        let end = open + 1;
+        while (depth > 0) depth += { '{': 1, '}': -1 }[body[end++]!] ?? 0;
+        walk(body.slice(open + 1, end - 1), name, pointer || asks(name), held || (!name.startsWith('@') && selectorsOf(name).every(switched)));
+        at = end;
       }
+      for (const statement of own.split(';')) if (asks(statement.trim())) outside.push(statement.trim());
+      if (!pointer || !/[\w-]+\s*:/.test(own)) return;
+      if (held) under += 1;
+      else outside.push(prelude);
+    };
+    walk(text.replace(/\/\*[\s\S]*?\*\//g, ''), '', false, false);
+    return { outside, under };
+  }
+
+  test('no rule that hangs on the pointer stands outside the switch that makes touch as a mouse', () => {
+    let under = 0;
+    for (const name of readdirSync(new URL('../src/styles/', import.meta.url))) {
+      const found = unswitched(read(name));
+      assert.deepEqual(found.outside, [], name);
+      under += found.under;
     }
-    assert.ok(seen > 20, `${seen} selectors read`);
+    assert.ok(under >= 20, `${under} rules under the switch`);
+    // It sees every spelling.
+    for (const bad of ['@media (pointer) { .a { top: 0 } }', '@media not (hover) { .a { top: 0 } }', '.a { @media (pointer: coarse) { top: 0 } }', '@MEDIA (ANY-POINTER: COARSE) { .a { top: 0 } }', '@media (width > 1px) { @media screen and (any-hover: none) { .a { top: 0 } } }', "@import './a.css' (pointer: coarse);", "@media (pointer: coarse) { :where(:root:not([data-dotab-touch='same'])) .a, .b { top: 0 } }"]) {
+      assert.equal(unswitched(bad).outside.length, 1, bad);
+    }
+    assert.deepEqual(unswitched("@media (pointer: coarse) { :where(:root:not([data-dotab-touch='same'])) .a { top: 0 } } .pointer:hover { top: 0 }"), { outside: [], under: 1 });
   });
 
   test("the bar's selects and the link control's field are at least 24 pixels high", () => {

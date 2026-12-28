@@ -138,6 +138,23 @@ const suites = {
     const narrow = await page.evaluate(`(() => { const row = document.createElement('div'); row.style.cssText = 'display: flex; width: 20px'; row.innerHTML = '<select><option>Apple pie</option></select>'; host.append(row); const alone = row.firstChild.getBoundingClientRect().width; const taken = dotabSelect.ownSelect(row.firstChild); const now = row.querySelector('button').getBoundingClientRect().width; taken.release(); row.remove(); return [alone, now]; })()`);
     rec.check('selects.narrow', 'in a row with no room it is no narrower than the select was', near(narrow[0], narrow[1], 0.1) && narrow[0] > 40, narrow);
     const named = await page.accessibleName('button()');
+    const names = [];
+    for (const change of ["window.words = kind.closest('label').firstChild; words.data = '\uc885\ub958 '", "words.after(Object.assign(document.createElement('span'), { id: 'mark', textContent: '*' }))", "document.querySelector('#mark').setAttribute('aria-hidden', 'true')",
+      "document.querySelector('#mark').removeAttribute('aria-hidden'); document.querySelector('#mark').hidden = true", "document.querySelector('#mark').hidden = false; document.querySelector('#mark').style.visibility = 'hidden'",
+      "document.querySelector('#mark').remove(); words.data = 'Kind '"]) {
+      await page.evaluate(`void (() => { ${change}; })()`);
+      await page.frames();
+      names.push(await page.accessibleName('button()'));
+    }
+    rec.check('selects.name-follows', "the name follows its label's words as they change, without what is hidden from a person", same(names, ['\uc885\ub958', '\uc885\ub958 *', '\uc885\ub958', '\uc885\ub958', '\uc885\ub958', 'Kind']), names);
+    const both = [];
+    for (const change of ["kind.id = 'kind'; document.querySelector('#host').append(Object.assign(document.createElement('label'), { id: 'far', htmlFor: 'kind', textContent: 'far' })); button().blur(); button().focus()", "document.querySelector('#far').firstChild.data = 'away'",
+      "kind.setAttribute('aria-label', 'Called')", "kind.setAttribute('aria-labelledby', 'far')", "kind.removeAttribute('aria-labelledby'); kind.removeAttribute('aria-label'); document.querySelector('#far').remove(); button().blur(); button().focus(); button().blur()"]) {
+      await page.evaluate(`void (() => { ${change}; })()`);
+      await page.frames();
+      both.push(await page.accessibleName('button()'));
+    }
+    rec.check('selects.name-of-two', 'a second label elsewhere is followed too, and aria-labelledby goes before aria-label', same(both, ['Kind far', 'Kind away', 'Called', 'away', 'Kind']), both);
     rec.check('selects.name', "it is named by the select's label, and by nothing of its choice", named === 'Kind', named);
     await click('button()');
     const opened = await page.evaluate('({ ...state(), rows: dt.all("[role=option]", list()).map((o) => [o.textContent, o.getAttribute("aria-selected"), o.getAttribute("aria-disabled")]), under: dt.box(list()).y >= dt.box(button()).y + dt.box(button()).h - 1, expanded: button().getAttribute("aria-expanded") })');

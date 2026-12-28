@@ -128,12 +128,25 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     }
   }
 
-  /** A label's own words, without the control it may hold. */
+  /** A label's own words as a person is given them: without the control it may hold, and what is hidden in it. */
   function wordsOf(label: HTMLLabelElement): string {
-    const own = label.cloneNode(true) as HTMLLabelElement;
-    own.querySelectorAll('.dotab-select').forEach((one) => one.remove());
-    return (own.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const seen = getComputedStyle(label).visibility;
+    const read = (node: Node): string => {
+      if (node instanceof Text) return node.data;
+      if (!(node instanceof Element) || node === holder || node.getAttribute('aria-hidden') === 'true') return '';
+      const { display, visibility } = getComputedStyle(node);
+      // Asked of the label's own parts alone: the label may stand in a dialog that is closed.
+      if (display === 'none' || (visibility !== 'visible' && visibility !== seen)) return '';
+      const words = node.getAttribute('aria-label') ?? (node instanceof HTMLImageElement ? node.alt : [...node.childNodes].map(read).join(''));
+      return display.startsWith('inline') || display === 'contents' ? words : ` ${words} `;
+    };
+    return [...label.childNodes].map(read).join('').replace(/\s+/g, ' ').trim();
   }
+  // A label around the control is read, not pointed at, so its words are watched as they change.
+  const heardLabels = new WeakSet<HTMLLabelElement>();
+  const labelled = new MutationObserver((changes) => {
+    if (changes.some((change) => !holder.contains(change.target))) sync();
+  });
 
   function sync(): void {
     if (select.form !== null) hearAsking(select.form);
@@ -148,9 +161,15 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
     const labels = [...select.labels];
     // A label around the control holds the choice as well, which is the control's value and no part of its name.
     const around = labels.some((label) => label.contains(holder));
+    for (const label of labels) {
+      if (!around || heardLabels.has(label)) continue;
+      heardLabels.add(label);
+      labelled.observe(label, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'aria-label', 'alt'] });
+    }
     if (!around) labels.forEach((label, index) => { if (label.id === '') label.id = `${id}-label-${index}`; });
     const named = select.getAttribute('aria-labelledby') ?? (around ? '' : labels.map((label) => label.id).join(' '));
-    const called = select.getAttribute('aria-label') ?? (around && named === '' ? labels.map(wordsOf).join(' ').trim() : null);
+    // As ARIA has it: what the select is pointed at goes before what it is called.
+    const called = select.hasAttribute('aria-labelledby') ? null : select.getAttribute('aria-label') ?? (around && named === '' ? labels.map(wordsOf).join(' ').trim() : null);
     // The name, then the choice: a label that holds the select would otherwise read every option.
     if (called !== null) button.setAttribute('aria-label', called);
     else button.removeAttribute('aria-label');
@@ -563,6 +582,7 @@ export function ownSelect(select: HTMLSelectElement): OwnedSelect {
       close(false);
       observer.disconnect();
       sized.disconnect();
+      labelled.disconnect();
       unsay();
       document.removeEventListener('reset', onReset);
       select.removeEventListener('focus', onFocus);

@@ -183,11 +183,14 @@ operation.
 
 `dotab/viewer` is the bar, the keys, the wheel and the fingers over a file; the program reads the file and
 draws it. It needs no React and nothing of the desk but the tokens, so a page that holds a viewer alone, in a
-sandboxed frame say, loads its script and two sheets.
+sandboxed frame say, loads its script and three sheets. A program that has touch drawn as
+a mouse is (`data-dotab-touch="same"`) says so on that page's `<html>` as well: every document that draws a part of dotab needs the
+attribute on its own root, a frame inside a floating window too.
 
 ```ts
 import 'dotab/styles/tokens.css';
 import 'dotab/styles/viewer.css';
+import 'dotab/styles/select.css'; // the zoom's dropdown; `dotab/styles.css` holds it
 import { mountViewer, readViewerLook, viewerLabelsFor } from 'dotab/viewer';
 
 const viewer = mountViewer(element, {
