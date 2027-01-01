@@ -413,9 +413,11 @@ a.dotab-topbar__identity {
   box-shadow: var(--dotab-shadow-menu);
   font-size: var(--dotab-list-type);
 }
+.dotab-bottombar:focus,
 .dotab-bottombar__list:focus {
   outline: none;
 }
+.dotab-bottombar:focus-visible,
 .dotab-bottombar__list:focus-visible {
   outline: 2px solid var(--dotab-accent-strong);
   outline-offset: -2px;

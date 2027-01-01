@@ -1,6 +1,6 @@
 import {
   createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
-  type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode,
+  type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode,
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 
@@ -90,6 +90,24 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
     setFit((now) => (now.state === state && now.away.join() === away.join() ? now : { away, state }));
   }, []);
 
+  /** The part of the bar that has the keyboard, kept also when that part goes with the keyboard on it. */
+  const held = useRef<HTMLElement | null>(null);
+  // The keyboard on something that goes (an item put away or back on the bar, a group the program takes away)
+  // would fall to the page's body, where Escape reaches nothing: the list takes it, else the button, else the bar.
+  // None of them does anything by Enter but the button, so a key meant for what went presses no other item.
+  const keepFocus = useCallback(() => {
+    const bar = barRef.current;
+    const at = held.current;
+    if (bar === null || at === null || !isGone(at)) return;
+    held.current = null;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && active !== at) return;
+    const list = bar.querySelector<HTMLElement>('.dotab-bottombar__list');
+    const next = list ?? (moreRef.current !== null && !isGone(moreRef.current) ? moreRef.current : bar);
+    if (next === bar) bar.tabIndex = -1;
+    next.focus();
+  }, []);
+
   const watch = useCallback((element: HTMLElement) => {
     if (typeof ResizeObserver === 'undefined') return () => {};
     // Told before the browser paints, and drawn at once: a bar that narrows never shows the step between.
@@ -98,9 +116,12 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
     return () => {
       watching.unobserve(element);
       // The room it leaves is there once it is gone.
-      queueMicrotask(measure);
+      queueMicrotask(() => {
+        measure();
+        keepFocus();
+      });
     };
-  }, [measure]);
+  }, [measure, keepFocus]);
 
   useCommitEffect(() => {
     measure();
@@ -112,6 +133,8 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
   useEffect(() => {
     if (fit.away.length === 0) setPlace(null);
   }, [fit.away.length]);
+
+  useEffect(keepFocus, [keepFocus, fit.away, open]);
 
   // The keyboard goes into the list once the groups are drawn in it: to the first thing to press, or
   // to the list itself, so that Escape closes it.
@@ -176,12 +199,20 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
     else setPlace(null);
   }
 
+  /** Left for another place or for none, unless what had the keyboard is itself going, which some browsers tell as its being left. */
+  function onBlur(event: ReactFocusEvent<HTMLElement>) {
+    const left = event.target;
+    queueMicrotask(() => {
+      if (held.current === left && !isGone(left)) held.current = null;
+    });
+  }
+
   const more = formatLabel(labels.moreGroups, { count: fit.away.length });
   const moreSaid = fit.state === null ? more : `${more}, ${labels[STATES[fit.state].word]}`;
   const context = useMemo<BarContext>(() => ({ away: fit.away, list, watch, changed: measure }), [fit.away, list, watch, measure]);
 
   return (
-    <footer ref={barRef} className={`dotab-bottombar${className ? ` ${className}` : ''}`} aria-label={label ?? labels.bottomBar} onKeyDown={onListKey} onClick={onListPress}>
+    <footer ref={barRef} className={`dotab-bottombar${className ? ` ${className}` : ''}`} aria-label={label ?? labels.bottomBar} onKeyDown={onListKey} onClick={onListPress} onFocus={(event) => { held.current = event.target; }} onBlur={onBlur}>
       <div ref={groupsRef} className="dotab-bottombar__groups">
         <BottomBarContext.Provider value={context}>{children}</BottomBarContext.Provider>
       </div>
@@ -210,6 +241,11 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
       {open && <div ref={setList} id={listId} className="dotab-bottombar__list" role="dialog" aria-label={more} tabIndex={-1} style={place} />}
     </footer>
   );
+}
+
+/** Whether a part of the bar is out of the page or out of sight, and so cannot have the keyboard. */
+function isGone(part: HTMLElement): boolean {
+  return !part.isConnected || part.closest('.dotab-bottombar__group--away, .dotab-bottombar__more--none') !== null;
 }
 
 /** What can be pressed in the open list, in order. */

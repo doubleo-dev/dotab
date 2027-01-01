@@ -5686,6 +5686,35 @@ const suites = {
     rec.check('barchanges.stays-closed', 'a list that went as every group fitted does not open again by itself: what is typed goes on into its field, and Enter presses nothing on the bar',
       same(wasOpen, ['C', 'D']) && same(typed, { list: null, focus: 'field', text: 'ab', heard: [] }), { wasOpen, typed });
 
+    // The keyboard is on something of the bar that goes.
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await openList();
+    const on = await focus();
+    await give(one('A'), one('B'), one('C', { priority: 1 }), one('D'));
+    const back = [await focus(), (await listed()).sort()];
+    await page.press('Escape');
+    await page.frames();
+    back.push(await focus(), await listed());
+    rec.check('barchanges.focus-list', 'the item with the keyboard goes back to the bar while others stay listed: the list takes the keyboard, and Escape closes it',
+      on === 'C1, 1' && same(back, ['the list', ['B', 'D'], 'more', null]), { on, back });
+    await openList();
+    await give(one('A'), one('C'), one('D'));
+    const gone = [await focus(), await listed()];
+    await give(one('A'), one('C'));
+    gone.push(await focus());
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await openList();
+    await give(one('A'), one('B'));
+    gone.push(await focus(), await listed());
+    await give(one('A'), one('B'), one('C', { priority: 1 }), one('D'));
+    await page.evaluate(`dt.all('.dotab-bottombar__groups .dotab-bottombar__item').find((i) => i.textContent.includes('A1')).focus()`);
+    await give(one('A', { priority: -1 }), one('B'), one('C', { priority: 1 }), one('D'));
+    gone.push(await focus());
+    rec.check('barchanges.focus-kept', 'whatever goes with the keyboard on it, the keyboard is on the bar or its button, never on the body: the last of the list, the button itself, an item put away', !gone.includes('nowhere') && gone.at(-3) === 'the bar' && gone.at(-1) === 'more', gone);
+    await page.evaluate(`document.activeElement.blur()`);
+    await give(one('A'), one('B'), one('C'), one('D', { priority: 1 }));
+    rec.check('barchanges.focus-untaken', 'a bar that has not the keyboard takes it from nobody as its groups come and go', await focus() === 'nowhere', await focus());
+
     quiet(page, 'barchanges');
     await page.close();
   },
