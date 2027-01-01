@@ -5789,6 +5789,13 @@ const suites = {
     asks.push(await focus(), await listed());
     rec.check('barchanges.focus-returns', 'a dialog an item of the list opened gives the keyboard back to the button as it closes, and so does the list as another window comes in front', same(asks, ['yes', null, 'C1', 'more', 'more', null]), asks);
 
+    // What a second of figures costs.
+    const crowd = (value, state) => Array.from({ length: 8 }, (_, at) => ({ name: `G${at}`, items: [1, 2, 3].map((n) => ({ label: `n${n}`, value, state, reserve: '000' })) }));
+    await give(...crowd(1, 'ok'));
+    const reads = async (...groups) => { await page.evaluate(`(() => { const own = Element.prototype.getBoundingClientRect; window.reads = 0; Element.prototype.getBoundingClientRect = function () { window.reads += 1; return own.call(this); }; window.restore = () => { Element.prototype.getBoundingClientRect = own; }; })()`); await give(...groups); return page.evaluate('(restore(), reads)'); };
+    const cost = { values: await reads(...crowd(222, 'ok')), states: await reads(...crowd(222, 'warn')) };
+    rec.check('barchanges.cost', 'figures that change within their room have the bar measure nothing, and twenty-four that change their state have it measured once', cost.values === 0 && cost.states > 0 && cost.states <= 10, cost);
+
     quiet(page, 'barchanges');
     await page.close();
   },

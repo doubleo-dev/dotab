@@ -91,6 +91,17 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
     setFit((now) => (now.state === state && now.away.join() === away.join() ? now : { away, state }));
   }, []);
 
+  // Many items change their state at once: the bar is measured once for them all, before it is painted.
+  const due = useRef(false);
+  const changed = useCallback(() => {
+    if (due.current) return;
+    due.current = true;
+    queueMicrotask(() => {
+      due.current = false;
+      flushSync(measure);
+    });
+  }, [measure]);
+
   /** The part of the bar that has the keyboard, kept also when that part goes with the keyboard on it. */
   const held = useRef<HTMLElement | null>(null);
   // The keyboard on something that goes (an item put away or back on the bar, a group the program takes away)
@@ -228,7 +239,7 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
 
   const more = formatLabel(labels.moreGroups, { count: fit.away.length });
   const moreSaid = fit.state === null ? more : `${more}, ${labels[STATES[fit.state].word]}`;
-  const context = useMemo<BarContext>(() => ({ away: fit.away, list, watch, changed: measure }), [fit.away, list, watch, measure]);
+  const context = useMemo<BarContext>(() => ({ away: fit.away, list, watch, changed }), [fit.away, list, watch, changed]);
 
   return (
     <footer ref={barRef} className={`dotab-bottombar${className ? ` ${className}` : ''}`} aria-label={label ?? labels.bottomBar} onKeyDown={onListKey} onClickCapture={onListPress} onClick={onListPress} onFocus={(event) => { held.current = event.target; }} onBlur={onBlur}>
