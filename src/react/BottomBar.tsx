@@ -35,7 +35,7 @@ interface BarContext {
   readonly list: HTMLElement | null;
   /** Has the bar measure again whenever this element's size changes, until the answer is called. */
   readonly watch: (element: HTMLElement) => () => void;
-  /** A priority or a state changed, which no size tells. */
+  /** A priority or a state changed, or what an item is, which no size tells. */
   readonly changed: () => void;
 }
 const BottomBarContext = createContext<BarContext | null>(null);
@@ -91,17 +91,6 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
     setFit((now) => (now.state === state && now.away.join() === away.join() ? now : { away, state }));
   }, []);
 
-  // Many items change their state at once: the bar is measured once for them all, before it is painted.
-  const due = useRef(false);
-  const changed = useCallback(() => {
-    if (due.current) return;
-    due.current = true;
-    queueMicrotask(() => {
-      due.current = false;
-      flushSync(measure);
-    });
-  }, [measure]);
-
   /** The part of the bar that has the keyboard, kept also when that part goes with the keyboard on it. */
   const held = useRef<HTMLElement | null>(null);
   // The keyboard on something that goes (an item put away or back on the bar, a group the program takes away)
@@ -119,6 +108,18 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
     if (next === bar) bar.tabIndex = -1;
     next.focus();
   }, []);
+
+  // Many items change their state at once: the bar is measured once for them all, before it is painted.
+  const due = useRef(false);
+  const changed = useCallback(() => {
+    if (due.current) return;
+    due.current = true;
+    queueMicrotask(() => {
+      due.current = false;
+      flushSync(measure);
+      keepFocus();
+    });
+  }, [measure, keepFocus]);
 
   const watch = useCallback((element: HTMLElement) => {
     if (typeof ResizeObserver === 'undefined') return () => {};
@@ -385,7 +386,8 @@ export function BottomBarItem({ label, value, unit, reserve, state, title, onCli
   // A figure that is not there is not good: a program's `load > 90 ? 'danger' : 'ok'` says 'ok' of no load at all.
   // That it is lost may well be a warning, so every other state stays.
   const stands = none && state === 'ok' ? undefined : state;
-  useCommitEffect(() => changed?.(), [changed, stands]);
+  // What can be pressed is another element than what cannot, and the keyboard may have been on it.
+  useCommitEffect(() => changed?.(), [changed, stands, href === undefined, onClick === undefined]);
   const figure = none ? labels.noValue : unit === undefined ? String(value) : `${value} ${unit}`;
   const said = [label, figure, stands === undefined ? undefined : labels[STATES[stands].word]].filter((part) => part !== undefined).join(', ');
   const plain = href === undefined && onClick === undefined;

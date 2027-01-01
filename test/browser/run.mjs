@@ -5843,6 +5843,22 @@ const suites = {
     }
     rec.check('barchanges.moved', 'groups given in another order, in the list and on the bar, leave the keyboard on the item it was on', same(moved, ['E1, 1', ['E', 'C', 'D'], 'E1, 1', ['D', 'C', 'E'], 'A1, 1', 'B1, 1', 'A1, 1', 'B1, 1']), moved);
 
+    // An item whose press the program takes away, on the bar and in the list.
+    const still = (name) => ({ items: [{ ...one(name).items[0], press: false }] });
+    const turned = [];
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await page.evaluate(`dt.all('.dotab-bottombar__groups .dotab-bottombar__item').find((i) => i.textContent.includes('A1')).focus()`);
+    await give(one('A', still('A')), one('B'), one('C'), one('D'));
+    turned.push(await focus());
+    await openList();
+    turned.push(await focus());
+    await give(one('A', still('A')), one('B'), one('C', still('C')), one('D'));
+    turned.push(await focus());
+    await page.press('Escape');
+    await page.frames();
+    turned.push(await focus());
+    rec.check('barchanges.turned', 'an item that turns from a button into text leaves the keyboard to the button of the bar, or to the open list', same(turned, ['more', 'C1, 1', 'the list', 'more']), turned);
+
     quiet(page, 'barchanges');
     await page.close();
   },
