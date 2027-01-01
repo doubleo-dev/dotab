@@ -203,8 +203,9 @@ function Figures() {
 - **Keep each value's room** with `reserve`, its longest text (`'000.0'`), and nothing moves as it changes.
   A value without it can push a group off a bar that is nearly full, and let it back, as it grows and shrinks. Where the unit
   changes too, write it in the value (`'1.2 GB/s'`) and in `reserve`.
-- **Say what is missing**: hand over `null` or `undefined`, never a 0 that was not measured. A dash is drawn, and no
-  state with it, whatever `state` says. Where a missing figure is itself the trouble, say so elsewhere.
+- **Say what is missing**: hand over `null` or `undefined`, never a 0 that was not measured. A dash is drawn. A
+  missing figure is never `ok`, whatever `state` says; where its loss is itself the trouble give `warn` or `danger` with it, which is
+  drawn and read ("No value, Danger") and shows on the button of the list.
 - **A state** is `ok`, `warn`, `danger` or `muted` (a figure that is known but no longer current), a mark, an ink and a word. An item
   whose state changes gives `ok` while all is well, which keeps the mark's room. What it is that is wrong the tooltip or the item's action says.
 - **Give `priority`**: where the groups do not fit, the lowest go first, of equals the one further right, into a list behind a

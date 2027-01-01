@@ -94,7 +94,7 @@ export function FiguresBar() {
         </BottomBarGroup>
       ))}
       <BottomBarGroup label="Network">
-        <BottomBarItem label="Signal" value={now.signal} unit="dBm" reserve="-00" state={now.signal !== null && now.signal < -75 ? 'warn' : 'ok'} onClick={() => actions.openTab({ typeId: 'tasks' })} title="Opens the tasks" />
+        <BottomBarItem label="Signal" value={now.signal} unit="dBm" reserve="-00" state={now.signal === null || now.signal < -75 ? 'warn' : 'ok'} onClick={() => actions.openTab({ typeId: 'tasks' })} title="Opens the tasks" />
       </BottomBarGroup>
       <BottomBarGroup label="This PC" priority={3}>
         <BottomBarItem label="Load" value={now.load} unit="%" reserve="000" state={loadState(now.load)} onClick={() => actions.openTab({ typeId: 'about' })} title="Opens what this desk is" />

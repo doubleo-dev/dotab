@@ -432,7 +432,7 @@ the title of a `dotab-dialog` is then what moves it. What the dialog holds must 
 }>
 ```
 
-`value` may be `null`, and a dash is drawn, without a state whatever `state` says; `reserve` is the longest text the value takes, whose room is kept; of groups that do
+`value` may be `null`, and a dash is drawn, never as `ok`, though any other `state` stands with it; `reserve` is the longest text the value takes, whose room is kept; of groups that do
 not fit those of least `priority` wait behind a button at the bar's end. Nothing is announced as it changes. A program that gives
 no `bottomBar` has the frame as it was. [Figures in a bar under the desk](docs/adopting.md#figures-in-a-bar-under-the-desk) has the rest.
 

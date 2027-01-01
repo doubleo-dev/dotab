@@ -32,12 +32,16 @@ test('a program that gives no bottom bar has the frame of 5.0.1, element for ele
   assert.ok(drawn.includes(`${content}<footer class="dotab-bottombar" aria-label="Figures">`), drawn);
 });
 
-test('a figure that is not there has no state, whatever the program says of it, and keeps the room of its mark', () => {
+test('a figure that is not there is never good, whatever the program says of it, and keeps the room of its mark; any other state stands with it', () => {
+  const draw = (value: string | number | null | undefined, state: 'ok' | 'warn' | 'danger' | 'muted') => renderToStaticMarkup(h(BottomBarItem, { label: 'Load', value, unit: '%', state }));
   for (const value of [null, undefined, '', NaN]) {
-    for (const state of ['ok', 'warn', 'danger'] as const) {
-      const drawn = renderToStaticMarkup(h(BottomBarItem, { label: 'Load', value, unit: '%', state }));
-      assert.ok(drawn.includes('<span class="dotab-bottombar__mark" aria-hidden="true"></span>') && !drawn.includes('data-state'), drawn);
-      assert.ok(drawn.includes('<span class="dotab-bottombar__said">Load, No value</span>'), drawn);
+    const good = draw(value, 'ok');
+    assert.ok(good.includes('<span class="dotab-bottombar__mark" aria-hidden="true"></span>') && !good.includes('data-state'), good);
+    assert.ok(good.includes('<span class="dotab-bottombar__said">Load, No value</span>'), good);
+    for (const [state, mark, word] of [['warn', '\u25B2', 'Warning'], ['danger', '\u25C6', 'Danger'], ['muted', '\u25CB', 'Not current']] as const) {
+      const drawn = draw(value, state);
+      assert.ok(drawn.includes(`data-state="${state}"`) && drawn.includes(`aria-hidden="true">${mark}</span>`), drawn);
+      assert.ok(drawn.includes(`<span class="dotab-bottombar__said">Load, No value, ${word}</span>`), drawn);
     }
   }
   assert.ok(renderToStaticMarkup(h(BottomBarItem, { label: 'Load', value: 0, unit: '%', state: 'ok' })).includes('>Load, 0 %, Good<'), 'a nought is a figure');

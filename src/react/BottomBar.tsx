@@ -354,7 +354,7 @@ export interface BottomBarItemProps {
    * the figure changes. Where the unit changes with the figure (kB/s, MB/s), write it in the value, and here.
    */
   readonly reserve?: string;
-  /** How the figure stands. An item whose state may change gives `'ok'` while all is well, so that its mark's room is always taken. A figure that is not there is given none: its mark's room stays empty, and no state is read. */
+  /** How the figure stands. An item whose state may change gives `'ok'` while all is well, so that its mark's room is always taken. A figure that is not there is never `'ok'`: its mark's room stays empty, and no state is read. The other three stand with it, for a figure whose loss is itself the trouble. */
   readonly state?: BottomBarState;
   /**
    * The tooltip: what the figure means, in full. A screen reader is told it too. An item with nothing to press is no
@@ -376,8 +376,9 @@ export function BottomBarItem({ label, value, unit, reserve, state, title, onCli
   const labels = useDotabLabels();
   const changed = useContext(BottomBarContext)?.changed;
   const none = value === null || value === undefined || value === '' || Number.isNaN(value);
-  // A figure that is not there stands no way: a program's `load > 90 ? 'danger' : 'ok'` says 'ok' of no load at all.
-  const stands = none ? undefined : state;
+  // A figure that is not there is not good: a program's `load > 90 ? 'danger' : 'ok'` says 'ok' of no load at all.
+  // That it is lost may well be a warning, so every other state stays.
+  const stands = none && state === 'ok' ? undefined : state;
   useCommitEffect(() => changed?.(), [changed, stands]);
   const figure = none ? labels.noValue : unit === undefined ? String(value) : `${value} ${unit}`;
   const said = [label, figure, stands === undefined ? undefined : labels[STATES[stands].word]].filter((part) => part !== undefined).join(', ');

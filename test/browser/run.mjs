@@ -5797,6 +5797,15 @@ const suites = {
     asks.push(await focus(), await listed());
     rec.check('barchanges.focus-returns', 'a dialog an item of the list opened gives the keyboard back to the button as it closes, and so does the list as another window comes in front', same(asks, ['yes', null, 'C1', 'more', 'more', null]), asks);
 
+    // A figure that is lost, in a group put away.
+    const lost = {};
+    for (const state of ['ok', 'muted', 'warn', 'danger']) {
+      await give(one('A'), one('B'), one('C', { items: [{ label: 'C1', value: null, state, reserve: '0'.repeat(20) }] }));
+      lost[state] = await page.evaluate(`[${MORE}.textContent, ${MORE}.getAttribute('aria-label')]`);
+    }
+    rec.check('barchanges.lost', 'the button warns of a listed figure that is lost where the program gives it a state that warns, and not where it says ok',
+      same(lost, { ok: ['+1', 'More groups: 1'], muted: ['+1', 'More groups: 1'], warn: ['\u25B2+1', 'More groups: 1, Warning'], danger: ['\u25C6+1', 'More groups: 1, Danger'] }), lost);
+
     // What a second of figures costs.
     const crowd = (value, state) => Array.from({ length: 8 }, (_, at) => ({ name: `G${at}`, items: [1, 2, 3].map((n) => ({ label: `n${n}`, value, state, reserve: '000' })) }));
     await give(...crowd(1, 'ok'));
