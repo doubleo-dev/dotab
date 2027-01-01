@@ -5557,7 +5557,7 @@ const suites = {
 
     // What is put away still says that something is wrong, and room that comes back is used at once.
     await page.viewport(360, 800);
-    await give(page, { signal: null, sent: [12, 3, null], received: [90, 5, null] });
+    await give(page, { signal: -77, sent: [12, 3, null], received: [90, 5, null] });
     const warned = await read(page);
     rec.check('bottombar.more-warns', 'the button carries the mark and the word of the worst state among the groups it lists, though no size changed', warned.count === '\u25B2+5' && warned.said === 'More groups: 5, Warning', [warned.count, warned.said]);
     await page.viewport(800, 800);

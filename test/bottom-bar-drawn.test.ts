@@ -31,3 +31,14 @@ test('a program that gives no bottom bar has the frame of 5.0.1, element for ele
   const drawn = renderToStaticMarkup(h(AppFrame, { bottomBar: h(BottomBar, { label: 'Figures' }, h(BottomBarGroup, null, h(BottomBarItem, { value: 1 }))), children: 'desk' }));
   assert.ok(drawn.includes(`${content}<footer class="dotab-bottombar" aria-label="Figures">`), drawn);
 });
+
+test('a figure that is not there has no state, whatever the program says of it, and keeps the room of its mark', () => {
+  for (const value of [null, undefined, '', NaN]) {
+    for (const state of ['ok', 'warn', 'danger'] as const) {
+      const drawn = renderToStaticMarkup(h(BottomBarItem, { label: 'Load', value, unit: '%', state }));
+      assert.ok(drawn.includes('<span class="dotab-bottombar__mark" aria-hidden="true"></span>') && !drawn.includes('data-state'), drawn);
+      assert.ok(drawn.includes('<span class="dotab-bottombar__said">Load, No value</span>'), drawn);
+    }
+  }
+  assert.ok(renderToStaticMarkup(h(BottomBarItem, { label: 'Load', value: 0, unit: '%', state: 'ok' })).includes('>Load, 0 %, Good<'), 'a nought is a figure');
+});

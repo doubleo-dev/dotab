@@ -313,7 +313,7 @@ export interface BottomBarItemProps {
    * the figure changes. Where the unit changes with the figure (kB/s, MB/s), write it in the value, and here.
    */
   readonly reserve?: string;
-  /** How the figure stands. An item whose state may change gives `'ok'` while all is well, so that its mark's room is always taken. */
+  /** How the figure stands. An item whose state may change gives `'ok'` while all is well, so that its mark's room is always taken. A figure that is not there is given none: its mark's room stays empty, and no state is read. */
   readonly state?: BottomBarState;
   /** The tooltip: what the figure means, in full. */
   readonly title?: string;
@@ -331,18 +331,19 @@ export interface BottomBarItemProps {
 export function BottomBarItem({ label, value, unit, reserve, state, title, onClick, href }: BottomBarItemProps) {
   const labels = useDotabLabels();
   const changed = useContext(BottomBarContext)?.changed;
-  useCommitEffect(() => changed?.(), [changed, state]);
-
   const none = value === null || value === undefined || value === '' || Number.isNaN(value);
+  // A figure that is not there stands no way: a program's `load > 90 ? 'danger' : 'ok'` says 'ok' of no load at all.
+  const stands = none ? undefined : state;
+  useCommitEffect(() => changed?.(), [changed, stands]);
   const figure = none ? labels.noValue : unit === undefined ? String(value) : `${value} ${unit}`;
-  const said = [label, figure, state === undefined ? undefined : labels[STATES[state].word]].filter((part) => part !== undefined).join(', ');
+  const said = [label, figure, stands === undefined ? undefined : labels[STATES[stands].word]].filter((part) => part !== undefined).join(', ');
   const item = {
     className: 'dotab-bottombar__item',
-    'data-state': state,
+    'data-state': stands,
     title,
     children: (
       <>
-        {state !== undefined && <span className="dotab-bottombar__mark" aria-hidden="true">{STATES[state].mark}</span>}
+        {state !== undefined && <span className="dotab-bottombar__mark" aria-hidden="true">{stands !== undefined && STATES[stands].mark}</span>}
         {label !== undefined && <span className="dotab-bottombar__label" aria-hidden="true">{label}</span>}
         <span className={`dotab-bottombar__value${none ? ' dotab-bottombar__value--none' : ''}`} data-reserve={reserve} aria-hidden="true">{none ? NOTHING : value}</span>
         {unit !== undefined && <span className="dotab-bottombar__unit" aria-hidden="true">{unit}</span>}

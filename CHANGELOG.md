@@ -21,7 +21,7 @@ Added:
   desk. One line, 25 pixels high with its rule (`--dotab-bottombar-height`); it never wraps and never grows
 - an item is a label, a value, a unit, a state (`ok`, `warn`, `danger`, `muted`) and a tooltip, all but the value as wanted; with
   `onClick` it is a button, with `href` a link. Figures have one width, and `reserve` keeps the room of a value's longest text
-- a value of `null` or `undefined` is drawn as a dash and read as "No value"
+- a value of `null` or `undefined` is drawn as a dash and read as "No value", and stands no way: its `state` is neither drawn nor read
 - groups that do not fit go, those of least `priority` first, into a list behind a button at the bar's end, which shows the
   worst state among them
 - the bar is a landmark, named by `label`. Nothing on it is announced as it changes; each item is read as label, value, unit, state
