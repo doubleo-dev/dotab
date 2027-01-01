@@ -83,7 +83,7 @@ npm install git+ssh://git@github.com/doubleo-dev/dotab.git#<tag or commit>
 The package builds itself on installation (`prepare`), so the program imports compiled modules
 with their type declarations.
 
-dotab's versions are three numbers, and each is an annotated tag on `main` (`v5.0.1`). From the
+dotab's versions are three numbers, and each is an annotated tag on `main` (`v5.1.0`). From the
 version after 4.10.0: an update that changes in a large way how the screen as a whole looks or
 behaves is a major version; a change of the interface that a program built on the version before
 cannot take as it is, is a minor one; everything such a program can take without a change of its

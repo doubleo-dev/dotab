@@ -10,7 +10,7 @@ and no patch was tagged. Each version is an annotated tag `v<version>` on `main`
 to 2.13.0 were given on 2026-12-25 to the history that stood; the package's own version field read
 0.1.0 until 2.16.0.
 
-## 5.1.0 (unreleased)
+## 5.1.0 (2027-01-02)
 
 A thin bar under the desk, for figures a program keeps in view. A minor version by the rule above for its words alone: a
 dictionary typed as the whole set does not compile until it has them. Every other program takes it without a change of its own.
