@@ -377,7 +377,8 @@ export interface BottomBarItemProps {
 /**
  * One figure of the bottom bar: a label, a value in figures of one width, a unit and a state, each but the
  * value as wanted. It is plain text, a button with `onClick`, or a link with `href`. A screen reader is
- * told all of it at once, "Load, 42 %, Warning", when a person comes to it and not as it changes.
+ * told all of it at once, "Load, 42 %, Warning", when a person comes to it and not as it changes; the tooltip of
+ * plain text comes after it each time ("Load, 42 %, Warning, Of all processors"), so keep that short.
  */
 export function BottomBarItem({ label, value, unit, reserve, state, title, onClick, href }: BottomBarItemProps) {
   const labels = useDotabLabels();

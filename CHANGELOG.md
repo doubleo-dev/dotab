@@ -25,7 +25,8 @@ Added:
   drawn nor read, while `warn`, `danger` and `muted` are ("No value, Danger")
 - groups that do not fit go, those of least `priority` first, into a list behind a button at the bar's end, which shows the
   worst state among them
-- the bar is a landmark, named by `label`. Nothing on it is announced as it changes; each item is read as label, value, unit, state
+- the bar is a landmark, named by `label`. Nothing on it is announced as it changes; each item is read as label, value, unit, state, and the
+  tooltip of a plain figure after them, each time
 - the classes `dotab-bottombar…` (`docs/look.md`), which a page without React writes by hand, as it does the top bar
 - seven words of `DotabExtraLabels` (`bottomBar`, `moreGroups`, `noValue`, `stateOk`, `stateWarn`, `stateDanger`, `stateMuted`);
   the Vietnamese, Uzbek and Kazakh ones have not been read by anybody who speaks the language

@@ -213,6 +213,10 @@ function Figures() {
   a phone is always in the list there.
 - **An item with `onClick` is a button, with `href` a link**, each a stop of the Tab key, as on the top bar. In the open list
   the arrows, Home and End move among them, Escape and Tab close it, and so does a press on one.
+- **The tooltip (`title`) of a plain figure is read after it** each time a screen reader comes to it: keep it short. One of a button or a link is
+  its description.
+- **A dialog an item opens** gives the keyboard back to the item, or to the list's button, as it closes. If every group came to fit
+  meanwhile that button is gone, and the browser leaves the keyboard nowhere: a program whose groups come and go sets the focus itself then.
 - **Nothing is announced as it changes.** What a person must be told at once (a line lost) the program says elsewhere, in a
   banner or a live region of its own. A screen reader finds the bar among the landmarks and reads each figure whole.
 - **While the list is open its groups are drawn twice**, in it and, unseen, on the bar: give nothing in a group an id, and have
