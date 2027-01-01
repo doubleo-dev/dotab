@@ -138,11 +138,11 @@ export async function startChrome({ scrollbars = false } = {}) {
   const version = (await send('Browser.getVersion')).product;
   return {
     version,
-    async newPage({ width = 1440, height = 900, touch = false } = {}) {
+    async newPage({ width = 1440, height = 900, touch = false, bar = false } = {}) {
       const { browserContextId } = await send('Target.createBrowserContext', { disposeOnDetach: true });
       const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-      return makePage({ send: (method, params) => send(method, params, sessionId), sessions, sessionId, browserSend: send, browserContextId, width, height, touch });
+      return makePage({ send: (method, params) => send(method, params, sessionId), sessions, sessionId, browserSend: send, browserContextId, width, height, touch, bar });
     },
     async stop() {
       try { socket.close(); } catch { /* gone */ }
@@ -187,7 +187,7 @@ const KEYS = {
   Delete: [46], F6: [117], F10: [121], ContextMenu: [93],
 };
 
-async function makePage({ send, sessions, sessionId, browserSend, browserContextId, width, height, touch }) {
+async function makePage({ send, sessions, sessionId, browserSend, browserContextId, width, height, touch, bar }) {
   const problems = [];
   sessions.set(sessionId, (message) => {
     const params = message.params;
@@ -204,6 +204,8 @@ async function makePage({ send, sessions, sessionId, browserSend, browserContext
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Log.enable');
+  // The demo without its bottom bar, as a program that has none, unless a check asks for the bar.
+  if (!bar) await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { sessionStorage.setItem('dotab.demo.bar', 'none'); } catch { /* a page with no storage */ }" });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   // A finger in place of a mouse: `(pointer: coarse)` matches, and `tap` and `swipe` press with it.
