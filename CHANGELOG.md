@@ -10,6 +10,37 @@ and no patch was tagged. Each version is an annotated tag `v<version>` on `main`
 to 2.13.0 were given on 2026-12-25 to the history that stood; the package's own version field read
 0.1.0 until 2.16.0.
 
+## 5.1.0 (unreleased)
+
+A thin bar under the desk, for figures a program keeps in view. A minor version by the rule above for its words alone: a
+dictionary typed as the whole set does not compile until it has them. Every other program takes it without a change of its own.
+
+Added:
+
+- `BottomBar`, `BottomBarGroup` and `BottomBarItem` (`dotab/react`), and `bottomBar` of `AppFrame`, which puts the bar under the
+  desk. One line, 25 pixels high with its rule (`--dotab-bottombar-height`); it never wraps and never grows
+- an item is a label, a value, a unit, a state (`ok`, `warn`, `danger`, `muted`) and a tooltip, all but the value as wanted; with
+  `onClick` it is a button, with `href` a link. Figures have one width, and `reserve` keeps the room of a value's longest text
+- a value of `null` or `undefined` is drawn as a dash and read as "No value"
+- groups that do not fit go, those of least `priority` first, into a list behind a button at the bar's end, which shows the
+  worst state among them
+- the bar is a landmark, named by `label`. Nothing on it is announced as it changes; each item is read as label, value, unit, state
+- the classes `dotab-bottombar…` (`docs/look.md`), which a page without React writes by hand, as it does the top bar
+- seven words of `DotabExtraLabels` (`bottomBar`, `moreGroups`, `noValue`, `stateOk`, `stateWarn`, `stateDanger`, `stateMuted`);
+  the Vietnamese, Uzbek and Kazakh ones have not been read by anybody who speaks the language
+
+For a program built on dotab:
+
+- nothing changes until it hands `AppFrame` a `bottomBar`: the frame, the desk and every size are those of 5.0.1
+- to have one: `<AppFrame bottomBar={<Figures />}>`, where `Figures` is a component of its own that reads the figures and returns a
+  `BottomBar`. "Figures in a bar under the desk" in `docs/adopting.md` has it whole. The desk is then 25 pixels less high
+- a dictionary of a program's own typed as the whole (`DotabAllLabels`) does not compile until it has the seven new words; a
+  partial one shows them in English
+- it may rely on this: the bar's height is the token's at every width, a group is on the bar whole or not at all, and a narrower bar
+  shows no group that a wider one put away
+- while the list is open its groups are drawn twice, in it and unseen on the bar: nothing in a group should have an id
+- the height is a token, set in a sheet; a settings file has no entry for it, as it has none for the top bar's
+
 ## 5.0.1 (2026-12-29)
 
 A page with many dropdowns no longer stands still as they are drawn. A patch by the rule above: a program

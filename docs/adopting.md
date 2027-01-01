@@ -17,7 +17,8 @@ behaviour map.
    `initialSession` runs when the store gave nothing and before anything is written to the key,
    so it is also where a stored desk of an older shape is read and turned into a session.
 4. **Draw the frame**: `AppFrame` with a `TopBar` and the `Desk`. The desk needs a parent with a
-   definite height; the frame gives it one.
+   definite height; the frame gives it one. Figures that should stay in view go in a thin bar under
+   it (`bottomBar`, below).
 5. **Write the surfaces.** A surface reads its tab through `useTab()` and keeps in the tab's
    state what should come back after a reload. It rests while `useTabVisible()` is false, and it
    never measures itself once at mount.
@@ -169,6 +170,52 @@ its reads depend on `useRefresh().generation` (`state/useApi.ts`, `pages/LogPage
    unfinished in it.
 5. The checks that name the old button (`shell-components.test.ts`, `server-probe.test.ts`) name the new
    one; its test id is `dotab-refresh-tabs`.
+
+### Figures in a bar under the desk
+
+`BottomBar` is for what a program wants in view whatever tab is in front: rates, loads, voltages. It is handed to the
+frame, which puts it under the desk; the desk gives up 25 pixels and nothing else moves.
+
+```tsx
+function Figures() {
+  const { lines, load } = useFigures(); // the program's own: read once a second, say
+  return (
+    <BottomBar label="Live figures">
+      {lines.map((line) => (
+        <BottomBarGroup key={line.id} label={line.name} priority={1}>
+          <BottomBarItem label="Sent" value={line.sent?.toFixed(1)} unit="MB/s" reserve="000.0" />
+          <BottomBarItem label="Received" value={line.received?.toFixed(1)} unit="MB/s" reserve="000.0" />
+        </BottomBarGroup>
+      ))}
+      <BottomBarGroup label="This PC" priority={2}>
+        <BottomBarItem label="Load" value={load} unit="%" reserve="000" state={load > 90 ? 'danger' : load > 75 ? 'warn' : 'ok'}
+          title="The load of this PC's processors" onClick={openLoad} />
+      </BottomBarGroup>
+    </BottomBar>
+  );
+}
+
+<AppFrame topBar={<Bar />} bottomBar={<Figures />}><Desk /></AppFrame>
+```
+
+- **Read the figures in the component that draws them**, as here, not in the one that draws the desk: what changes every
+  second then draws the bar again and no more.
+- **Keep each value's room** with `reserve`, its longest text (`'000.0'`), and nothing moves as it changes. Where the unit
+  changes too, write it in the value (`'1.2 GB/s'`) and in `reserve`.
+- **Say what is missing**: hand over `null` or `undefined`, never a 0 that was not measured. A dash is drawn.
+- **A state** is `ok`, `warn`, `danger` or `muted` (a figure that is known but no longer current), a mark, an ink and a word. An item
+  whose state changes gives `ok` while all is well, which keeps the mark's room. What it is that is wrong the tooltip or the item's action says.
+- **Give `priority`**: where the groups do not fit, the lowest go first, of equals the one further right, into a list behind a
+  "+3" at the bar's end. The button shows the worst state among them. A group goes whole, so keep groups short: one wider than
+  a phone is always in the list there.
+- **An item with `onClick` is a button, with `href` a link**, each a stop of the Tab key, as on the top bar. In the open list
+  the arrows, Home and End move among them, Escape and Tab close it, and so does a press on one.
+- **Nothing is announced as it changes.** What a person must be told at once (a line lost) the program says elsewhere, in a
+  banner or a live region of its own. A screen reader finds the bar among the landmarks and reads each figure whole.
+- **While the list is open its groups are drawn twice**, in it and, unseen, on the bar: give nothing in a group an id, and have
+  no component inside one fetch for itself.
+
+A page without React writes the bar as markup, as it does the top bar (`docs/look.md`, "The bottom bar").
 
 ### Values of the program's own beside the session's
 

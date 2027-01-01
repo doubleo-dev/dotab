@@ -427,6 +427,6 @@ Only a registered type resolves.
 - **The browser** (`test/browser/`, `npm run test:browser`): the demo driven in headless Chrome
   for what only a browser can show: pointer drags and drop zones, the launcher's place, tabs kept
   mounted and their scroll kept, linked tabs following each other, what a reload brings back, the
-  collapse as the viewport narrows, both themes and the five languages.
+  collapse as the viewport narrows, the bottom bar's groups that do not fit, both themes and the five languages.
 - **The example** (`examples/first-desk.tsx`) is type-checked, and a test holds the README's copy
   of it to the file.
