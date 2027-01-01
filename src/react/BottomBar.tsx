@@ -157,7 +157,13 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
     // One that the program has just taken away is still named in `fit`, and counts for nothing.
     if (list === null) return;
     const listed = fit.away.map((id) => list.querySelector(`:scope > [data-listed="${id}"]`)).filter((group) => group !== null);
-    for (const [at, group] of listed.entries()) if (list.children[at] !== group) list.insertBefore(group, list.children[at] ?? null);
+    if (listed.every((group, at) => list.children[at] === group)) return;
+    // An element that is moved loses the keyboard: the others go before and after the one that has it.
+    const still = listed.findIndex((group) => group.contains(document.activeElement));
+    for (const [at, group] of listed.entries()) {
+      if (at < still) list.insertBefore(group, listed[still]!);
+      else if (at > still) list.append(group);
+    }
   });
 
   const open = place !== null && fit.away.length > 0;

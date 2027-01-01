@@ -5825,6 +5825,24 @@ const suites = {
     earlier.push(await focus(), await listed());
     rec.check('barchanges.earlier-goes', 'an earlier group of the list goes: the keyboard stays on its item, and Escape closes the list', onLast === 'E1, 1' && same(earlier, ['E1, 1', ['D', 'E'], 'more', null]), { onLast, earlier });
 
+    // Groups given in another order, with the keyboard on one of them: in the list, either way, and on the bar.
+    const moved = [];
+    await give(one('A'), one('B'), one('C'), one('D'), one('E'));
+    await openList();
+    await page.press('End');
+    await give(one('A'), one('B'), one('E'), one('C'), one('D'));
+    moved.push(await focus(), await listed());
+    await give(one('A'), one('B'), one('D'), one('C'), one('E'));
+    moved.push(await focus(), await listed());
+    await page.press('Escape');
+    await page.frames();
+    for (const [name, groups] of [['A1', ['B', 'A', 'C']], ['B1', ['B', 'A', 'C']], ['A1', ['A', 'B', 'C']], ['B1', ['B', 'A', 'C']]]) {
+      await page.evaluate(`dt.all('.dotab-bottombar__groups .dotab-bottombar__item').find((i) => i.textContent.includes('${name}')).focus()`);
+      await give(...groups.map((group) => one(group)));
+      moved.push(await focus());
+    }
+    rec.check('barchanges.moved', 'groups given in another order, in the list and on the bar, leave the keyboard on the item it was on', same(moved, ['E1, 1', ['E', 'C', 'D'], 'E1, 1', ['D', 'C', 'E'], 'A1, 1', 'B1, 1', 'A1, 1', 'B1, 1']), moved);
+
     quiet(page, 'barchanges');
     await page.close();
   },
