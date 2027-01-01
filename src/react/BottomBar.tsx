@@ -123,7 +123,11 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
   const watch = useCallback((element: HTMLElement) => {
     if (typeof ResizeObserver === 'undefined') return () => {};
     // Told before the browser paints, and drawn at once: a bar that narrows never shows the step between.
-    const watching = (observer.current ??= new ResizeObserver(() => flushSync(measure)));
+    const watching = (observer.current ??= new ResizeObserver(() => {
+      flushSync(measure);
+      // An item that went from a group that stays is told by the group's size alone.
+      keepFocus();
+    }));
     watching.observe(element);
     return () => {
       watching.unobserve(element);

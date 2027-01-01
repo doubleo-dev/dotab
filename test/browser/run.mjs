@@ -5711,6 +5711,14 @@ const suites = {
     await give(one('A', { priority: -1 }), one('B'), one('C', { priority: 1 }), one('D'));
     gone.push(await focus());
     rec.check('barchanges.focus-kept', 'whatever goes with the keyboard on it, the keyboard is on the bar or its button, never on the body: the last of the list, the button itself, an item put away', !gone.includes('nowhere') && gone.at(-3) === 'the bar' && gone.at(-1) === 'more', gone);
+    const two = { items: [...one('C').items, { label: 'C2', value: 2, press: true }] };
+    await give(one('A'), one('B'), one('C', two), one('D'));
+    await openList();
+    await page.press('ArrowDown');
+    const second = await focus();
+    await give(one('A'), one('B'), one('C'), one('D'));
+    rec.check('barchanges.focus-item', 'one item that goes from a group that stays leaves the keyboard to the list', second === 'C2, 2' && await focus() === 'the list', [second, await focus()]);
+    await page.press('Escape');
     await page.evaluate(`document.activeElement.blur()`);
     await give(one('A'), one('B'), one('C'), one('D', { priority: 1 }));
     rec.check('barchanges.focus-untaken', 'a bar that has not the keyboard takes it from nobody as its groups come and go', await focus() === 'nowhere', await focus());
