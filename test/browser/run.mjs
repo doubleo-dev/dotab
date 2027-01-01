@@ -5672,6 +5672,20 @@ const suites = {
     const openList = async () => { await page.evaluate(`${MORE}.focus()`); await page.press('Enter'); await page.frames(); };
     await page.evaluate(`(() => { window.heard = []; addEventListener('demo-press', (e) => heard.push(e.detail)); const field = document.createElement('input'); field.id = 'field'; document.querySelector('main').append(field); })()`);
 
+    // The list was open as the last group came back to the bar; later, one goes again.
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await openList();
+    const wasOpen = await listed();
+    await give(one('A'), one('B'));
+    await page.evaluate(`document.getElementById('field').focus()`);
+    await page.type('a');
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await page.type('b');
+    await page.press('Enter');
+    const typed = { list: await listed(), focus: await focus(), text: await page.evaluate(`document.getElementById('field').value`), heard: await page.evaluate('heard') };
+    rec.check('barchanges.stays-closed', 'a list that went as every group fitted does not open again by itself: what is typed goes on into its field, and Enter presses nothing on the bar',
+      same(wasOpen, ['C', 'D']) && same(typed, { list: null, focus: 'field', text: 'ab', heard: [] }), { wasOpen, typed });
+
     quiet(page, 'barchanges');
     await page.close();
   },

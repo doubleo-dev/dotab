@@ -108,6 +108,10 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
   }, [measure, watch]);
 
   const open = place !== null && fit.away.length > 0;
+  // A list that went because every group fits is closed: it does not come back by itself with the next that does not.
+  useEffect(() => {
+    if (fit.away.length === 0) setPlace(null);
+  }, [fit.away.length]);
 
   // The keyboard goes into the list once the groups are drawn in it: to the first thing to press, or
   // to the list itself, so that Escape closes it.
