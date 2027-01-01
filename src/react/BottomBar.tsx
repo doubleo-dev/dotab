@@ -71,12 +71,13 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
   const observer = useRef<ResizeObserver | null>(null);
   const [fit, setFit] = useState<Fit>(ALL_FIT);
   /** Where the open list stands: its foot and its right edge, from those of the viewport. */
-  const [place, setPlace] = useState<{ readonly bottom: number; readonly right: number; readonly maxHeight: number } | null>(null);
+  const [place, setPlace] = useState<{ readonly bottom: number; readonly right: number; readonly maxHeight: number; readonly maxWidth: string } | null>(null);
   const [list, setList] = useState<HTMLElement | null>(null);
   const listId = useId();
 
   const measure = useCallback(() => {
-    const room = barRef.current?.clientWidth ?? 0;
+    // All by one measure: under the property `zoom` a box's own width and its rectangle's are not in the same pixels.
+    const room = barRef.current?.getBoundingClientRect().width ?? 0;
     // A bar that is not drawn (on paper, in a part of the page that is hidden) has no width to fit to.
     if (room === 0 || groupsRef.current === null || moreRef.current === null) return;
     const groups = [...groupsRef.current.querySelectorAll<HTMLElement>(':scope > [data-group]')];
@@ -232,7 +233,14 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
             return;
           }
           const at = event.currentTarget.getBoundingClientRect();
-          setPlace({ bottom: window.innerHeight - at.top, right: Math.max(4, window.innerWidth - at.right), maxHeight: at.top - 4 });
+          // What is written in a style is drawn larger or smaller by the property `zoom`, the window's own size is not.
+          const zoom = at.width / event.currentTarget.offsetWidth || 1;
+          setPlace({
+            bottom: (window.innerHeight - at.top) / zoom,
+            right: Math.max(4, window.innerWidth - at.right) / zoom,
+            maxHeight: (at.top - 4) / zoom,
+            maxWidth: `min(28rem, ${(window.innerWidth - 8) / zoom}px)`,
+          });
         }}
       >
         {fit.state !== null && <span className="dotab-bottombar__mark" aria-hidden="true">{STATES[fit.state].mark}</span>}

@@ -5715,6 +5715,34 @@ const suites = {
     await give(one('A'), one('B'), one('C'), one('D', { priority: 1 }));
     rec.check('barchanges.focus-untaken', 'a bar that has not the keyboard takes it from nobody as its groups come and go', await focus() === 'nowhere', await focus());
 
+    // Under the property `zoom`.
+    const zoomed = {};
+    await page.viewport(1000, 600);
+    for (const zoom of [1, 0.5, 2]) {
+      for (const where of ['documentElement', 'querySelector(".dotab-bottombar")']) {
+        await page.evaluate(`document.${where}.style.zoom = ${zoom}`);
+        for (const count of [2, 3, 14]) {
+          await give(...Array.from({ length: count }, (_, at) => ({ name: `G${at}`, items: [{ label: 'n', value: 1, reserve: '0'.repeat(count === 2 ? 4 : 16) }] })));
+          const key = `${where.slice(0, 8)} ${zoom} ${count}`;
+          zoomed[key] = await page.evaluate(`(() => {
+            const r = (e) => e.getBoundingClientRect(), bar = r(document.querySelector('.dotab-bottombar')), groups = dt.all('.dotab-bottombar__groups > *');
+            const on = groups.filter((g) => getComputedStyle(g).visibility !== 'hidden'), more = getComputedStyle(${MORE}).visibility !== 'hidden' ? r(${MORE}).width : 0, sum = (of) => of.reduce((all, g) => all + r(g).width, 0);
+            return { dropped: on.filter((g) => r(g).top >= bar.bottom - 1).length, over: sum(on) + more > bar.width + 1, early: more > 0 && sum(groups) <= bar.width, lone: on.length < groups.length && more === 0, away: groups.length - on.length };
+          })()`);
+          if (zoomed[key].away > 0) {
+            await openList();
+            zoomed[key].list = await page.evaluate(`(() => { const r = ${LIST}.getBoundingClientRect(), b = document.querySelector('.dotab-bottombar').getBoundingClientRect(); return [r.left >= 0 && r.right <= innerWidth, r.top >= 0, Math.abs(r.bottom - b.top) <= 2.5]; })()`);
+            await page.press('Escape');
+            await page.frames();
+          }
+        }
+        await page.evaluate(`document.${where}.style.zoom = ''`);
+      }
+    }
+    await page.viewport(600, 800);
+    rec.check('barchanges.zoom', 'under the property zoom, of the page or of the bar, no group drops out of sight without the button, none goes that would fit, and the list stands over the bar inside the window',
+      Object.values(zoomed).every((seen) => seen.dropped === 0 && !seen.over && !seen.early && !seen.lone && (seen.list ?? []).every(Boolean)) && Object.values(zoomed).filter((seen) => seen.list).length >= 6, zoomed);
+
     quiet(page, 'barchanges');
     await page.close();
   },
