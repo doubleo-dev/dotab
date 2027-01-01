@@ -50,7 +50,7 @@ other programs can share it. It is a library with no run-time dependency but Rea
   it), a 48-pixel bar with the brand, the program's own items, a theme toggle, a language switch
   and a refresh that makes every tab read again.
 - **A bottom bar**, for a program that wants one: 25 pixels under the desk for figures that change every second (rates, loads,
-  voltages), on one line that never wraps and never jitters. Groups that do not fit go into a list, the least important first.
+  voltages), on one line that never wraps and, with the room of each value reserved, never jitters. Groups that do not fit go into a list, the least important first.
 - **The whole arrangement is kept.** The window tree with its ratios, every tab with its state,
   the link groups and the focus come back after a reload.
 - **A narrow viewport collapses, never removes.** At 767 pixels and narrower every tab gathers into one

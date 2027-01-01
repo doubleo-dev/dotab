@@ -200,7 +200,8 @@ function Figures() {
 
 - **Read the figures in the component that draws them**, as here, not in the one that draws the desk: what changes every
   second then draws the bar again and no more.
-- **Keep each value's room** with `reserve`, its longest text (`'000.0'`), and nothing moves as it changes. Where the unit
+- **Keep each value's room** with `reserve`, its longest text (`'000.0'`), and nothing moves as it changes.
+  A value without it can push a group off a bar that is nearly full, and let it back, as it grows and shrinks. Where the unit
   changes too, write it in the value (`'1.2 GB/s'`) and in `reserve`.
 - **Say what is missing**: hand over `null` or `undefined`, never a 0 that was not measured. A dash is drawn, and no
   state with it, whatever `state` says. Where a missing figure is itself the trouble, say so elsewhere.
