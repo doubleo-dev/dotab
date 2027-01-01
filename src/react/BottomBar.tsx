@@ -129,6 +129,22 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
     return watch(barRef.current!);
   }, [measure, watch]);
 
+  // The order of the groups, told by no size. Read from the page without having it laid out, since a bar whose
+  // figures change draws itself each second.
+  const order = useRef('');
+  useCommitEffect(() => {
+    const now = [...groupsRef.current!.children].map((group) => (group as HTMLElement).dataset.group).join();
+    if (now !== order.current) {
+      order.current = now;
+      measure();
+    }
+    // A group put away while the list is open is drawn at its end: it goes to its place, and the others stay where they are.
+    for (const [at, id] of (list === null ? [] : fit.away).entries()) {
+      const group = list!.querySelector(`:scope > [data-listed="${id}"]`);
+      if (group !== null && list!.children[at] !== group) list!.insertBefore(group, list!.children[at] ?? null);
+    }
+  });
+
   const open = place !== null && fit.away.length > 0;
   // A list that went because every group fits is closed: it does not come back by itself with the next that does not.
   useEffect(() => {
@@ -304,7 +320,7 @@ export function BottomBarGroup({ label, priority = 0, children }: BottomBarGroup
         {drawn}
       </div>
       {away && bar !== null && bar.list !== null && createPortal(
-        <div className="dotab-bottombar__group dotab-bottombar__group--listed" role={role} aria-label={label}>{drawn}</div>,
+        <div className="dotab-bottombar__group dotab-bottombar__group--listed" role={role} aria-label={label} data-listed={id}>{drawn}</div>,
         bar.list,
       )}
     </>

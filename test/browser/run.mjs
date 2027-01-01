@@ -5760,6 +5760,19 @@ const suites = {
     await page.viewport(600, 800);
     rec.check('barchanges.scroll', 'the arrows and End scroll a long list that has nothing else to go to', scrolled.filter((seen) => seen === false).length === 0, scrolled);
 
+    // The order, in the list and on the bar.
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await openList();
+    await give(one('A', { priority: -1 }), one('B'), one('C'), one('D'));
+    const inOrder = [await listed(), await focus()];
+    await page.press('Escape');
+    await page.frames();
+    rec.check('barchanges.list-order', "a group put away while the list is open takes its place in the bar's order, and the keyboard stays where it was", same(inOrder, [['A', 'D'], 'the list']) || same(inOrder, [['A', 'D'], 'D1, 1']), inOrder);
+    await give(one('A'), one('B'), one('C'), one('D'));
+    const firstTwo = await standing();
+    await give(one('D'), one('C'), one('B'), one('A'));
+    rec.check('barchanges.reordered', 'groups given in another order are fitted anew', same(firstTwo, ['A', 'B']) && same(await standing(), ['D', 'C']), [firstTwo, await standing()]);
+
     quiet(page, 'barchanges');
     await page.close();
   },
