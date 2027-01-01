@@ -5658,6 +5658,23 @@ const suites = {
     quiet(byHand, 'bottombar.by-hand');
     await byHand.close();
   },
+
+  /* ── The bottom bar as what it holds comes and goes ────────────────────────────────────── */
+  async barchanges() {
+    const MORE = `document.querySelector('.dotab-bottombar__more')`, LIST = `document.querySelector('.dotab-bottombar__list')`;
+    const page = await open('/?bar=still', { width: 600, height: 800, bar: true });
+    /** A group some 210 pixels wide with one item to press, of which two stand in 600 pixels. */
+    const one = (name, more = {}) => ({ name, items: [{ label: `${name}1`, value: 1, reserve: '0'.repeat(20), press: true }], ...more });
+    const give = async (...groups) => { await page.evaluate(`demoGroups(${JSON.stringify(groups)})`); await page.frames(); };
+    const focus = () => page.evaluate(`(() => { const e = document.activeElement; return e === document.body ? 'nowhere' : e === ${MORE} ? 'more' : e === ${LIST} ? 'the list' : e.matches('.dotab-bottombar') ? 'the bar' : e.id !== '' ? e.id : e.querySelector('.dotab-bottombar__said')?.textContent ?? e.className; })()`);
+    const listed = () => page.evaluate(`${LIST} === null ? null : dt.all('.dotab-bottombar__group', ${LIST}).map((g) => g.getAttribute('aria-label'))`);
+    const standing = () => page.evaluate(`dt.all('.dotab-bottombar__groups > *').filter((g) => getComputedStyle(g).visibility !== 'hidden').map((g) => g.getAttribute('aria-label'))`);
+    const openList = async () => { await page.evaluate(`${MORE}.focus()`); await page.press('Enter'); await page.frames(); };
+    await page.evaluate(`(() => { window.heard = []; addEventListener('demo-press', (e) => heard.push(e.detail)); const field = document.createElement('input'); field.id = 'field'; document.querySelector('main').append(field); })()`);
+
+    quiet(page, 'barchanges');
+    await page.close();
+  },
 };
 
 const asked = process.argv.slice(2);

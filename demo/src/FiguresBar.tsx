@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { BottomBar, BottomBarGroup, BottomBarItem, useDotab, type BottomBarState } from 'dotab';
+import { BottomBar, BottomBarGroup, BottomBarItem, useDotab, type BottomBarItemProps, type BottomBarState } from 'dotab';
 
 /**
  * `?bar=none` draws the demo without its bottom bar, as a program that has none, and `?bar=still` holds the
@@ -31,6 +31,13 @@ interface Figures {
   readonly supply: number;
 }
 
+/** A group as a check gives it; an item with `press` tells the page of each press (`demo-press`). */
+interface CheckedGroup {
+  readonly name: string;
+  readonly priority?: number;
+  readonly items: readonly (Omit<BottomBarItemProps, 'onClick'> & { readonly press?: boolean })[];
+}
+
 const wave = (second: number, period: number, from: number, to: number): number =>
   from + (to - from) * (0.5 - 0.5 * Math.cos((2 * Math.PI * second) / period));
 
@@ -54,14 +61,29 @@ export function FiguresBar() {
   const [second, setSecond] = useState(0);
   const [given, setGiven] = useState<Partial<Figures>>({});
 
+  const [groups, setGroups] = useState<readonly CheckedGroup[] | null>(null);
+
   useEffect(() => {
-    // For the demo's checks: figures of the check's own in place of the invented ones.
-    Object.assign(window, { demoFigures: setGiven });
+    // For the demo's checks: figures, or whole groups, of the check's own in place of the invented ones.
+    Object.assign(window, { demoFigures: setGiven, demoGroups: setGroups });
     if (ASKED === 'still') return;
     const timer = window.setInterval(() => setSecond((count) => count + 1), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
+  if (groups !== null) {
+    return (
+      <BottomBar label="Live figures">
+        {groups.map((group) => (
+          <BottomBarGroup key={group.name} label={group.name} priority={group.priority}>
+            {group.items.map(({ press, ...item }) => (
+              <BottomBarItem key={item.label} {...item} onClick={press ? () => window.dispatchEvent(new CustomEvent('demo-press', { detail: item.label })) : undefined} />
+            ))}
+          </BottomBarGroup>
+        ))}
+      </BottomBar>
+    );
+  }
   const now = { ...figuresAt(second), ...given };
   return (
     <BottomBar label="Live figures">
