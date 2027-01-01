@@ -179,6 +179,8 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
     const entries = pressable(list);
     const at = entries.indexOf(document.activeElement as HTMLElement);
     const go = (index: number) => entries[(index + entries.length) % entries.length]?.focus();
+    // With nothing to go on to, the key is the browser's, which scrolls the list.
+    if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) && (entries.length === 0 || (entries.length === 1 && at === 0))) return;
     if (event.key === 'ArrowDown') go(at + 1);
     else if (event.key === 'ArrowUp') go(at < 0 ? -1 : at - 1);
     else if (event.key === 'Home') go(0);

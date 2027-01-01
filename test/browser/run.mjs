@@ -5743,6 +5743,23 @@ const suites = {
     rec.check('barchanges.zoom', 'under the property zoom, of the page or of the bar, no group drops out of sight without the button, none goes that would fit, and the list stands over the bar inside the window',
       Object.values(zoomed).every((seen) => seen.dropped === 0 && !seen.over && !seen.early && !seen.lone && (seen.list ?? []).every(Boolean)) && Object.values(zoomed).filter((seen) => seen.list).length >= 6, zoomed);
 
+    // A list longer than its room, with nothing to press in it, or one thing.
+    await page.viewport(300, 150);
+    const scrolled = [];
+    for (const press of [false, true]) {
+      await give(...Array.from({ length: 14 }, (_, at) => ({ name: `Long group ${at}`, items: [{ label: 'n', value: at, press: press && at === 0, reserve: '0'.repeat(30) }] })));
+      await openList();
+      const top = () => page.evaluate(`${LIST}.scrollTop`);
+      for (let times = 0; times < 6; times += 1) await page.press('ArrowDown');
+      scrolled.push(await page.settles(`${LIST}.scrollTop > 100`), await top());
+      await page.press('End');
+      scrolled.push(await page.settles(`${LIST}.scrollTop + ${LIST}.clientHeight >= ${LIST}.scrollHeight - 1`));
+      await page.press('Escape');
+      await page.frames();
+    }
+    await page.viewport(600, 800);
+    rec.check('barchanges.scroll', 'the arrows and End scroll a long list that has nothing else to go to', scrolled.filter((seen) => seen === false).length === 0, scrolled);
+
     quiet(page, 'barchanges');
     await page.close();
   },
