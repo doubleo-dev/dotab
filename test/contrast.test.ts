@@ -305,6 +305,21 @@ for (const [theme, tokens] of [['dark', dark], ['light', light]] as const) {
       holds('--dotab-accent', 'the bar (--dotab-bg-raised)', raised, 3);
     });
 
+    test('every ink of the bottom bar, its states among them, reads at 4.5:1 on the bar and on its list', () => {
+      const inks = new Set<string>();
+      for (const [, selector = '', body = ''] of shell.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (!selector.includes('.dotab-bottombar')) continue;
+        const given = /(?:^|;)\s*color:\s*([^;]+)/.exec(body)?.[1]?.trim();
+        // The one rule it shares with the rest of the chrome gives the main ink.
+        if (given !== undefined) inks.add(/^var\((--dotab-[a-z-]+)\)$/.exec(given)?.[1] ?? given);
+      }
+      for (const ink of ['--dotab-text', '--dotab-text-faint', '--dotab-ok', '--dotab-warn', '--dotab-danger', '--dotab-accent-strong']) assert.ok(inks.has(ink), `${ink} is used`);
+      for (const place of ['.dotab-bottombar', '.dotab-bottombar__list']) {
+        const ground = /^var\((.+)\)$/.exec(ruleOf(place).get('background')!)![1]!;
+        for (const ink of inks) holds(ink, `${place} (${ground})`, colour(ground), 4.5);
+      }
+    });
+
     test("the focus rings stand at 3:1: a menu's entry on the menu and on its tinted ground, a divider's on the windows beside it", () => {
       holds('--dotab-accent-strong', 'a menu (--dotab-bg-raised)', raised, 3);
       holds('--dotab-accent-strong', "a menu's entry in hand (--dotab-accent-soft over the menu)", over(colour('--dotab-accent-soft'), raised), 3);

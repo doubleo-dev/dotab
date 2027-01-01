@@ -6,7 +6,7 @@ loading them and using their classes, and changes it in one place by setting tok
 | Sheet | Import | What it styles |
 |---|---|---|
 | `tokens.css` | in `dotab/styles.css` | Nothing by itself: the custom properties everything else is drawn with. |
-| `shell.css` | in `dotab/styles.css` | The frame, the top bar, the desk, windows, tab strips, the launcher, link badges. |
+| `shell.css` | in `dotab/styles.css` | The frame, the top bar, the bottom bar, the desk, windows, tab strips, the launcher, link badges. |
 | `select.css` | in `dotab/styles.css` | The dropdown over a native select; a page of the file viewer alone loads it beside `viewer.css`. |
 | `controls.css` | in `dotab/styles.css` | What a surface is built from: pages, panels, forms, buttons, tables, badges, banners, a dialog. |
 | `base.css` | `dotab/styles/base.css` | The page itself: `body`, headings, tables, links, native controls. |
@@ -62,6 +62,7 @@ programs on one origin that keep the default share the choice.
 | `--dotab-font-size`, `--dotab-line-height` | `14px`, `1.5` | | the base text |
 | `--dotab-radius` | `4px` | | every corner |
 | `--dotab-topbar-height` | `48px` | | the top bar |
+| `--dotab-bottombar-height` | `25px` | | the bottom bar, its rule counted: 24 pixels, the least target of the chrome, under a rule of one. Keep it at 25 or more where anything on the bar can be pressed |
 | `--dotab-divider-thickness` | `6px` | | the divider, and so the gap, between two windows |
 | `--dotab-list-type` | `13px` | | the type of every list that opens: a menu, the launcher, a dropdown |
 | `--dotab-list-row` | `27px` | | the least height of a row of one; `31px` under a finger (`pointer: coarse`), where a dropdown's list, a launcher of two levels and the menus of a desk with narrow headings have 40 |
@@ -232,7 +233,7 @@ height.
 
 ## Print
 
-On paper the desk is the tab in front of the focused window and nothing else: the bar, the tab
+On paper the desk is the tab in front of the focused window and nothing else: the bars, the tab
 strips, the dividers and every other tab are left out, and that tab's body is printed whole, at its
 own height and with nothing left to scroll. The tokens take the light theme's values on a white
 page whatever the theme on screen. The printed body carries `dotab-tab-body--focused` (on screen
@@ -276,6 +277,7 @@ script but the theme's:
   <main id="content" class="dotab-frame__content">
     <!-- the page: panels and controls, or the element a desk is mounted into -->
   </main>
+  <!-- a bottom bar, where the page has one -->
 </div>
 ```
 
@@ -292,6 +294,46 @@ last, the refresh: of the tabs in view (`RefreshTabsButton`), or of everything t
 | `dotab-brand`, `__mark`, `__name`, `__logo` | The program's mark: a short mark in a filled box and its name, or a logo 22 pixels high. |
 | `dotab-refresh-tabs`, `__glyph`, `__said` | The refresh of the tabs in view (`RefreshTabsButton`, or `outside.refresh` of `mountDesk`): the place of its square button, the arrow that turns while the tabs read (and stands still for somebody who asked for less motion), and the line under it that says what became of them. |
 | `dotab-locale-switch`, `--compact`, `__label` | The language switch; on the bar the compact form, the select alone. |
+
+### The bottom bar
+
+A React program draws it with `BottomBar` (`docs/adopting.md`, "Figures in a bar under the desk"). By hand:
+
+```html
+<footer class="dotab-bottombar" aria-label="Live figures">
+  <div class="dotab-bottombar__groups">
+    <div class="dotab-bottombar__group" role="group" aria-label="Line 1">
+      <span class="dotab-bottombar__label" aria-hidden="true">Line 1</span>
+      <span class="dotab-bottombar__item">
+        <span class="dotab-bottombar__label" aria-hidden="true">Sent</span>
+        <span class="dotab-bottombar__value" data-reserve="000.0" aria-hidden="true">12.5</span>
+        <span class="dotab-bottombar__unit" aria-hidden="true">MB/s</span>
+        <span class="dotab-bottombar__said">Sent, 12.5 MB/s</span>
+      </span>
+    </div>
+    <div class="dotab-bottombar__group" role="group" aria-label="This PC">
+      <span class="dotab-bottombar__label" aria-hidden="true">This PC</span>
+      <button type="button" class="dotab-bottombar__item" data-state="warn">
+        <span class="dotab-bottombar__mark" aria-hidden="true">▲</span>
+        <span class="dotab-bottombar__label" aria-hidden="true">Load</span>
+        <span class="dotab-bottombar__value" data-reserve="000" aria-hidden="true">85</span>
+        <span class="dotab-bottombar__unit" aria-hidden="true">%</span>
+        <span class="dotab-bottombar__said">Load, 85 %, Warning</span>
+      </button>
+    </div>
+  </div>
+</footer>
+```
+
+It stands after the content, 25 pixels high (`--dotab-bottombar-height`) on any screen and under a finger too, and is never
+higher: it does not wrap. In a page written by hand a group that does not fit is left out whole, those further right first, and
+nothing lists it; so write what matters most first, and put nothing that must be pressed where it may be left out.
+
+| Class | What it is |
+|---|---|
+| `dotab-bottombar`, `__groups`, `__group`, `__group--away`, `__group--listed` | The bar, its line of groups, and a group, closed by a rule. `--away` is a group that does not fit: out of sight and reach, but measured; `--listed` the same group drawn in the open list. |
+| `dotab-bottombar__item`, `__mark`, `__label`, `__value`, `__value--none`, `__unit`, `__said` | A figure: plain text, a `button` or an `a`, the label of these two in the ink of a link. `data-state` on it is `ok`, `warn`, `danger` or `muted`, whose mark (● ▲ ◆ ○) has a shape of its own; the value takes the ink of the last three. Figures have one width, and `data-reserve` on the value holds the longest text it takes, whose room is kept. `--none` is a figure that is not there: a dash, with its unit out of sight. `__said` is what a screen reader is told, label, value, unit and state; the drawn parts are hidden from it. |
+| `dotab-bottombar__more`, `__more--none`, `dotab-bottombar__list` | The button with the number of groups put away, and the mark of the worst state among them (`warn` or `danger`), at the bar's right end; not drawn while all fit. The list it opens above the bar, whose type and rows are those of every list (`--dotab-list-type`, `--dotab-list-row`). |
 
 ## The controls
 

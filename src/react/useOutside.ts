@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 
 /** Before paint in a browser; where there is no document (a server render) a plain effect, which never runs there. */
-const useCommitEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
+export const useCommitEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
 /**
  * A host for a part of dotab that is drawn in an element of the program's own (`outside`), or `null` while

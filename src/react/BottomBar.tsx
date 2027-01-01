@@ -1,0 +1,316 @@
+import {
+  createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
+  type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode,
+} from 'react';
+import { createPortal, flushSync } from 'react-dom';
+
+import { formatLabel, type DotabAllLabels } from '../locales/labels.ts';
+import { groupsPutAway } from './bottomBarFit.ts';
+import { useDotabLabels } from './context.tsx';
+import { useCommitEffect } from './useOutside.ts';
+
+/**
+ * How a figure of the bottom bar stands, in the words of the badges: good, to be watched, bad, and one
+ * that is known but no longer counts (an old one, say). Drawn as a mark of its own shape and read out
+ * as a word, never as a colour alone.
+ */
+export type BottomBarState = 'ok' | 'warn' | 'danger' | 'muted';
+
+/** Each state's mark, told apart by its shape, and the word a screen reader is given. */
+const STATES: Readonly<Record<BottomBarState, { readonly mark: string; readonly word: keyof DotabAllLabels & `state${string}` }>> = {
+  ok: { mark: '\u25CF', word: 'stateOk' },
+  warn: { mark: '\u25B2', word: 'stateWarn' },
+  danger: { mark: '\u25C6', word: 'stateDanger' },
+  muted: { mark: '\u25CB', word: 'stateMuted' },
+};
+
+/** What is drawn for a figure the program does not have. */
+const NOTHING = '\u2013';
+
+/** What the bar tells its groups, and they it. */
+interface BarContext {
+  /** The ids of the groups that do not fit. */
+  readonly away: readonly string[];
+  /** The open list, for the groups put away to be drawn in; `null` while it is closed. */
+  readonly list: HTMLElement | null;
+  /** Has the bar measure again whenever this element's size changes, until the answer is called. */
+  readonly watch: (element: HTMLElement) => () => void;
+  /** A priority or a state changed, which no size tells. */
+  readonly changed: () => void;
+}
+const BottomBarContext = createContext<BarContext | null>(null);
+
+/** What the bottom bar takes: its name and its groups. */
+export interface BottomBarProps {
+  /** The bar's name for a screen reader, which lists it among the page's landmarks; "Status bar" in the interface's language unless given. */
+  readonly label?: string;
+  /** `BottomBarGroup`s, in the order drawn, each alone or inside a component of the program's own that adds no element around it. */
+  readonly children?: ReactNode;
+  readonly className?: string;
+}
+
+interface Fit {
+  readonly away: readonly string[];
+  /** The worst that a group put away has to say. */
+  readonly state: 'warn' | 'danger' | null;
+}
+const ALL_FIT: Fit = { away: [], state: null };
+
+/**
+ * The thin bar under the desk, for figures a program keeps in view: rates, loads, voltages. Hand it to
+ * `AppFrame` as `bottomBar`. It is one line of 24 pixels under a rule (`--dotab-bottombar-height`) and never
+ * wraps or grows: groups that do not fit go, those of least `priority` first, behind one button at its
+ * right end, which opens them as a list above the bar and carries the mark of the worst state among them.
+ * Its figures are not announced as they change; each is read whole when a person comes to it.
+ */
+export function BottomBar({ label, children, className }: BottomBarProps) {
+  const labels = useDotabLabels();
+  const barRef = useRef<HTMLElement | null>(null);
+  const groupsRef = useRef<HTMLDivElement | null>(null);
+  const moreRef = useRef<HTMLButtonElement | null>(null);
+  const observer = useRef<ResizeObserver | null>(null);
+  const [fit, setFit] = useState<Fit>(ALL_FIT);
+  /** Where the open list stands: its foot and its right edge, from those of the viewport. */
+  const [place, setPlace] = useState<{ readonly bottom: number; readonly right: number; readonly maxHeight: number } | null>(null);
+  const [list, setList] = useState<HTMLElement | null>(null);
+  const listId = useId();
+
+  const measure = useCallback(() => {
+    const room = barRef.current?.clientWidth ?? 0;
+    // A bar that is not drawn (on paper, in a part of the page that is hidden) has no width to fit to.
+    if (room === 0 || groupsRef.current === null || moreRef.current === null) return;
+    const groups = [...groupsRef.current.querySelectorAll<HTMLElement>(':scope > [data-group]')];
+    const away = groupsPutAway(
+      groups.map((group) => ({ id: group.dataset.group!, width: group.getBoundingClientRect().width, priority: Number(group.dataset.priority) })),
+      room,
+      moreRef.current.getBoundingClientRect().width,
+    );
+    const says = (state: string) => groups.some((group) => away.includes(group.dataset.group!) && group.querySelector(`[data-state="${state}"]`) !== null);
+    const state = says('danger') ? 'danger' : says('warn') ? 'warn' : null;
+    setFit((now) => (now.state === state && now.away.join() === away.join() ? now : { away, state }));
+  }, []);
+
+  const watch = useCallback((element: HTMLElement) => {
+    if (typeof ResizeObserver === 'undefined') return () => {};
+    // Told before the browser paints, and drawn at once: a bar that narrows never shows the step between.
+    const watching = (observer.current ??= new ResizeObserver(() => flushSync(measure)));
+    watching.observe(element);
+    return () => {
+      watching.unobserve(element);
+      // The room it leaves is there once it is gone.
+      queueMicrotask(measure);
+    };
+  }, [measure]);
+
+  useCommitEffect(() => {
+    measure();
+    return watch(barRef.current!);
+  }, [measure, watch]);
+
+  const open = place !== null && fit.away.length > 0;
+
+  // The keyboard goes into the list once the groups are drawn in it: to the first thing to press, or
+  // to the list itself, so that Escape closes it.
+  useEffect(() => {
+    if (list !== null) (pressable(list)[0] ?? list).focus();
+  }, [list]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (list?.contains(target) || moreRef.current?.contains(target)) return;
+      setPlace(null);
+    }
+    function onLeave() {
+      setPlace(null);
+    }
+    // The list is not where it opened any more: closed, with the keyboard it holds given back.
+    function onResize() {
+      if (list?.contains(document.activeElement)) moreRef.current?.focus();
+      setPlace(null);
+    }
+    document.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('blur', onLeave);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('blur', onLeave);
+    };
+  }, [open, list]);
+
+  function close() {
+    setPlace(null);
+    moreRef.current?.focus();
+  }
+
+  function onListKey(event: ReactKeyboardEvent<HTMLElement>) {
+    // The groups in the list are drawn from the bar, so their keys come by here, and the bar's own do too.
+    if (list === null || !list.contains(event.target as Node)) return;
+    const entries = pressable(list);
+    const at = entries.indexOf(document.activeElement as HTMLElement);
+    const go = (index: number) => entries[(index + entries.length) % entries.length]?.focus();
+    if (event.key === 'ArrowDown') go(at + 1);
+    else if (event.key === 'ArrowUp') go(at < 0 ? -1 : at - 1);
+    else if (event.key === 'Home') go(0);
+    else if (event.key === 'End') go(-1);
+    else if (event.key === 'Escape') close();
+    else if (event.key === 'Tab') {
+      // On from the button, as from any menu.
+      close();
+      return;
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  /** What was pressed in the list has been done: the list closes, and the keyboard goes back unless it was taken elsewhere. */
+  function onListPress(event: ReactMouseEvent<HTMLElement>) {
+    if (list === null || !pressable(list).some((entry) => entry.contains(event.target as Node))) return;
+    if (list.contains(document.activeElement)) close();
+    else setPlace(null);
+  }
+
+  const more = formatLabel(labels.moreGroups, { count: fit.away.length });
+  const moreSaid = fit.state === null ? more : `${more}, ${labels[STATES[fit.state].word]}`;
+  const context = useMemo<BarContext>(() => ({ away: fit.away, list, watch, changed: measure }), [fit.away, list, watch, measure]);
+
+  return (
+    <footer ref={barRef} className={`dotab-bottombar${className ? ` ${className}` : ''}`} aria-label={label ?? labels.bottomBar} onKeyDown={onListKey} onClick={onListPress}>
+      <div ref={groupsRef} className="dotab-bottombar__groups">
+        <BottomBarContext.Provider value={context}>{children}</BottomBarContext.Provider>
+      </div>
+      <button
+        ref={moreRef}
+        type="button"
+        className={`dotab-bottombar__more${fit.away.length === 0 ? ' dotab-bottombar__more--none' : ''}`}
+        data-state={fit.state ?? undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-label={moreSaid}
+        title={moreSaid}
+        onClick={(event) => {
+          if (open) {
+            close();
+            return;
+          }
+          const at = event.currentTarget.getBoundingClientRect();
+          setPlace({ bottom: window.innerHeight - at.top, right: Math.max(4, window.innerWidth - at.right), maxHeight: at.top - 4 });
+        }}
+      >
+        {fit.state !== null && <span className="dotab-bottombar__mark" aria-hidden="true">{STATES[fit.state].mark}</span>}
+        <span aria-hidden="true">+{fit.away.length}</span>
+      </button>
+      {open && <div ref={setList} id={listId} className="dotab-bottombar__list" role="dialog" aria-label={more} tabIndex={-1} style={place} />}
+    </footer>
+  );
+}
+
+/** What can be pressed in the open list, in order. */
+function pressable(list: HTMLElement): HTMLElement[] {
+  return [...list.querySelectorAll<HTMLElement>('button.dotab-bottombar__item, a.dotab-bottombar__item')];
+}
+
+/** What a group of the bottom bar takes: its label, its place in line when room is short, and its items. */
+export interface BottomBarGroupProps {
+  /** A short word before the items: what they are of ("Line 1", "This PC"). */
+  readonly label?: string;
+  /** Which groups stay when not all fit: the higher the longer. 0 unless given; of equals the one further left stays. */
+  readonly priority?: number;
+  /** `BottomBarItem`s, in the order drawn. While the bar's list is open a group put away is drawn a second time, in it: give nothing in it an id. */
+  readonly children?: ReactNode;
+}
+
+/** Figures of the bottom bar that belong together, closed by a rule. A group stands on the bar whole or not at all. */
+export function BottomBarGroup({ label, priority = 0, children }: BottomBarGroupProps) {
+  const bar = useContext(BottomBarContext);
+  const id = useId();
+  const ref = useRef<HTMLDivElement | null>(null);
+  const { watch, changed } = bar ?? {};
+  useCommitEffect(() => watch?.(ref.current!), [watch]);
+  useCommitEffect(() => changed?.(), [changed, priority]);
+
+  const away = bar?.away.includes(id) === true;
+  const role = label === undefined ? undefined : 'group';
+  const drawn = (
+    <>
+      {label !== undefined && <span className="dotab-bottombar__label" aria-hidden="true">{label}</span>}
+      {children}
+    </>
+  );
+  // A group put away keeps its place out of sight, where the bar goes on measuring it.
+  return (
+    <>
+      <div
+        ref={ref}
+        className={`dotab-bottombar__group${away ? ' dotab-bottombar__group--away' : ''}`}
+        role={role}
+        aria-label={label}
+        data-group={id}
+        data-priority={priority}
+      >
+        {drawn}
+      </div>
+      {away && bar !== null && bar.list !== null && createPortal(
+        <div className="dotab-bottombar__group dotab-bottombar__group--listed" role={role} aria-label={label}>{drawn}</div>,
+        bar.list,
+      )}
+    </>
+  );
+}
+
+/** What an item of the bottom bar takes: a figure, what it is of, how it stands, and what a press does. */
+export interface BottomBarItemProps {
+  /** What the figure is of: a short word before it. */
+  readonly label?: string;
+  /** The figure, as the program writes it. `null`, `undefined`, an empty text and `NaN` are a figure it does not have: a dash is drawn, and "No value" read out. */
+  readonly value: string | number | null | undefined;
+  readonly unit?: string;
+  /**
+   * The longest text the value takes (`'100.0'`): its room is kept, so that nothing beside it moves as
+   * the figure changes. Where the unit changes with the figure (kB/s, MB/s), write it in the value, and here.
+   */
+  readonly reserve?: string;
+  /** How the figure stands. An item whose state may change gives `'ok'` while all is well, so that its mark's room is always taken. */
+  readonly state?: BottomBarState;
+  /** The tooltip: what the figure means, in full. */
+  readonly title?: string;
+  /** Makes the item a button or, with `href`, goes with the press of its link. */
+  readonly onClick?: (event: ReactMouseEvent<HTMLElement>) => void;
+  /** Makes the item a link. */
+  readonly href?: string;
+}
+
+/**
+ * One figure of the bottom bar: a label, a value in figures of one width, a unit and a state, each but the
+ * value as wanted. It is plain text, a button with `onClick`, or a link with `href`. A screen reader is
+ * told all of it at once, "Load, 42 %, Warning", when a person comes to it and not as it changes.
+ */
+export function BottomBarItem({ label, value, unit, reserve, state, title, onClick, href }: BottomBarItemProps) {
+  const labels = useDotabLabels();
+  const changed = useContext(BottomBarContext)?.changed;
+  useCommitEffect(() => changed?.(), [changed, state]);
+
+  const none = value === null || value === undefined || value === '' || Number.isNaN(value);
+  const figure = none ? labels.noValue : unit === undefined ? String(value) : `${value} ${unit}`;
+  const said = [label, figure, state === undefined ? undefined : labels[STATES[state].word]].filter((part) => part !== undefined).join(', ');
+  const item = {
+    className: 'dotab-bottombar__item',
+    'data-state': state,
+    title,
+    children: (
+      <>
+        {state !== undefined && <span className="dotab-bottombar__mark" aria-hidden="true">{STATES[state].mark}</span>}
+        {label !== undefined && <span className="dotab-bottombar__label" aria-hidden="true">{label}</span>}
+        <span className={`dotab-bottombar__value${none ? ' dotab-bottombar__value--none' : ''}`} data-reserve={reserve} aria-hidden="true">{none ? NOTHING : value}</span>
+        {unit !== undefined && <span className="dotab-bottombar__unit" aria-hidden="true">{unit}</span>}
+        <span className="dotab-bottombar__said">{said}</span>
+      </>
+    ),
+  };
+  if (href !== undefined) return <a {...item} href={href} onClick={onClick} />;
+  if (onClick !== undefined) return <button {...item} type="button" onClick={onClick} />;
+  return <span {...item} />;
+}

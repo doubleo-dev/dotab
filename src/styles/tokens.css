@@ -77,6 +77,9 @@
   --dotab-shadow-dialog: 0 12px 48px rgba(0, 0, 0, 0.4);
 
   --dotab-topbar-height: 48px;
+  /* The bar under the desk, its rule counted: what is left is 24 pixels, the least target of the chrome,
+     and room for one line of its smallest type. */
+  --dotab-bottombar-height: 25px;
   /* The desk's plane geometry: the divider (and so the gap) between two windows, and a window
      header's height. The tab-body layer starts this far below a window's top until the window
      reports its rendered header. */

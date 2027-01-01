@@ -70,6 +70,14 @@ describe('the five label sets', () => {
     }
   });
 
+  test("the bottom bar's words are in every language its own: none is left in English, and its four states are four words", () => {
+    const words = ['bottomBar', 'moreGroups', 'noValue', 'stateOk', 'stateWarn', 'stateDanger', 'stateMuted'] as const;
+    for (const [code, labels] of SETS) {
+      assert.equal(new Set(words.map((word) => labels[word])).size, words.length, code);
+      if (code !== 'en') for (const word of words) assert.notEqual(labels[word], en[word], `${code}.${word}`);
+    }
+  });
+
   test('formatLabel fills each blank by its name and leaves one with no value as it stands', () => {
     assert.equal(formatLabel('All {count} tabs of {window}', { count: 16 }), 'All 16 tabs of {window}');
     assert.equal(formatLabel('{a}{a}', { a: 'x' }), 'xx');

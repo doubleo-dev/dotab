@@ -1,6 +1,6 @@
 /**
  * The desk for React: the provider that holds a program's one session, the desk that draws it,
- * the top bar and frame around it, and the hooks a tab's surface reads its own tab through.
+ * the bars and the frame around it, and the hooks a tab's surface reads its own tab through.
  */
 
 export { DotabProvider } from './DotabProvider.tsx';
@@ -42,6 +42,8 @@ export {
   TopBarSelect,
 } from './TopBar.tsx';
 export type { AppFrameProps, BrandProps, LocaleSwitchProps, RefreshTabsButtonProps, TopBarProps, TopBarSelectProps } from './TopBar.tsx';
+export { BottomBar, BottomBarGroup, BottomBarItem } from './BottomBar.tsx';
+export type { BottomBarGroupProps, BottomBarItemProps, BottomBarProps, BottomBarState } from './BottomBar.tsx';
 export { useTheme } from './theme.ts';
 export { THEME_STORAGE_KEY, applyTheme, currentTheme, readStoredTheme, storeTheme, toggleTheme } from '../theme.ts';
 export type { Theme, ThemeOptions } from '../theme.ts';

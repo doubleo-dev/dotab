@@ -66,5 +66,13 @@ export const uz: DotabAllLabels = {
   noTabsToRefresh: 'Yangilanadigan varaq yoʻq.',
   floatGrip: 'Oynaning joyi va oʻlchami',
   floatGripHint: 'Oʻlchamini oʻzgartirish uchun torting. Koʻchirish: strelkalar, oʻlcham: Shift va strelka',
+  // These seven are read by nobody who speaks the language yet.
+  bottomBar: 'Holat paneli',
+  moreGroups: 'Yana guruhlar: {count}',
+  noValue: 'Qiymat yoʻq',
+  stateOk: 'Yaxshi',
+  stateWarn: 'Ogohlantirish',
+  stateDanger: 'Xavfli',
+  stateMuted: 'Eskirgan',
   linkGroupNames: ['Qahrabo', 'Feruza', 'Binafsha', 'Och yashil', 'Pushti', 'Kulrang', 'Zangori', 'Marjon'],
 };

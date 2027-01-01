@@ -258,6 +258,16 @@ The provider, the desk, the top bar and the hooks.
 - **`FloatWindowHandle`** (interface): An open floating window.
 - **`FloatWindowOptions`** (interface): How a dialog floats.
 
+### `src/react/BottomBar.tsx`
+
+- **`BottomBar(props)`** (function): The thin bar under the desk, for figures a program keeps in view: rates, loads, voltages. Hand it to `AppFrame` as `bottomBar`. It is one line of 24 pixels under a rule (`--dotab-bottombar-height`) and never wraps or grows: groups that do not fit go, those of least `priority` first, behind one button at its right end, which opens them as a list above the bar and carries the mark of the worst state among them. Its figures are not announced as they change; each is read whole when a person comes to it.
+- **`BottomBarGroup(props)`** (function): Figures of the bottom bar that belong together, closed by a rule. A group stands on the bar whole or not at all.
+- **`BottomBarGroupProps`** (interface): What a group of the bottom bar takes: its label, its place in line when room is short, and its items.
+- **`BottomBarItem(props)`** (function): One figure of the bottom bar: a label, a value in figures of one width, a unit and a state, each but the value as wanted. It is plain text, a button with `onClick`, or a link with `href`. A screen reader is told all of it at once, "Load, 42 %, Warning", when a person comes to it and not as it changes.
+- **`BottomBarItemProps`** (interface): What an item of the bottom bar takes: a figure, what it is of, how it stands, and what a press does.
+- **`BottomBarProps`** (interface): What the bottom bar takes: its name and its groups.
+- **`BottomBarState`** (type): How a figure of the bottom bar stands, in the words of the badges: good, to be watched, bad, and one that is known but no longer counts (an old one, say). Drawn as a mark of its own shape and read out as a word, never as a colour alone.
+
 ### `src/react/Desk.tsx`
 
 - **`Desk(props)`** (function): The desk: the session's windows drawn on one plane, each with its tab strip and launcher, and every open tab's surface laid over the window that holds it. It is the wiring and nothing more: the session (`useDotab`), its projection (`projectSession`), the flat layout (`layoutWindowTree`) and the two layers drawn from it, the window chrome (`WindowPlane`, `DeskWindow`) and the tab bodies (`TabBodyLayer`). Under the collapse breakpoint the projection gathers every window into one strip: collapse, never feature removal. Every tab stays reachable and nothing here filters one out. A program may have its desk divide on a narrow screen instead (`collapseQuery: null`, with `stackQuery`). With `narrowHeadings` a window's heading goes by its own room, whether the screen is narrow or a division made the window so. The desk fills its parent, which must have a definite height (`AppFrame` gives it one). F6 and Shift+F6, pressed with the keyboard anywhere in the desk, take it to the next window and the one before, in the order the windows are laid out: to the tab in front of that window, or to the launcher of an empty one (the words of an empty list, or, when it offers nothing, the window's first control).
@@ -321,8 +331,8 @@ The provider, the desk, the top bar and the hooks.
 
 ### `src/react/TopBar.tsx`
 
-- **`AppFrame(props)`** (function): The chrome of a program: one column filling the viewport, a top bar over the content. There is no sidebar and no bottom navigation: surfaces are tabs, and the launcher on every window's strip is the navigation. The column has a definite height, which the desk needs: windows inside a box of no height collapse to nothing.
-- **`AppFrameProps`** (interface): What the frame takes: the bar, the content under it, and what floats over both.
+- **`AppFrame(props)`** (function): The chrome of a program: one column filling the viewport, a top bar over the content and, where the program gives one, a thin bar of figures under it. There is no sidebar and no bottom navigation: surfaces are tabs, and the launcher on every window's strip is the navigation. The column has a definite height, which the desk needs: windows inside a box of no height collapse to nothing.
+- **`AppFrameProps`** (interface): What the frame takes: the bars, the content between them, and what floats over it all.
 - **`Brand(props)`** (function): The program's mark on the bar: its logo, or a short mark and its name in the house lettering.
 - **`BrandProps`** (interface): What the brand takes: the program's name, and a mark or a logo.
 - **`LocaleSwitch(props)`** (function): The language switch. On the bar it is the select alone, its label kept for a screen reader.

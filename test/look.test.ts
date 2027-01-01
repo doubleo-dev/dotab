@@ -263,6 +263,22 @@ describe('targets', () => {
   });
 });
 
+describe('the bottom bar', () => {
+  test('is as high as its token: a rule and the 24 pixels of a target, about half the top bar', () => {
+    const height = (token: string) => Number(new RegExp(`${token}: (\\d+)px;`).exec(read('tokens.css'))?.[1]);
+    assert.equal(height('--dotab-bottombar-height'), 25);
+    assert.ok(height('--dotab-bottombar-height') <= height('--dotab-topbar-height') * 0.6);
+    assert.equal(declared(shell, '.dotab-bottombar', 'height'), 'var(--dotab-bottombar-height)');
+    assert.equal(declared(shell, '.dotab-bottombar', 'border-top'), '1px solid var(--dotab-border)');
+    assert.equal(declared(shell, '.dotab-bottombar', 'flex'), '0 0 auto', 'the frame squeezes it no more than the top bar');
+  });
+
+  test('writes its figures in the smallest type, each of one width', () => {
+    assert.equal(declared(shell, '.dotab-bottombar', 'font-size'), '12px');
+    assert.equal(declared(shell, '.dotab-bottombar', 'font-variant-numeric'), 'tabular-nums');
+  });
+});
+
 describe('a menu that holds the keyboard itself', () => {
   test('shows, taken by the keyboard, the ring a focused entry shows', () => {
     assert.equal(declared(shell, '.dotab-menu:focus-visible', 'outline'), declared(shell, '.dotab-menu__item:focus-visible', 'outline'));
@@ -318,8 +334,8 @@ describe('print', () => {
     assert.ok(printed.some((rule) => rule.selector === '.dotab-tab-body.dotab-tab-body--focused' && rule.declarations.get('position') === 'static'));
   });
 
-  test('the bar, the menus and the skip link are never printed', () => {
-    for (const selector of ['.dotab-topbar', '.dotab-launcher__menu', '.dotab-menu', '.dotab-frame__skip-link']) {
+  test('the bars, the menus and the skip link are never printed', () => {
+    for (const selector of ['.dotab-topbar', '.dotab-bottombar', '.dotab-launcher__menu', '.dotab-menu', '.dotab-frame__skip-link']) {
       assert.equal(display(selector), 'none', selector);
     }
   });
