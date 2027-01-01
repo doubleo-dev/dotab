@@ -30,6 +30,7 @@ import {
 import { DOTAB_LOCALES, LOCALE_NAMES, labelsFor, type DotabLocale } from 'dotab/locales';
 
 import { DOCUMENTS, findDocument } from './data.ts';
+import { FiguresBar, SHOWS_BAR } from './FiguresBar.tsx';
 import { firstVisit, openLinkedPair } from './gestures.ts';
 import { askedSettings, DemoSettings, SETTINGS_FILES } from './settings.ts';
 import AboutTab from './tabs/AboutTab.tsx';
@@ -213,6 +214,7 @@ export default function App() {
       <OpenIntents />
       <AppFrame
         topBar={<DemoTopBar words={words} locale={locale} onLocale={setLocale} role={role} onRole={setRole} />}
+        bottomBar={SHOWS_BAR ? <FiguresBar /> : undefined}
       >
         {away ? <p id="demo-away" data-settings={settingsName}>Another page of the program</p> : <DemoDesk categories={categories} offers={offers} />}
       </AppFrame>

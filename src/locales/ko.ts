@@ -65,5 +65,12 @@ export const ko: DotabAllLabels = {
   noTabsToRefresh: '새로 고칠 탭이 없습니다.',
   floatGrip: '창 위치와 크기',
   floatGripHint: '끌어서 크기 조절 · 화살표 키로 이동, Shift+화살표 키로 크기 조절',
+  bottomBar: '상태 표시줄',
+  moreGroups: '그룹 {count}개 더 보기',
+  noValue: '값 없음',
+  stateOk: '정상',
+  stateWarn: '주의',
+  stateDanger: '위험',
+  stateMuted: '최신 값 아님',
   linkGroupNames: ['호박', '하늘', '보라', '연두', '장미', '회색', '청록', '산호'],
 };

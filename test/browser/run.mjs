@@ -3,6 +3,8 @@
 // collapse as the viewport narrows, what a reload brings back). Run `npm run demo:build` first,
 // then `npm run test:browser`, or name suites to run only those:
 // `node test/browser/run.mjs links topics`. Results and pictures go to test/browser/out/.
+import { readFileSync } from 'node:fs';
+
 import { makeRecord, serveDemo, sleep, startChrome, startFirefox } from './lib.mjs';
 
 const DESK_KEY = 'dotab.demo.desk.v1';
@@ -5476,6 +5478,389 @@ const suites = {
     rec.check('floating.clear', 'neither an edge nor the grip lies over the scrollbar or a control at the window\'s edge', over.bar >= 10 && over.wrong.length === 0, over);
     quiet(wide, 'floating.scrollbars');
     await barred.stop();
+  },
+
+  /* ── The bottom bar ────────────────────────────────────────────────────────────────────── */
+  async bottombar() {
+    const BAR = `document.querySelector('.dotab-bottombar')`, MORE = `document.querySelector('.dotab-bottombar__more')`, LIST = `document.querySelector('.dotab-bottombar__list')`;
+    const item = (text, where = '.dotab-bottombar__groups') => `dt.all('${where} .dotab-bottombar__item').find((i) => i.textContent.includes(${JSON.stringify(text)}))`;
+    const give = async (page, figures) => { await page.evaluate(`demoFigures(${JSON.stringify(figures)})`); await page.frames(); };
+    const read = (page) => page.evaluate(`(() => {
+      const exact = (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, foot: r.bottom, w: r.width }; };
+      const bar = ${BAR}, more = ${MORE};
+      const groups = dt.all('.dotab-bottombar__groups > *').map((g) => ({ name: g.getAttribute('aria-label'), seen: getComputedStyle(g).visibility !== 'hidden', ...exact(g) }));
+      return { bar: exact(bar), groups, seen: groups.filter((g) => g.seen).map((g) => g.name), more: getComputedStyle(more).visibility === 'hidden' ? null : exact(more), said: more.getAttribute('aria-label'), count: more.textContent,
+        content: exact(document.querySelector('.dotab-frame__content')), plane: exact(document.querySelector('.dotab-plane')), inner: [innerWidth, innerHeight], scroll: [document.documentElement.scrollWidth, document.documentElement.scrollHeight] };
+    })()`);
+
+    // A program without the bar, and the same with it.
+    const size = { width: 1600, height: 800 };
+    const plain = await open('/', size);
+    const without = await plain.evaluate(`({ bar: ${BAR} !== null, children: [...document.querySelector('.dotab-frame').children].map((c) => c.className), content: dt.box(document.querySelector('.dotab-frame__content')), plane: dt.box(document.querySelector('.dotab-plane')), inner: [innerWidth, innerHeight] })`);
+    rec.check('bottombar.none', 'a program that gives no bar has the frame it had: the top bar of 48 pixels, the content to the foot of the window with its 10 and 12 pixels round the desk and the edge of one it draws itself, and nothing else',
+      !without.bar && same(without.children, ['dotab-frame__skip-link', 'dotab-topbar', 'dotab-frame__content'])
+        && same(without.content, { x: 0, y: 48, w: 1600, h: 752 }) && same(without.plane, { x: 13, y: 59, w: 1574, h: 730 }), without);
+    quiet(plain, 'bottombar.none');
+    await plain.close();
+
+    const page = await open('/?bar=still', { ...size, bar: true });
+    const wide = await read(page);
+    rec.check('bottombar.thin', 'the bar is 25 pixels high at the foot of the window, a little over half the top bar, and the desk above it loses that and no more',
+      wide.bar.x === 0 && wide.bar.w === 1600 && wide.bar.y === 775 && wide.bar.foot === 800 && wide.content.foot === 775 && wide.plane.y === 59 && wide.plane.foot === 764 && same(wide.scroll, wide.inner), wide);
+    rec.check('bottombar.all', 'where every group fits all stand in their order, and there is no button for more', same(wide.seen, ['Line 1', 'Line 2', 'Line 3', 'Network', 'This PC', 'Disk']) && wide.more === null, [wide.seen, wide.more]);
+
+    for (const [theme, ground] of [['dark', 'rgb(16, 20, 26)'], ['light', 'rgb(255, 255, 255)']]) {
+      const drawn = await page.evaluate(`(() => { document.documentElement.dataset.theme = ${JSON.stringify(theme)}; const ink = (e) => getComputedStyle(e).color; return { ground: getComputedStyle(${BAR}).backgroundColor, value: ink(document.querySelector('.dotab-bottombar__value')), main: ink(document.querySelector('.dotab-frame')) }; })()`);
+      rec.check(`bottombar.${theme}`, `the bar takes the ${theme} theme: its raised ground and the main ink for a figure`, drawn.ground === ground && drawn.value === drawn.main, drawn);
+      await page.shot(`bottombar-${theme}`);
+    }
+    await page.evaluate(`document.documentElement.dataset.theme = 'dark'`);
+
+    // Figures that change.
+    const cells = `dt.all('.dotab-bottombar__groups :is(.dotab-bottombar__label, .dotab-bottombar__unit, .dotab-bottombar__mark)').map((e) => [e.getBoundingClientRect().x, e.getBoundingClientRect().width])`;
+    await give(page, { sent: [1.1, 0, 3], received: [0, 1, 2], signal: -41, load: 7, memory: 9, free: 1 });
+    const low = await page.evaluate(cells);
+    await give(page, { sent: [888.8, 100, null], received: [947.3, null, 200], signal: -78, load: 100, memory: 100, free: 888 });
+    const high = await page.evaluate(cells);
+    rec.check('bottombar.still', 'from the shortest figure to the longest, to another state and to none at all, nothing on the bar moves', low.length > 15 && low.flat().every((at, index) => near(at, high.flat()[index], 0.01)), { low, high });
+
+    const nothing = await page.evaluate(`(() => { const i = ${item('No value')}; return { value: i.querySelector('.dotab-bottombar__value').textContent, unit: getComputedStyle(i.querySelector('.dotab-bottombar__unit')).visibility, said: i.querySelector('.dotab-bottombar__said').textContent }; })()`);
+    rec.check('bottombar.nothing', 'a figure the program does not have is a dash without its unit, and is read as no value', same(nothing, { value: '\u2013', unit: 'hidden', said: 'Received, No value, What line 2 receives each second' }), nothing);
+
+    const marks = {};
+    for (const load of [50, 85, 99]) {
+      await give(page, { load });
+      marks[load] = await page.evaluate(`(() => { const i = ${item('Load')}; return [i.querySelector('.dotab-bottombar__mark').textContent, getComputedStyle(i.querySelector('.dotab-bottombar__value')).color]; })()`);
+      marks[load].push(await page.accessibleName(item('Load')));
+    }
+    rec.check('bottombar.states', 'a state is a mark of its own shape, an ink and a word: the item is named by its label, value, unit and state in that order',
+      new Set(Object.values(marks).map(([mark]) => mark)).size === 3 && new Set(Object.values(marks).map(([, ink]) => ink)).size === 3
+        && same(Object.values(marks).map(([, , name]) => name), ['Load, 50 %, Good', 'Load, 85 %, Warning', 'Load, 99 %, Danger']), marks);
+
+    const spoken = await page.evaluate(`({ tag: ${BAR}.tagName, parent: ${BAR}.parentElement.className, name: ${BAR}.getAttribute('aria-label'), live: dt.all('.dotab-bottombar, .dotab-bottombar *').filter((e) => e.matches('[aria-live], [role="status"], [role="alert"], [role="log"], [role="timer"]')).length, above: ${BAR}.closest('[aria-live]') !== null, groups: dt.all('.dotab-bottombar__group').map((g) => g.getAttribute('role')), loose: dt.all('.dotab-bottombar__item > *').filter((e) => !e.matches('.dotab-bottombar__said') && e.getAttribute('aria-hidden') !== 'true').length })`);
+    rec.check('bottombar.spoken', 'the bar is a landmark with the name the program gave, its groups are named groups, each item has one text to read, and nothing of it is a live region',
+      spoken.tag === 'FOOTER' && spoken.parent === 'dotab-frame' && spoken.name === 'Live figures' && spoken.live === 0 && !spoken.above && spoken.groups.every((role) => role === 'group') && spoken.loose === 0, spoken);
+
+    // Room running out: the least priority first, of equals the last; one line at every width.
+    await give(page, { sent: [12, 3, null], received: [90, 5, null], load: 40, signal: -50 });
+    const kept = { 1280: ['Line 1', 'Line 2', 'Line 3', 'This PC'], 800: ['Line 1', 'This PC'], 600: ['Line 1', 'This PC'], 360: ['This PC'] };
+    for (const [width, names] of Object.entries(kept)) {
+      await page.viewport(Number(width), 800);
+      const seen = await read(page);
+      const standing = seen.groups.filter((g) => g.seen);
+      rec.check(`bottombar.${width}`, `at ${width} pixels the groups of least priority are behind "+${6 - names.length}", the others stand whole on one line beside it, the bar is as high as ever and the page does not scroll`,
+        same(seen.seen, names) && seen.count === `+${6 - names.length}` && seen.said === `More groups: ${6 - names.length}`
+          && standing.every((g) => g.y === 776 && g.foot === 800 && g.x >= 0 && g.right <= seen.more.x + 0.5) && seen.more.right === Number(width)
+          && seen.bar.y === 775 && seen.bar.foot === 800 && seen.content.foot === 775 && seen.scroll[0] <= seen.inner[0] && seen.scroll[1] <= seen.inner[1], seen);
+      await page.shot(`bottombar-${width}`);
+    }
+
+    // What is put away still says that something is wrong, and room that comes back is used at once.
+    await page.viewport(360, 800);
+    await give(page, { signal: -77, sent: [12, 3, null], received: [90, 5, null] });
+    const warned = await read(page);
+    rec.check('bottombar.more-warns', 'the button carries the mark and the word of the worst state among the groups it lists, though no size changed', warned.count === '\u25B2+5' && warned.said === 'More groups: 5, Warning', [warned.count, warned.said]);
+    await page.viewport(800, 800);
+    const five = (await read(page)).seen;
+    await give(page, { sent: [12], received: [90] });
+    const fewer = (await read(page)).seen;
+    rec.check('bottombar.room-back', 'a group the program takes away leaves its room to the next', same(five, ['Line 1', 'This PC']) && same(fewer, ['Line 1', 'Network', 'This PC', 'Disk'].filter((name) => fewer.includes(name))) && fewer.length > five.length, [five, fewer]);
+    await give(page, { sent: [12, 3, null], received: [90, 5, null], signal: -50 });
+
+    // The list, by the keyboard.
+    const focus = () => page.evaluate(`(() => { const e = document.activeElement; return e === ${MORE} ? 'more' : e === ${LIST} ? 'the list' : e.querySelector('.dotab-bottombar__said')?.textContent ?? e.className; })()`);
+    const order = await page.evaluate(`(() => { ${item('Load')}.focus(); return true; })()`);
+    await page.press('Tab');
+    const next = await focus();
+    await page.press('Enter');
+    await page.waitFor('the list', `${LIST} !== null`);
+    await page.frames();
+    const opened = await page.evaluate(`({ role: ${LIST}.getAttribute('role'), name: ${LIST}.getAttribute('aria-label'), expanded: ${MORE}.getAttribute('aria-expanded'), groups: dt.all('.dotab-bottombar__group', ${LIST}).map((g) => g.getAttribute('aria-label')), ...dt.box(${LIST}), inside: innerWidth, bar: dt.box(${BAR}).y, items: dt.all('.dotab-bottombar__item', ${LIST}).map((i) => dt.box(i).h) })`);
+    const first = await focus();
+    rec.check('bottombar.list', 'Tab goes from an item to the button, Enter opens the groups put away as a list above the bar, inside the window, with the keyboard on the first thing to press',
+      order && next === 'more' && first === 'Signal, -50 dBm, Good' && opened.role === 'dialog' && opened.name === 'More groups: 4' && opened.expanded === 'true' && same(opened.groups, ['Line 2', 'Line 3', 'Network', 'Disk'])
+        && opened.x >= 4 && opened.x + opened.w <= opened.inside && opened.y >= 0 && opened.y + opened.h <= opened.bar + 1 && opened.items.every((h) => h >= 24), { next, first, opened });
+    await page.shot('bottombar-list');
+    await give(page, { sent: [12, 77.7, null], received: [90, 5, null], signal: -49 });
+    rec.check('bottombar.list-lives', 'the figures in the open list go on changing', await page.evaluate(`${LIST}.textContent.includes('77.7') && ${LIST}.textContent.includes('-49')`), await page.evaluate(`${LIST}.textContent`));
+    await page.press('Escape');
+    await page.frames();
+    const escaped = [await page.evaluate(`${LIST} === null`), await focus()];
+    await page.press('Enter');
+    await page.frames();
+    await page.press('Tab');
+    await page.frames();
+    const tabbed = [await page.evaluate(`${LIST} === null`), await focus()];
+    rec.check('bottombar.list-closes', 'Escape closes the list and gives the keyboard back to the button; Tab closes it and goes on from there', same(escaped, [true, 'more']) && tabbed[0] && tabbed[1] !== 'Signal, -49 dBm, Good' && !tabbed[1].includes('bottombar__item'), { escaped, tabbed });
+
+    await page.evaluate(`${MORE}.focus()`);
+    await page.press('Enter');
+    await page.frames();
+    await page.press('Enter');
+    await page.frames();
+    const pressed = await page.evaluate(`({ closed: ${LIST} === null, front: dt.tab('Tasks').getAttribute('aria-selected') })`);
+    rec.check('bottombar.list-press', 'Enter on an item of the list does what the program gave it and closes the list', same(pressed, { closed: true, front: 'true' }), pressed);
+
+    const clickMore = async () => { const at = await page.evaluate(`dt.box(${MORE})`); await page.mouse('mousePressed', at.x + 20, at.y + 12); await page.mouse('mouseReleased', at.x + 20, at.y + 12); await page.frames(); return page.evaluate(`${LIST} !== null`); };
+    const turns = [await clickMore(), await clickMore(), await clickMore()];
+    await page.mouse('mousePressed', 300, 300);
+    await page.mouse('mouseReleased', 300, 300);
+    await page.frames();
+    turns.push(await page.evaluate(`${LIST} !== null`), await clickMore());
+    await page.viewport(790, 800);
+    turns.push(await page.evaluate(`${LIST} !== null`));
+    rec.check('bottombar.mouse', 'a press of the button opens the list and another closes it, as a press elsewhere and a window of another size do', same(turns, [true, false, true, false, true, false]), turns);
+
+    // What is pressed on the bar itself.
+    await page.evaluate(`${item('Load')}.click()`);
+    await page.frames();
+    const target = await page.evaluate(`({ about: dt.tab('About') !== null, button: ${item('Load')}.tagName, text: ${item('Memory')}.tagName, box: dt.box(${item('Load')}), tip: ${item('Load')}.title })`);
+    rec.check('bottombar.item', 'an item with an action is a button of at least 24 by 24 pixels that does it; one without is plain text', target.about && target.button === 'BUTTON' && target.text === 'SPAN' && target.box.w >= 24 && target.box.h >= 24 && target.tip === 'Opens what this desk is', target);
+
+    const words = {};
+    for (const locale of ['en', 'ko', 'vi', 'uz', 'kk']) {
+      await page.evaluate(`dt.setValue(document.querySelector('.dotab-locale-switch select'), ${JSON.stringify(locale)})`);
+      await page.frames();
+      words[locale] = [await page.evaluate(`${MORE}.getAttribute('aria-label')`), await page.accessibleName(item('Load'))];
+    }
+    rec.check('bottombar.words', "the library's words on the bar follow the interface's language, all five", new Set(Object.values(words).map(([more]) => more)).size === 5 && new Set(Object.values(words).map(([, name]) => name)).size === 5, words);
+
+    await page.evaluate(`dt.rules(':root { --dotab-bottombar-height: 33px; }')`);
+    await page.frames();
+    const taller = await read(page);
+    rec.check('bottombar.token', 'a program that sets the height gets it, and the desk ends above it', taller.bar.y === 767 && taller.bar.foot === 800 && taller.content.foot === 767, taller);
+    await page.media('print');
+    const printed = await page.evaluate(`getComputedStyle(${BAR}).display`);
+    await page.media('');
+    rec.check('bottombar.print', 'the bar is not printed, and is as it was afterwards', printed === 'none' && same((await read(page)).seen, taller.seen), printed);
+    quiet(page, 'bottombar');
+    await page.close();
+
+    // Left to itself the demo's figures change each second.
+    const running = await open('/', { ...size, bar: true });
+    const now = () => running.evaluate(`dt.all('.dotab-bottombar__groups .dotab-bottombar__value').map((v) => v.textContent).join()`);
+    const before = await now();
+    rec.check('bottombar.runs', "the demo's figures change by themselves", await running.settles(`dt.all('.dotab-bottombar__groups .dotab-bottombar__value').map((v) => v.textContent).join() !== ${JSON.stringify(before)}`), before);
+    quiet(running, 'bottombar.runs');
+    await running.close();
+
+    // Written by hand, as the look's document has it: no script puts a group away, and none is cut.
+    const byHand = await open('/vanilla.html', { width: 600, height: 800 });
+    const markup = /<footer class="dotab-bottombar"[\s\S]*?<\/footer>/.exec(readFileSync(new URL('../../docs/look.md', import.meta.url), 'utf8'))[0];
+    await byHand.evaluate(`document.querySelector('.dotab-frame').insertAdjacentHTML('beforeend', ${JSON.stringify(markup)})`);
+    const hand = [];
+    for (const width of [600, 200]) {
+      await byHand.viewport(width, 800);
+      hand.push(await byHand.evaluate(`(() => { const bar = ${BAR}.getBoundingClientRect(), on = dt.all('.dotab-bottombar__group').map((g) => g.getBoundingClientRect()).filter((r) => r.y < bar.bottom); return { h: bar.height, foot: bar.bottom, on: on.length, whole: on.every((r) => r.right <= innerWidth), scrolls: document.documentElement.scrollHeight > innerHeight, content: dt.box(document.querySelector('.dotab-frame__content')).h + dt.box(document.querySelector('.dotab-frame__content')).y }; })()`));
+    }
+    rec.check('bottombar.by-hand', "the markup of the look's document makes the same bar in a page without React, where a group that does not fit is left out whole and adds nothing to the page",
+      hand.every((seen) => seen.h === 25 && seen.foot === 800 && seen.whole && !seen.scrolls && near(seen.content, 775)) && hand[0].on === 2 && hand[1].on === 1, hand);
+    quiet(byHand, 'bottombar.by-hand');
+    await byHand.close();
+  },
+
+  /* ── The bottom bar as what it holds comes and goes ────────────────────────────────────── */
+  async barchanges() {
+    const MORE = `document.querySelector('.dotab-bottombar__more')`, LIST = `document.querySelector('.dotab-bottombar__list')`;
+    const page = await open('/?bar=still', { width: 600, height: 800, bar: true });
+    /** A group some 210 pixels wide with one item to press, of which two stand in 600 pixels. */
+    const one = (name, more = {}) => ({ name, items: [{ label: `${name}1`, value: 1, reserve: '0'.repeat(20), press: true }], ...more });
+    const give = async (...groups) => { await page.evaluate(`demoGroups(${JSON.stringify(groups)})`); await page.frames(); };
+    const focus = () => page.evaluate(`(() => { const e = document.activeElement; return e === document.body ? 'nowhere' : e === ${MORE} ? 'more' : e === ${LIST} ? 'the list' : e.matches('.dotab-bottombar') ? 'the bar' : e.id !== '' ? e.id : e.querySelector('.dotab-bottombar__said')?.textContent ?? e.className; })()`);
+    const listed = () => page.evaluate(`${LIST} === null ? null : dt.all('.dotab-bottombar__group', ${LIST}).map((g) => g.getAttribute('aria-label'))`);
+    const standing = () => page.evaluate(`dt.all('.dotab-bottombar__groups > *').filter((g) => getComputedStyle(g).visibility !== 'hidden').map((g) => g.getAttribute('aria-label'))`);
+    const openList = async () => { await page.evaluate(`${MORE}.focus()`); await page.press('Enter'); await page.frames(); };
+    await page.evaluate(`(() => { window.heard = []; addEventListener('demo-press', (e) => heard.push(e.detail)); const field = document.createElement('input'); field.id = 'field'; document.querySelector('main').append(field); })()`);
+
+    // The list was open as the last group came back to the bar; later, one goes again.
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await openList();
+    const wasOpen = await listed();
+    await give(one('A'), one('B'));
+    await page.evaluate(`document.getElementById('field').focus()`);
+    await page.type('a');
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await page.type('b');
+    await page.press('Enter');
+    const typed = { list: await listed(), focus: await focus(), text: await page.evaluate(`document.getElementById('field').value`), heard: await page.evaluate('heard') };
+    rec.check('barchanges.stays-closed', 'a list that went as every group fitted does not open again by itself: what is typed goes on into its field, and Enter presses nothing on the bar',
+      same(wasOpen, ['C', 'D']) && same(typed, { list: null, focus: 'field', text: 'ab', heard: [] }), { wasOpen, typed });
+
+    // The keyboard is on something of the bar that goes.
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await openList();
+    const on = await focus();
+    await give(one('A'), one('B'), one('C', { priority: 1 }), one('D'));
+    const back = [await focus(), (await listed()).sort()];
+    await page.press('Escape');
+    await page.frames();
+    back.push(await focus(), await listed());
+    rec.check('barchanges.focus-list', 'the item with the keyboard goes back to the bar while others stay listed: the list takes the keyboard, and Escape closes it',
+      on === 'C1, 1' && same(back, ['the list', ['B', 'D'], 'more', null]), { on, back });
+    await openList();
+    await give(one('A'), one('C'), one('D'));
+    const gone = [await focus(), await listed()];
+    await give(one('A'), one('C'));
+    gone.push(await focus());
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await openList();
+    await give(one('A'), one('B'));
+    gone.push(await focus(), await listed());
+    await give(one('A'), one('B'), one('C', { priority: 1 }), one('D'));
+    await page.evaluate(`dt.all('.dotab-bottombar__groups .dotab-bottombar__item').find((i) => i.textContent.includes('A1')).focus()`);
+    await give(one('A', { priority: -1 }), one('B'), one('C', { priority: 1 }), one('D'));
+    gone.push(await focus());
+    rec.check('barchanges.focus-kept', 'whatever goes with the keyboard on it, the keyboard is on the bar or its button, never on the body: the last of the list, the button itself, an item put away', !gone.includes('nowhere') && gone.at(-3) === 'the bar' && gone.at(-1) === 'more', gone);
+    const two = { items: [...one('C').items, { label: 'C2', value: 2, press: true }] };
+    await give(one('A'), one('B'), one('C', two), one('D'));
+    await openList();
+    await page.press('ArrowDown');
+    const second = await focus();
+    await give(one('A'), one('B'), one('C'), one('D'));
+    rec.check('barchanges.focus-item', 'one item that goes from a group that stays leaves the keyboard to the list', second === 'C2, 2' && await focus() === 'the list', [second, await focus()]);
+    await page.press('Escape');
+    await page.evaluate(`document.activeElement.blur()`);
+    await give(one('A'), one('B'), one('C'), one('D', { priority: 1 }));
+    rec.check('barchanges.focus-untaken', 'a bar that has not the keyboard takes it from nobody as its groups come and go', await focus() === 'nowhere', await focus());
+
+    // Under the property `zoom`.
+    const zoomed = {};
+    await page.viewport(1000, 600);
+    for (const zoom of [1, 0.5, 2]) {
+      for (const where of ['documentElement', 'querySelector(".dotab-bottombar")']) {
+        await page.evaluate(`document.${where}.style.zoom = ${zoom}`);
+        for (const count of [2, 3, 14]) {
+          await give(...Array.from({ length: count }, (_, at) => ({ name: `G${at}`, items: [{ label: 'n', value: 1, reserve: '0'.repeat(count === 2 ? 4 : 16) }] })));
+          const key = `${where.slice(0, 8)} ${zoom} ${count}`;
+          zoomed[key] = await page.evaluate(`(() => {
+            const r = (e) => e.getBoundingClientRect(), bar = r(document.querySelector('.dotab-bottombar')), groups = dt.all('.dotab-bottombar__groups > *');
+            const on = groups.filter((g) => getComputedStyle(g).visibility !== 'hidden'), more = getComputedStyle(${MORE}).visibility !== 'hidden' ? r(${MORE}).width : 0, sum = (of) => of.reduce((all, g) => all + r(g).width, 0);
+            return { dropped: on.filter((g) => r(g).top >= bar.bottom - 1).length, over: sum(on) + more > bar.width + 1, early: more > 0 && sum(groups) <= bar.width, lone: on.length < groups.length && more === 0, away: groups.length - on.length };
+          })()`);
+          if (zoomed[key].away > 0) {
+            await openList();
+            zoomed[key].list = await page.evaluate(`(() => { const r = ${LIST}.getBoundingClientRect(), b = document.querySelector('.dotab-bottombar').getBoundingClientRect(); return [r.left >= 0 && r.right <= innerWidth, r.top >= 0, Math.abs(r.bottom - b.top) <= 2.5]; })()`);
+            await page.press('Escape');
+            await page.frames();
+          }
+        }
+        await page.evaluate(`document.${where}.style.zoom = ''`);
+      }
+    }
+    await page.viewport(600, 800);
+    rec.check('barchanges.zoom', 'under the property zoom, of the page or of the bar, no group drops out of sight without the button, none goes that would fit, and the list stands over the bar inside the window',
+      Object.values(zoomed).every((seen) => seen.dropped === 0 && !seen.over && !seen.early && !seen.lone && (seen.list ?? []).every(Boolean)) && Object.values(zoomed).filter((seen) => seen.list).length >= 6, zoomed);
+
+    // A list longer than its room, with nothing to press in it, or one thing.
+    await page.viewport(300, 150);
+    const scrolled = [];
+    for (const press of [false, true]) {
+      await give(...Array.from({ length: 14 }, (_, at) => ({ name: `Long group ${at}`, items: [{ label: 'n', value: at, press: press && at === 0, reserve: '0'.repeat(30) }] })));
+      await openList();
+      const top = () => page.evaluate(`${LIST}.scrollTop`);
+      for (let times = 0; times < 6; times += 1) await page.press('ArrowDown');
+      scrolled.push(await page.settles(`${LIST}.scrollTop > 100`), await top());
+      await page.press('End');
+      scrolled.push(await page.settles(`${LIST}.scrollTop + ${LIST}.clientHeight >= ${LIST}.scrollHeight - 1`));
+      await page.press('Escape');
+      await page.frames();
+    }
+    await page.viewport(600, 800);
+    rec.check('barchanges.scroll', 'the arrows and End scroll a long list that has nothing else to go to', scrolled.filter((seen) => seen === false).length === 0, scrolled);
+
+    // The order, in the list and on the bar.
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await openList();
+    await give(one('A', { priority: -1 }), one('B'), one('C'), one('D'));
+    const inOrder = [await listed(), await focus()];
+    await page.press('Escape');
+    await page.frames();
+    rec.check('barchanges.list-order', "a group put away while the list is open takes its place in the bar's order, and the keyboard stays where it was", inOrder[1] !== 'nowhere' && same(inOrder[0], ['A', 'D']), inOrder);
+    await give(one('A'), one('B'), one('C'), one('D'));
+    const firstTwo = await standing();
+    await give(one('D'), one('C'), one('B'), one('A'));
+    rec.check('barchanges.reordered', 'groups given in another order are fitted anew', same(firstTwo, ['A', 'B']) && same(await standing(), ['D', 'C']), [firstTwo, await standing()]);
+
+    // A dialog opened by an item of the list, and another window in front.
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await page.evaluate(`(() => { const d = document.createElement('dialog'); d.id = 'asks'; d.innerHTML = '<button id="yes">Yes</button>'; document.body.append(d); addEventListener('demo-press', () => d.showModal(), { once: true }); heard.length = 0; })()`);
+    await openList();
+    await page.press('Enter');
+    await page.frames();
+    const asks = [await focus(), await listed(), await page.evaluate('heard.join()')];
+    await page.evaluate(`document.getElementById('asks').close()`);
+    await page.frames();
+    asks.push(await focus());
+    await openList();
+    await page.evaluate(`window.dispatchEvent(new Event('blur'))`);
+    await page.frames();
+    asks.push(await focus(), await listed());
+    rec.check('barchanges.focus-returns', 'a dialog an item of the list opened gives the keyboard back to the button as it closes, and so does the list as another window comes in front', same(asks, ['yes', null, 'C1', 'more', 'more', null]), asks);
+
+    // A figure that is lost, in a group put away.
+    const lost = {};
+    for (const state of ['ok', 'muted', 'warn', 'danger']) {
+      await give(one('A'), one('B'), one('C', { items: [{ label: 'C1', value: null, state, reserve: '0'.repeat(20) }] }));
+      lost[state] = await page.evaluate(`[${MORE}.textContent, ${MORE}.getAttribute('aria-label')]`);
+    }
+    rec.check('barchanges.lost', 'the button warns of a listed figure that is lost where the program gives it a state that warns, and not where it says ok',
+      same(lost, { ok: ['+1', 'More groups: 1'], muted: ['+1', 'More groups: 1'], warn: ['\u25B2+1', 'More groups: 1, Warning'], danger: ['\u25C6+1', 'More groups: 1, Danger'] }), lost);
+
+    // What a second of figures costs.
+    const crowd = (value, state) => Array.from({ length: 8 }, (_, at) => ({ name: `G${at}`, items: [1, 2, 3].map((n) => ({ label: `n${n}`, value, state, reserve: '000' })) }));
+    await give(...crowd(1, 'ok'));
+    const reads = async (...groups) => { await page.evaluate(`(() => { const own = Element.prototype.getBoundingClientRect; window.reads = 0; Element.prototype.getBoundingClientRect = function () { window.reads += 1; return own.call(this); }; window.restore = () => { Element.prototype.getBoundingClientRect = own; }; })()`); await give(...groups); return page.evaluate('(restore(), reads)'); };
+    const cost = { values: await reads(...crowd(222, 'ok')), states: await reads(...crowd(222, 'warn')) };
+    rec.check('barchanges.cost', 'figures that change within their room have the bar measure nothing, and twenty-four that change their state have it measured once', cost.values === 0 && cost.states > 0 && cost.states <= 10, cost);
+
+    // An earlier group of the open list goes, with the keyboard on a later one.
+    await give(one('A'), one('B'), one('C'), one('D'), one('E'));
+    await openList();
+    await page.press('End');
+    const onLast = await focus();
+    await give(one('A'), one('B'), one('D'), one('E'));
+    const earlier = [await focus(), await listed()];
+    await page.press('Escape');
+    await page.frames();
+    earlier.push(await focus(), await listed());
+    rec.check('barchanges.earlier-goes', 'an earlier group of the list goes: the keyboard stays on its item, and Escape closes the list', onLast === 'E1, 1' && same(earlier, ['E1, 1', ['D', 'E'], 'more', null]), { onLast, earlier });
+
+    // Groups given in another order, with the keyboard on one of them: in the list, either way, and on the bar.
+    const moved = [];
+    await give(one('A'), one('B'), one('C'), one('D'), one('E'));
+    await openList();
+    await page.press('End');
+    await give(one('A'), one('B'), one('E'), one('C'), one('D'));
+    moved.push(await focus(), await listed());
+    await give(one('A'), one('B'), one('D'), one('C'), one('E'));
+    moved.push(await focus(), await listed());
+    await page.press('Escape');
+    await page.frames();
+    for (const [name, groups] of [['A1', ['B', 'A', 'C']], ['B1', ['B', 'A', 'C']], ['A1', ['A', 'B', 'C']], ['B1', ['B', 'A', 'C']]]) {
+      await page.evaluate(`dt.all('.dotab-bottombar__groups .dotab-bottombar__item').find((i) => i.textContent.includes('${name}')).focus()`);
+      await give(...groups.map((group) => one(group)));
+      moved.push(await focus());
+    }
+    rec.check('barchanges.moved', 'groups given in another order, in the list and on the bar, leave the keyboard on the item it was on', same(moved, ['E1, 1', ['E', 'C', 'D'], 'E1, 1', ['D', 'C', 'E'], 'A1, 1', 'B1, 1', 'A1, 1', 'B1, 1']), moved);
+
+    // An item whose press the program takes away, on the bar and in the list.
+    const still = (name) => ({ items: [{ ...one(name).items[0], press: false }] });
+    const turned = [];
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await page.evaluate(`dt.all('.dotab-bottombar__groups .dotab-bottombar__item').find((i) => i.textContent.includes('A1')).focus()`);
+    await give(one('A', still('A')), one('B'), one('C'), one('D'));
+    turned.push(await focus());
+    await openList();
+    turned.push(await focus());
+    await give(one('A', still('A')), one('B'), one('C', still('C')), one('D'));
+    turned.push(await focus());
+    await page.press('Escape');
+    await page.frames();
+    turned.push(await focus());
+    rec.check('barchanges.turned', 'an item that turns from a button into text leaves the keyboard to the button of the bar, or to the open list', same(turned, ['more', 'C1, 1', 'the list', 'more']), turned);
+
+    quiet(page, 'barchanges');
+    await page.close();
   },
 };
 

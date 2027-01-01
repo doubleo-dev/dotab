@@ -117,6 +117,17 @@ export interface DotabExtraLabels {
   /** The grip at a floating window's corner, which moves and resizes it by the keyboard too, and how. */
   readonly floatGrip: string;
   readonly floatGripHint: string;
+  /** The bottom bar's name for a screen reader, where the program gives none. */
+  readonly bottomBar: string;
+  /** The button that lists the groups of the bottom bar that do not fit, and that list; `{count}` is how many they are. */
+  readonly moreGroups: string;
+  /** What is read out for a figure of the bottom bar the program does not have. */
+  readonly noValue: string;
+  /** What is read out after a figure for its state: good, to be watched, bad, known but no longer current. */
+  readonly stateOk: string;
+  readonly stateWarn: string;
+  readonly stateDanger: string;
+  readonly stateMuted: string;
   /**
    * The names a new link group is given, one for each of the eight tints in order (Amber, Cyan,
    * Violet, Lime, Rose, Slate, Teal, Coral in English). A group keeps the name it was given when
@@ -209,5 +220,12 @@ export const DEFAULT_EXTRA_LABELS: DotabExtraLabels = {
   noTabsToRefresh: 'No tab to refresh.',
   floatGrip: 'Place and size of the window',
   floatGripHint: 'Drag to resize. Arrow keys move, Shift and an arrow key resizes',
+  bottomBar: 'Status bar',
+  moreGroups: 'More groups: {count}',
+  noValue: 'No value',
+  stateOk: 'Good',
+  stateWarn: 'Warning',
+  stateDanger: 'Danger',
+  stateMuted: 'Not current',
   linkGroupNames: ['Amber', 'Cyan', 'Violet', 'Lime', 'Rose', 'Slate', 'Teal', 'Coral'],
 };

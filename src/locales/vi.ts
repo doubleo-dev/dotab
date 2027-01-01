@@ -66,5 +66,13 @@ export const vi: DotabAllLabels = {
   noTabsToRefresh: 'Không có thẻ nào để làm mới.',
   floatGrip: 'Vị trí và kích thước cửa sổ',
   floatGripHint: 'Kéo để đổi kích thước. Phím mũi tên để di chuyển, Shift và phím mũi tên để đổi kích thước',
+  // These seven are read by nobody who speaks the language yet.
+  bottomBar: 'Thanh trạng thái',
+  moreGroups: 'Nhóm khác: {count}',
+  noValue: 'Không có giá trị',
+  stateOk: 'Tốt',
+  stateWarn: 'Cảnh báo',
+  stateDanger: 'Nguy hiểm',
+  stateMuted: 'Không còn mới',
   linkGroupNames: ['Hổ phách', 'Lục lam', 'Tím', 'Xanh chanh', 'Hồng', 'Xám', 'Xanh mòng két', 'San hô'],
 };

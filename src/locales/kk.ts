@@ -66,5 +66,13 @@ export const kk: DotabAllLabels = {
   noTabsToRefresh: 'Жаңартатын қойынды жоқ.',
   floatGrip: 'Терезенің орны мен өлшемі',
   floatGripHint: 'Өлшемін өзгерту үшін сүйреңіз. Жылжыту: көрсеткі пернелер, өлшемі: Shift және көрсеткі',
+  // These seven are read by nobody who speaks the language yet.
+  bottomBar: 'Күй жолағы',
+  moreGroups: 'Тағы топтар: {count}',
+  noValue: 'Мән жоқ',
+  stateOk: 'Жақсы',
+  stateWarn: 'Ескерту',
+  stateDanger: 'Қауіпті',
+  stateMuted: 'Ескірген',
   linkGroupNames: ['Кәріптас', 'Көгілдір', 'Күлгін', 'Ашық жасыл', 'Қызғылт', 'Сұр', 'Көкжасыл', 'Маржан'],
 };

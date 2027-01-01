@@ -10,12 +10,14 @@ import { COLLAPSE_MEDIA_QUERY, useViewportCollapsed } from './useViewportCollaps
 
 /* ── The frame ───────────────────────────────────────────────────────────────────────────────── */
 
-/** What the frame takes: the bar, the content under it, and what floats over both. */
+/** What the frame takes: the bars, the content between them, and what floats over it all. */
 export interface AppFrameProps {
   /** The bar above the desk: a `TopBar`. */
   readonly topBar?: ReactNode;
   /** The content under the bar: the `Desk`, alone or under a notice of the program's own. */
   readonly children: ReactNode;
+  /** The thin bar under the content: a `BottomBar`. Without one the content reaches the foot of the window. */
+  readonly bottomBar?: ReactNode;
   /** What floats over everything (a dialog, a panel): rendered after the content, outside its box. */
   readonly overlay?: ReactNode;
   /** The id the skip link jumps to. */
@@ -24,12 +26,12 @@ export interface AppFrameProps {
 }
 
 /**
- * The chrome of a program: one column filling the viewport, a top bar over the content. There is
- * no sidebar and no bottom navigation: surfaces are tabs, and the launcher on every window's
- * strip is the navigation. The column has a definite height, which the desk needs: windows
+ * The chrome of a program: one column filling the viewport, a top bar over the content and, where the
+ * program gives one, a thin bar of figures under it. There is no sidebar and no bottom navigation:
+ * surfaces are tabs, and the launcher on every window's strip is the navigation. The column has a definite height, which the desk needs: windows
  * inside a box of no height collapse to nothing.
  */
-export function AppFrame({ topBar, children, overlay, contentId = 'dotab-content', className }: AppFrameProps) {
+export function AppFrame({ topBar, children, bottomBar, overlay, contentId = 'dotab-content', className }: AppFrameProps) {
   const labels = useDotabLabels();
   return (
     <div className={`dotab-frame${className ? ` ${className}` : ''}`}>
@@ -40,6 +42,7 @@ export function AppFrame({ topBar, children, overlay, contentId = 'dotab-content
       <main id={contentId} className="dotab-frame__content">
         {children}
       </main>
+      {bottomBar}
       {overlay}
     </div>
   );

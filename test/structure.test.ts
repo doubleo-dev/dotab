@@ -321,7 +321,7 @@ const REACT = /^react(?:-dom)?(?:\/.*)?$/;
  * The plain modules of the React layer: no JSX and no React at run time, so a program (and these
  * tests) can import them under Node as they are.
  */
-const PLAIN_REACT_MODULES = new Set(['react/types.ts', 'react/linkedStore.ts']);
+const PLAIN_REACT_MODULES = new Set(['react/types.ts', 'react/linkedStore.ts', 'react/bottomBarFit.ts']);
 
 /** Whether a file may load React at run time: the components and hooks, and nothing else. */
 function mayLoadReact(file: string): boolean {

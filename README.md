@@ -49,6 +49,8 @@ other programs can share it. It is a library with no run-time dependency but Rea
 - **A top bar.** A frame that fills the viewport (on a phone, what the browser's bar leaves of
   it), a 48-pixel bar with the brand, the program's own items, a theme toggle, a language switch
   and a refresh that makes every tab read again.
+- **A bottom bar**, for a program that wants one: 25 pixels under the desk for figures that change every second (rates, loads,
+  voltages), on one line that never wraps and, with the room of each value reserved, never jitters. Groups that do not fit go into a list, the least important first.
 - **The whole arrangement is kept.** The window tree with its ratios, every tab with its state,
   the link groups and the focus come back after a reload.
 - **A narrow viewport collapses, never removes.** At 767 pixels and narrower every tab gathers into one
@@ -185,7 +187,7 @@ npm run demo          # the demo at http://127.0.0.1:5290, reading the library's
 The demo (`demo/`) shows every part: a viewer and an outline that move together, a task list
 that follows the task tabs and shows one beside itself, tabs that rest while hidden, fail
 alone and load on demand, a launcher that offers by role, a URL that opens a tab, every control of
-the look, and other settings files to draw it all with (the About tab, or `?settings=plum`). A second
+the look, a bottom bar of figures that change (`?bar=none` leaves it out), and other settings files to draw it all with (the About tab, or `?settings=plum`). A second
 page, `/vanilla.html`, is the same desk in a page with no React of its own, and a third,
 `/viewer.html`, the file viewer by itself.
 
@@ -418,6 +420,22 @@ the title of a `dotab-dialog` is then what moves it. What the dialog holds must 
 (`dotab-float__body`, a column that a part with `flex: 1` fills), since the dialog itself does not clip; the padding of a
 `dotab-dialog` is that element's to have. It closes as any dialog does.
 
+### Figures under the desk
+
+```tsx
+<AppFrame topBar={<Bar />} bottomBar={
+  <BottomBar label="Live figures">
+    <BottomBarGroup label="This PC" priority={1}>
+      <BottomBarItem label="Load" value={load} unit="%" reserve="000" state={load > 90 ? 'danger' : 'ok'} onClick={openLoad} />
+    </BottomBarGroup>
+  </BottomBar>
+}>
+```
+
+`value` may be `null`, and a dash is drawn, never as `ok`, though any other `state` stands with it; `reserve` is the longest text the value takes, whose room is kept; of groups that do
+not fit those of least `priority` wait behind a button at the bar's end. Nothing is announced as it changes. A program that gives
+no `bottomBar` has the frame as it was. [Figures in a bar under the desk](docs/adopting.md#figures-in-a-bar-under-the-desk) has the rest.
+
 ### Without React
 
 A page that is not a React program mounts the desk into an element and draws its surfaces with
@@ -467,7 +485,7 @@ mountDesk(element, {
 ```
 
 A page rendered on a server that wants only the look needs no script at all: the stylesheets give
-it the top bar, the panels and the controls under `dotab-` classes (`docs/look.md` has the markup).
+it the top bar, the bottom bar, the panels and the controls under `dotab-` classes (`docs/look.md` has the markup).
 
 ## The look
 
@@ -524,7 +542,7 @@ npm run check          # the type check, the unit tests, the build and the refer
 | Path | What it is |
 |---|---|
 | `src/core/` | The model: window tree, session, link groups, collapse, drop zones, persistence, open intents, topics. Imports nothing. |
-| `src/react/` | The provider, the desk and its parts, the top bar, the hooks. |
+| `src/react/` | The provider, the desk and its parts, the two bars, the hooks. |
 | `src/vanilla/` | The desk for a page without React. |
 | `src/viewer/` | The file viewer: its arithmetic and its shell. |
 | `src/locales/` | The label sets. |
