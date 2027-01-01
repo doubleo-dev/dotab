@@ -352,7 +352,10 @@ export interface BottomBarItemProps {
   readonly reserve?: string;
   /** How the figure stands. An item whose state may change gives `'ok'` while all is well, so that its mark's room is always taken. A figure that is not there is given none: its mark's room stays empty, and no state is read. */
   readonly state?: BottomBarState;
-  /** The tooltip: what the figure means, in full. */
+  /**
+   * The tooltip: what the figure means, in full. A screen reader is told it too. An item with nothing to press is no
+   * stop of the keyboard, so nobody who sees the bar but has no mouse finds its tooltip: what they must know stands in `label`.
+   */
   readonly title?: string;
   /** Makes the item a button or, with `href`, goes with the press of its link. */
   readonly onClick?: (event: ReactMouseEvent<HTMLElement>) => void;
@@ -374,6 +377,7 @@ export function BottomBarItem({ label, value, unit, reserve, state, title, onCli
   useCommitEffect(() => changed?.(), [changed, stands]);
   const figure = none ? labels.noValue : unit === undefined ? String(value) : `${value} ${unit}`;
   const said = [label, figure, stands === undefined ? undefined : labels[STATES[stands].word]].filter((part) => part !== undefined).join(', ');
+  const plain = href === undefined && onClick === undefined;
   const item = {
     className: 'dotab-bottombar__item',
     'data-state': stands,
@@ -384,7 +388,7 @@ export function BottomBarItem({ label, value, unit, reserve, state, title, onCli
         {label !== undefined && <span className="dotab-bottombar__label" aria-hidden="true">{label}</span>}
         <span className={`dotab-bottombar__value${none ? ' dotab-bottombar__value--none' : ''}`} data-reserve={reserve} aria-hidden="true">{none ? NOTHING : value}</span>
         {unit !== undefined && <span className="dotab-bottombar__unit" aria-hidden="true">{unit}</span>}
-        <span className="dotab-bottombar__said">{said}</span>
+        <span className="dotab-bottombar__said">{plain && title !== undefined ? `${said}, ${title}` : said}</span>
       </>
     ),
   };

@@ -5525,7 +5525,7 @@ const suites = {
     rec.check('bottombar.still', 'from the shortest figure to the longest, to another state and to none at all, nothing on the bar moves', low.length > 15 && low.flat().every((at, index) => near(at, high.flat()[index], 0.01)), { low, high });
 
     const nothing = await page.evaluate(`(() => { const i = ${item('No value')}; return { value: i.querySelector('.dotab-bottombar__value').textContent, unit: getComputedStyle(i.querySelector('.dotab-bottombar__unit')).visibility, said: i.querySelector('.dotab-bottombar__said').textContent }; })()`);
-    rec.check('bottombar.nothing', 'a figure the program does not have is a dash without its unit, and is read as no value', same(nothing, { value: '\u2013', unit: 'hidden', said: 'Received, No value' }), nothing);
+    rec.check('bottombar.nothing', 'a figure the program does not have is a dash without its unit, and is read as no value', same(nothing, { value: '\u2013', unit: 'hidden', said: 'Received, No value, What line 2 receives each second' }), nothing);
 
     const marks = {};
     for (const load of [50, 85, 99]) {

@@ -42,3 +42,10 @@ test('a figure that is not there has no state, whatever the program says of it, 
   }
   assert.ok(renderToStaticMarkup(h(BottomBarItem, { label: 'Load', value: 0, unit: '%', state: 'ok' })).includes('>Load, 0 %, Good<'), 'a nought is a figure');
 });
+
+test('what a tooltip says is read out too: after a plain figure, and as the description the browser makes of it on one to press', () => {
+  const plain = renderToStaticMarkup(h(BottomBarItem, { label: 'Load', value: 5, title: 'Of all processors' }));
+  assert.ok(plain.includes('>Load, 5, Of all processors<') && plain.includes('title="Of all processors"'), plain);
+  const button = renderToStaticMarkup(h(BottomBarItem, { label: 'Load', value: 5, title: 'Of all processors', onClick: () => {} }));
+  assert.ok(button.startsWith('<button') && button.includes('title="Of all processors"') && button.includes('>Load, 5<'), button);
+});
