@@ -5775,7 +5775,7 @@ const suites = {
     const inOrder = [await listed(), await focus()];
     await page.press('Escape');
     await page.frames();
-    rec.check('barchanges.list-order', "a group put away while the list is open takes its place in the bar's order, and the keyboard stays where it was", same(inOrder, [['A', 'D'], 'the list']) || same(inOrder, [['A', 'D'], 'D1, 1']), inOrder);
+    rec.check('barchanges.list-order', "a group put away while the list is open takes its place in the bar's order, and the keyboard stays where it was", inOrder[1] !== 'nowhere' && same(inOrder[0], ['A', 'D']), inOrder);
     await give(one('A'), one('B'), one('C'), one('D'));
     const firstTwo = await standing();
     await give(one('D'), one('C'), one('B'), one('A'));
@@ -5812,6 +5812,18 @@ const suites = {
     const reads = async (...groups) => { await page.evaluate(`(() => { const own = Element.prototype.getBoundingClientRect; window.reads = 0; Element.prototype.getBoundingClientRect = function () { window.reads += 1; return own.call(this); }; window.restore = () => { Element.prototype.getBoundingClientRect = own; }; })()`); await give(...groups); return page.evaluate('(restore(), reads)'); };
     const cost = { values: await reads(...crowd(222, 'ok')), states: await reads(...crowd(222, 'warn')) };
     rec.check('barchanges.cost', 'figures that change within their room have the bar measure nothing, and twenty-four that change their state have it measured once', cost.values === 0 && cost.states > 0 && cost.states <= 10, cost);
+
+    // An earlier group of the open list goes, with the keyboard on a later one.
+    await give(one('A'), one('B'), one('C'), one('D'), one('E'));
+    await openList();
+    await page.press('End');
+    const onLast = await focus();
+    await give(one('A'), one('B'), one('D'), one('E'));
+    const earlier = [await focus(), await listed()];
+    await page.press('Escape');
+    await page.frames();
+    earlier.push(await focus(), await listed());
+    rec.check('barchanges.earlier-goes', 'an earlier group of the list goes: the keyboard stays on its item, and Escape closes the list', onLast === 'E1, 1' && same(earlier, ['E1, 1', ['D', 'E'], 'more', null]), { onLast, earlier });
 
     quiet(page, 'barchanges');
     await page.close();

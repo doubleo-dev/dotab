@@ -154,10 +154,10 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
       measure();
     }
     // A group put away while the list is open is drawn at its end: it goes to its place, and the others stay where they are.
-    for (const [at, id] of (list === null ? [] : fit.away).entries()) {
-      const group = list!.querySelector(`:scope > [data-listed="${id}"]`);
-      if (group !== null && list!.children[at] !== group) list!.insertBefore(group, list!.children[at] ?? null);
-    }
+    // One that the program has just taken away is still named in `fit`, and counts for nothing.
+    if (list === null) return;
+    const listed = fit.away.map((id) => list.querySelector(`:scope > [data-listed="${id}"]`)).filter((group) => group !== null);
+    for (const [at, group] of listed.entries()) if (list.children[at] !== group) list.insertBefore(group, list.children[at] ?? null);
   });
 
   const open = place !== null && fit.away.length > 0;
