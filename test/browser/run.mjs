@@ -5773,6 +5773,22 @@ const suites = {
     await give(one('D'), one('C'), one('B'), one('A'));
     rec.check('barchanges.reordered', 'groups given in another order are fitted anew', same(firstTwo, ['A', 'B']) && same(await standing(), ['D', 'C']), [firstTwo, await standing()]);
 
+    // A dialog opened by an item of the list, and another window in front.
+    await give(one('A'), one('B'), one('C'), one('D'));
+    await page.evaluate(`(() => { const d = document.createElement('dialog'); d.id = 'asks'; d.innerHTML = '<button id="yes">Yes</button>'; document.body.append(d); addEventListener('demo-press', () => d.showModal(), { once: true }); heard.length = 0; })()`);
+    await openList();
+    await page.press('Enter');
+    await page.frames();
+    const asks = [await focus(), await listed(), await page.evaluate('heard.join()')];
+    await page.evaluate(`document.getElementById('asks').close()`);
+    await page.frames();
+    asks.push(await focus());
+    await openList();
+    await page.evaluate(`window.dispatchEvent(new Event('blur'))`);
+    await page.frames();
+    asks.push(await focus(), await listed());
+    rec.check('barchanges.focus-returns', 'a dialog an item of the list opened gives the keyboard back to the button as it closes, and so does the list as another window comes in front', same(asks, ['yes', null, 'C1', 'more', 'more', null]), asks);
+
     quiet(page, 'barchanges');
     await page.close();
   },

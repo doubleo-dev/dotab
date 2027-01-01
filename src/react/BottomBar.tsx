@@ -166,20 +166,17 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
       if (list?.contains(target) || moreRef.current?.contains(target)) return;
       setPlace(null);
     }
+    // Another window in front, or the list not where it opened any more: closed, with the keyboard it holds given back.
     function onLeave() {
-      setPlace(null);
-    }
-    // The list is not where it opened any more: closed, with the keyboard it holds given back.
-    function onResize() {
       if (list?.contains(document.activeElement)) moreRef.current?.focus();
       setPlace(null);
     }
     document.addEventListener('pointerdown', onPointerDown, true);
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', onLeave);
     window.addEventListener('blur', onLeave);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true);
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('resize', onLeave);
       window.removeEventListener('blur', onLeave);
     };
   }, [open, list]);
@@ -211,10 +208,13 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
     event.stopPropagation();
   }
 
-  /** What was pressed in the list has been done: the list closes, and the keyboard goes back unless it was taken elsewhere. */
+  /**
+   * A press in the list gives the keyboard back before it does what it does, as in any menu, so that a dialog it
+   * opens gives it back to the button in turn; the list closes after it, since an item taken away hears no press.
+   */
   function onListPress(event: ReactMouseEvent<HTMLElement>) {
     if (list === null || !pressable(list).some((entry) => entry.contains(event.target as Node))) return;
-    if (list.contains(document.activeElement)) close();
+    if (event.eventPhase === Event.CAPTURING_PHASE) moreRef.current?.focus();
     else setPlace(null);
   }
 
@@ -231,7 +231,7 @@ export function BottomBar({ label, children, className }: BottomBarProps) {
   const context = useMemo<BarContext>(() => ({ away: fit.away, list, watch, changed: measure }), [fit.away, list, watch, measure]);
 
   return (
-    <footer ref={barRef} className={`dotab-bottombar${className ? ` ${className}` : ''}`} aria-label={label ?? labels.bottomBar} onKeyDown={onListKey} onClick={onListPress} onFocus={(event) => { held.current = event.target; }} onBlur={onBlur}>
+    <footer ref={barRef} className={`dotab-bottombar${className ? ` ${className}` : ''}`} aria-label={label ?? labels.bottomBar} onKeyDown={onListKey} onClickCapture={onListPress} onClick={onListPress} onFocus={(event) => { held.current = event.target; }} onBlur={onBlur}>
       <div ref={groupsRef} className="dotab-bottombar__groups">
         <BottomBarContext.Provider value={context}>{children}</BottomBarContext.Provider>
       </div>
