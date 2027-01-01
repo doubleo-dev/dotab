@@ -5507,7 +5507,7 @@ const suites = {
     const wide = await read(page);
     rec.check('bottombar.thin', 'the bar is 25 pixels high at the foot of the window, a little over half the top bar, and the desk above it loses that and no more',
       wide.bar.x === 0 && wide.bar.w === 1600 && wide.bar.y === 775 && wide.bar.foot === 800 && wide.content.foot === 775 && wide.plane.y === 59 && wide.plane.foot === 764 && same(wide.scroll, wide.inner), wide);
-    rec.check('bottombar.all', 'where every group fits all stand in their order, and there is no button for more', same(wide.seen, ['Line 1', 'Line 2', 'Line 3', 'Radio', 'This PC', 'Supply']) && wide.more === null, [wide.seen, wide.more]);
+    rec.check('bottombar.all', 'where every group fits all stand in their order, and there is no button for more', same(wide.seen, ['Line 1', 'Line 2', 'Line 3', 'Network', 'This PC', 'Disk']) && wide.more === null, [wide.seen, wide.more]);
 
     for (const [theme, ground] of [['dark', 'rgb(16, 20, 26)'], ['light', 'rgb(255, 255, 255)']]) {
       const drawn = await page.evaluate(`(() => { document.documentElement.dataset.theme = ${JSON.stringify(theme)}; const ink = (e) => getComputedStyle(e).color; return { ground: getComputedStyle(${BAR}).backgroundColor, value: ink(document.querySelector('.dotab-bottombar__value')), main: ink(document.querySelector('.dotab-frame')) }; })()`);
@@ -5518,9 +5518,9 @@ const suites = {
 
     // Figures that change.
     const cells = `dt.all('.dotab-bottombar__groups :is(.dotab-bottombar__label, .dotab-bottombar__unit, .dotab-bottombar__mark)').map((e) => [e.getBoundingClientRect().x, e.getBoundingClientRect().width])`;
-    await give(page, { sent: [1.1, 0, 3], received: [0, 1, 2], signal: -41, load: 7, memory: 9, supply: 1.11 });
+    await give(page, { sent: [1.1, 0, 3], received: [0, 1, 2], signal: -41, load: 7, memory: 9, free: 1 });
     const low = await page.evaluate(cells);
-    await give(page, { sent: [888.8, 100, null], received: [947.3, null, 200], signal: -78, load: 100, memory: 100, supply: 8.88 });
+    await give(page, { sent: [888.8, 100, null], received: [947.3, null, 200], signal: -78, load: 100, memory: 100, free: 888 });
     const high = await page.evaluate(cells);
     rec.check('bottombar.still', 'from the shortest figure to the longest, to another state and to none at all, nothing on the bar moves', low.length > 15 && low.flat().every((at, index) => near(at, high.flat()[index], 0.01)), { low, high });
 
@@ -5564,7 +5564,7 @@ const suites = {
     const five = (await read(page)).seen;
     await give(page, { sent: [12], received: [90] });
     const fewer = (await read(page)).seen;
-    rec.check('bottombar.room-back', 'a group the program takes away leaves its room to the next', same(five, ['Line 1', 'This PC']) && same(fewer, ['Line 1', 'Radio', 'This PC', 'Supply'].filter((name) => fewer.includes(name))) && fewer.length > five.length, [five, fewer]);
+    rec.check('bottombar.room-back', 'a group the program takes away leaves its room to the next', same(five, ['Line 1', 'This PC']) && same(fewer, ['Line 1', 'Network', 'This PC', 'Disk'].filter((name) => fewer.includes(name))) && fewer.length > five.length, [five, fewer]);
     await give(page, { sent: [12, 3, null], received: [90, 5, null], signal: -50 });
 
     // The list, by the keyboard.
@@ -5578,7 +5578,7 @@ const suites = {
     const opened = await page.evaluate(`({ role: ${LIST}.getAttribute('role'), name: ${LIST}.getAttribute('aria-label'), expanded: ${MORE}.getAttribute('aria-expanded'), groups: dt.all('.dotab-bottombar__group', ${LIST}).map((g) => g.getAttribute('aria-label')), ...dt.box(${LIST}), inside: innerWidth, bar: dt.box(${BAR}).y, items: dt.all('.dotab-bottombar__item', ${LIST}).map((i) => dt.box(i).h) })`);
     const first = await focus();
     rec.check('bottombar.list', 'Tab goes from an item to the button, Enter opens the groups put away as a list above the bar, inside the window, with the keyboard on the first thing to press',
-      order && next === 'more' && first === 'Signal, -50 dBm, Good' && opened.role === 'dialog' && opened.name === 'More groups: 4' && opened.expanded === 'true' && same(opened.groups, ['Line 2', 'Line 3', 'Radio', 'Supply'])
+      order && next === 'more' && first === 'Signal, -50 dBm, Good' && opened.role === 'dialog' && opened.name === 'More groups: 4' && opened.expanded === 'true' && same(opened.groups, ['Line 2', 'Line 3', 'Network', 'Disk'])
         && opened.x >= 4 && opened.x + opened.w <= opened.inside && opened.y >= 0 && opened.y + opened.h <= opened.bar + 1 && opened.items.every((h) => h >= 24), { next, first, opened });
     await page.shot('bottombar-list');
     await give(page, { sent: [12, 77.7, null], received: [90, 5, null], signal: -49 });

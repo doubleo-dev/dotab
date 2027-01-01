@@ -28,7 +28,7 @@ interface Figures {
   readonly signal: number | null;
   readonly load: number;
   readonly memory: number;
-  readonly supply: number;
+  readonly free: number;
 }
 
 /** A group as a check gives it; an item with `press` tells the page of each press (`demo-press`). */
@@ -49,7 +49,7 @@ function figuresAt(second: number): Figures {
     signal: Math.round(wave(second, 23, -78, -41)),
     load: Math.round(wave(second, 29, 8, 100)),
     memory: Math.round(wave(second, 61, 38, 64)),
-    supply: wave(second, 19, 3.21, 3.34),
+    free: wave(second, 97, 212, 388),
   };
 }
 
@@ -93,15 +93,15 @@ export function FiguresBar() {
           <BottomBarItem label="Received" value={now.received[at]?.toFixed(1)} unit="MB/s" reserve="000.0" title={`What line ${at + 1} receives each second`} />
         </BottomBarGroup>
       ))}
-      <BottomBarGroup label="Radio">
+      <BottomBarGroup label="Network">
         <BottomBarItem label="Signal" value={now.signal} unit="dBm" reserve="-00" state={now.signal !== null && now.signal < -75 ? 'warn' : 'ok'} onClick={() => actions.openTab({ typeId: 'tasks' })} title="Opens the tasks" />
       </BottomBarGroup>
       <BottomBarGroup label="This PC" priority={3}>
         <BottomBarItem label="Load" value={now.load} unit="%" reserve="000" state={loadState(now.load)} onClick={() => actions.openTab({ typeId: 'about' })} title="Opens what this desk is" />
         <BottomBarItem label="Memory" value={now.memory} unit="%" reserve="000" />
       </BottomBarGroup>
-      <BottomBarGroup label="Supply">
-        <BottomBarItem value={now.supply.toFixed(2)} unit="V" reserve="0.00" state="ok" title="The board's supply" />
+      <BottomBarGroup label="Disk">
+        <BottomBarItem label="Free" value={now.free.toFixed(0)} unit="GB" reserve="000" state="ok" title="The room left on the disk" />
       </BottomBarGroup>
     </BottomBar>
   );
